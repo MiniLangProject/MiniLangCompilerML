@@ -40,7 +40,11 @@ end function
 /// @param state Backend state receiving data and BSS labels.
 function ensure_data(state)
   state = mem.ensure_gc_data(state)
-  for each name in ["gc_concurrent_handle", "gc_concurrent_go", "gc_concurrent_done", "gc_concurrent_frontier", "gc_concurrent_free_head", "gc_concurrent_free_tail", "gc_concurrent_pause_start", "gc_satb_active", "gc_satb_count", "gc_satb_lock", "gc_satb_overflow", "gc_reuse_bits", "gc_reuse_capacity", "gc_reuse_min"]
+  names = ["gc_concurrent_handle", "gc_concurrent_go", "gc_concurrent_done", "gc_concurrent_frontier", "gc_concurrent_free_head", "gc_concurrent_free_tail", "gc_concurrent_pause_start", "gc_satb_active", "gc_satb_count", "gc_satb_lock", "gc_satb_overflow", "gc_reuse_bits", "gc_reuse_capacity", "gc_reuse_min"]
+  if mem._heap_cfg_get_bool(state, "gc_frame_requested", false) then
+    names = names + ["gc_frame_go", "gc_frame_mode", "gc_frame_deadline", "gc_frame_emergency", "gc_frame_work"]
+  end if
+  for each name in names
     state.data = mem._ensure_data_u64(state.data, name, 0)
   end for
   if d.data_has_label(state.data, "gc_concurrent_context") == false then
@@ -656,9 +660,68 @@ end function
 
 /// Emit a persistent native worker waiting on an auto-reset event between cycles.
 /// @param state Backend state receiving the private worker loop.
+/// Park the native worker between frame grants without holding the heap lock.
+/// @param state Backend state receiving the worker gate.
+function emit_frame_gate(state)
+  state = ensure_data(state)
+  state.asm = a.mark(state.asm, "fn_gc_frame_gate")
+  for each reg in ["rax", "rcx", "rdx", "r8", "r9", "r10", "r11"]
+    state.asm = a.push_reg(state.asm, reg)
+  end for
+  state.asm = a.sub_rsp_imm8(state.asm, 0x30)
+  state.asm = a.mark(state.asm, "gc_frame_gate_again")
+  state.asm = a.mov_rax_rip_qword(state.asm, "gc_frame_mode")
+  state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+  state.asm = a.jcc(state.asm, "e", "gc_frame_gate_done")
+  state.asm = a.mov_rax_rip_qword(state.asm, "gc_frame_emergency")
+  state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+  state.asm = a.jcc(state.asm, "ne", "gc_frame_gate_done")
+  state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 0x20)
+  state.asm = a.mov_rax_rip_qword(state.asm, "iat_QueryPerformanceCounter")
+  state.asm = a.call_rax(state.asm)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", 0x20)
+  state.asm = a.mov_rdx_rip_qword(state.asm, "gc_frame_deadline")
+  state.asm = a.cmp_r64_r64(state.asm, "rax", "rdx")
+  state.asm = a.jcc(state.asm, "be", "gc_frame_gate_done")
+  state.asm = a.mov_rax_rip_qword(state.asm, "gc_frame_go")
+  state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
+  state.asm = a.mov_r32_imm32(state.asm, "edx", -1)
+  state.asm = a.mov_rax_rip_qword(state.asm, "iat_WaitForSingleObject")
+  state.asm = a.call_rax(state.asm)
+  state.asm = a.jmp(state.asm, "gc_frame_gate_again")
+  state.asm = a.mark(state.asm, "gc_frame_gate_done")
+  state.asm = a.add_rsp_imm8(state.asm, 0x30)
+  for each reg in ["r11", "r10", "r9", "r8", "rdx", "rcx", "rax"]
+    state.asm = a.pop_reg(state.asm, reg)
+  end for
+  state.asm = a.ret(state.asm)
+  return state
+end function
+
+/// Check the frame deadline once every 64 mark/sweep iterations.
+/// @param state Backend state receiving the inline check.
+function emit_frame_tick(state)
+  lid = state.label_id
+  state.label_id = state.label_id + 1
+  done = "gc_frame_tick_done_" + lid
+  state.used_helpers = mem._append_unique(state.used_helpers, "fn_gc_frame_gate")
+  state.asm = a.mov_rax_rip_qword(state.asm, "gc_frame_mode")
+  state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+  state.asm = a.jcc(state.asm, "e", done)
+  state.asm = a.mov_rax_rip_qword(state.asm, "gc_frame_work")
+  state.asm = a.inc_r64(state.asm, "rax")
+  state.asm = a.mov_rip_qword_rax(state.asm, "gc_frame_work")
+  state.asm = a.test_r64_imm32(state.asm, "rax", 63)
+  state.asm = a.jcc(state.asm, "ne", done)
+  state.asm = a.call(state.asm, "fn_gc_frame_gate")
+  state.asm = a.mark(state.asm, done)
+  return state
+end function
+
 function emit_worker(state)
   state = ensure_data(state)
   state.used_helpers = state.used_helpers + ["fn_gc_concurrent_cycle"]
+  if mem._heap_cfg_get_bool(state, "gc_frame_requested", false) then state.used_helpers = state.used_helpers + ["fn_gc_frame_gate"] end if
   state.asm = a.mark(state.asm, "fn_gc_concurrent_worker")
   state.asm = a.sub_rsp_imm8(state.asm, 0x28)
   state.asm = a.lea_rax_rip(state.asm, "gc_concurrent_context")
@@ -669,6 +732,7 @@ function emit_worker(state)
   state.asm = a.mov_r32_imm32(state.asm, "edx", -1)
   state.asm = a.mov_rax_rip_qword(state.asm, "iat_WaitForSingleObject")
   state.asm = a.call_rax(state.asm)
+  if mem._heap_cfg_get_bool(state, "gc_frame_requested", false) then state.asm = a.call(state.asm, "fn_gc_frame_gate") end if
   state.asm = a.call(state.asm, "fn_gc_concurrent_cycle")
   state.asm = a.jmp(state.asm, "gc_worker_wait")
   return state
@@ -691,7 +755,9 @@ function emit_request(state)
   state.asm = a.test_r64_r64(state.asm, "rax", "rax")
   state.asm = a.jcc(state.asm, "ne", "gc_request_ready")
   // Both events are private unnamed Win32 handles.
-  for each name in ["gc_concurrent_go", "gc_concurrent_done"]
+  event_names = ["gc_concurrent_go", "gc_concurrent_done"]
+  if mem._heap_cfg_get_bool(state, "gc_frame_requested", false) then event_names = event_names + ["gc_frame_go"] end if
+  for each name in event_names
     state.asm = a.xor_r32_r32(state.asm, "ecx", "ecx")
     manual = 0
     if name == "gc_concurrent_done" then manual = 1 end if
@@ -754,6 +820,24 @@ function emit_collect(state)
   state.asm = a.push_reg(state.asm, "rbx")
   state.asm = a.push_reg(state.asm, "r12")
   state.asm = a.sub_rsp_imm8(state.asm, 0x28)
+  // A synchronous request, including an OOM retry, must finish even if the
+  // game cannot issue another frame grant.
+  if mem._heap_cfg_get_bool(state, "gc_frame_requested", false) then
+    state.asm = a.lea_r64_rip(state.asm, "r11", "gc_frame_emergency")
+    state.asm = a.mark(state.asm, "gc_frame_waiter_add")
+    state.asm = a.mov_r32_membase_disp(state.asm, "eax", "r11", 0)
+    state.asm = a.mov_r32_r32(state.asm, "edx", "eax")
+    state.asm = a.inc_r32(state.asm, "edx")
+    state.asm = a.lock_cmpxchg_membase_disp_r32(state.asm, "r11", 0, "edx")
+    state.asm = a.jcc(state.asm, "ne", "gc_frame_waiter_add")
+    state.asm = a.mov_rax_rip_qword(state.asm, "gc_frame_go")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", "gc_collect_frame_no_event")
+    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
+    state.asm = a.mov_rax_rip_qword(state.asm, "iat_SetEvent")
+    state.asm = a.call_rax(state.asm)
+    state.asm = a.mark(state.asm, "gc_collect_frame_no_event")
+  end if
   state.asm = a.mov_r11_gs_qword_28(state.asm)
   state.asm = a.mov_r32_membase_disp(state.asm, "ebx", "r11", HEAP_LOCK_DEPTH)
   state.asm = a.mov_r64_r64(state.asm, "r12", "rbx")
@@ -811,6 +895,15 @@ function emit_collect(state)
   state.asm = a.dec_r64(state.asm, "rbx")
   state.asm = a.jmp(state.asm, "gc_collect_relock")
   state.asm = a.mark(state.asm, "gc_collect_return")
+  if mem._heap_cfg_get_bool(state, "gc_frame_requested", false) then
+    state.asm = a.lea_r64_rip(state.asm, "r11", "gc_frame_emergency")
+    state.asm = a.mark(state.asm, "gc_frame_waiter_remove")
+    state.asm = a.mov_r32_membase_disp(state.asm, "eax", "r11", 0)
+    state.asm = a.mov_r32_r32(state.asm, "edx", "eax")
+    state.asm = a.dec_r32(state.asm, "edx")
+    state.asm = a.lock_cmpxchg_membase_disp_r32(state.asm, "r11", 0, "edx")
+    state.asm = a.jcc(state.asm, "ne", "gc_frame_waiter_remove")
+  end if
   state.asm = a.add_rsp_imm8(state.asm, 0x28)
   state.asm = a.pop_reg(state.asm, "r12")
   state.asm = a.pop_reg(state.asm, "rbx")

@@ -9769,6 +9769,7 @@ function _builtin_specs()
     ["fillBytes", 4, 4, "fn_builtin_fillBytes"],
     ["gc_collect", 0, 0, "fn_builtin_gc_collect"],
     ["gc_collect_async", 0, 0, "fn_builtin_gc_collect_async"],
+    ["gc_frame_step", 1, 1, "fn_builtin_gc_frame_step"],
     ["gc_set_limit", 1, 1, "fn_builtin_gc_set_limit"],
     ["gc_stat", 1, 1, "fn_gc_stat"],
     ["heap_count", 0, 0, "fn_heap_count"],
@@ -10549,6 +10550,7 @@ function prepare_program_for_objects(state, program)
   // removes TLS/GC polling and heap synchronization when Thread is unreachable.
   state.native_threads_possible = _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false)
   stats_requested = _stmts_use_gc_stats(program)
+  frame_requested = _stmts_reference_builtin("gc_frame_step", program)
   if typeof(state.heap_config) != "array" then state.heap_config = [] end if
   stats_configured = false
   stats_at = 0
@@ -10561,6 +10563,7 @@ function prepare_program_for_objects(state, program)
     stats_at = stats_at + 1
   end while
   if not stats_configured then state.heap_config = state.heap_config + [["gc_stats_requested", stats_requested]] end if
+  state.heap_config = state.heap_config + [["gc_frame_requested", frame_requested]]
   state.extern_structs = []
   state.value_enum_values = []
   state.class_bases = []

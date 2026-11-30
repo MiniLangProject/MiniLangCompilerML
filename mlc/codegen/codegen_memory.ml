@@ -2035,6 +2035,7 @@ function emit_gc_collect_function(state)
   // mark loop
   state = emit_runtime_alignment(state)
   state.asm = a.mark(state.asm, L_MARK_LOOP)
+  if concurrent_gc and _heap_cfg_get_bool(state, "gc_frame_requested", false) then state = cgc.emit_frame_tick(state) end if
   if concurrent_gc then
     state.asm = a.mov_rax_rip_qword(state.asm, "gc_satb_overflow")
     state.asm = a.test_r64_r64(state.asm, "rax", "rax")
@@ -2351,6 +2352,7 @@ function emit_gc_collect_function(state)
   state.asm = a.xor_r32_r32(state.asm, "r13d", "r13d")
   state = emit_runtime_alignment(state)
   state.asm = a.mark(state.asm, L_SWEEP_LOOP)
+  if concurrent_gc and _heap_cfg_get_bool(state, "gc_frame_requested", false) then state = cgc.emit_frame_tick(state) end if
   state.asm = a.cmp_r64_r64(state.asm, "rbx", "r14")
   state.asm = a.jcc(state.asm, "ae", L_SWEEP_DONE)
 
@@ -2419,6 +2421,7 @@ function emit_gc_collect_function(state)
 
   state = emit_runtime_alignment(state)
   state.asm = a.mark(state.asm, L_REBUILD2_LOOP)
+  if concurrent_gc and _heap_cfg_get_bool(state, "gc_frame_requested", false) then state = cgc.emit_frame_tick(state) end if
   state.asm = a.cmp_r64_r64(state.asm, "rbx", "r14")
   state.asm = a.jcc(state.asm, "ae", L_REBUILD2_DONE)
 
@@ -2541,6 +2544,7 @@ function emit_gc_collect_function(state)
   state.asm = a.mov_r64_r64(state.asm, "r14", "rax")
 
   state.asm = a.mark(state.asm, L_REBUILD_LOOP)
+  if concurrent_gc and _heap_cfg_get_bool(state, "gc_frame_requested", false) then state = cgc.emit_frame_tick(state) end if
   state.asm = a.cmp_r64_r64(state.asm, "rbx", "r14")
   state.asm = a.jcc(state.asm, "ae", L_REBUILD_DONE)
 

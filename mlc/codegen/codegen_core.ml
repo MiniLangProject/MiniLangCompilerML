@@ -1892,6 +1892,7 @@ function _helper_supported(lbl)
   if lbl == "fn_heap_grow" then return true end if
   if lbl == "fn_gc_collect" then return true end if
   if lbl == "fn_gc_concurrent_request" or lbl == "fn_gc_concurrent_worker" or lbl == "fn_gc_concurrent_cycle" or lbl == "fn_gc_satb_record" or lbl == "fn_gc_satb_pop" then return true end if
+  if lbl == "fn_gc_frame_gate" then return true end if
   if lbl == "fn_gc_reuse_end" or lbl == "fn_gc_reuse_snapshot" then return true end if
   if lbl == "fn_gc_free_push" or lbl == "fn_gc_free_take" or lbl == "fn_gc_free_merge" or lbl == "fn_gc_free_flatten" or lbl == "fn_gc_free_stats" then return true end if
   if lbl == "fn_gc_safepoint" then return true end if
@@ -1984,6 +1985,7 @@ function _helper_supported(lbl)
   if lbl == "fn_builtin_fillBytes" then return true end if
   if lbl == "fn_builtin_gc_collect" then return true end if
   if lbl == "fn_builtin_gc_collect_async" then return true end if
+  if lbl == "fn_builtin_gc_frame_step" then return true end if
   if lbl == "fn_builtin_gc_set_limit" then return true end if
   return false
 end function
@@ -2148,8 +2150,10 @@ end function
 /// @internal
 function _emit_helper_by_label_other(state, lbl)
   if lbl == "fn_builtin_gc_collect_async" then return rt.emit_builtin_gc_collect_async_function(state) end if
+  if lbl == "fn_builtin_gc_frame_step" then return rt.emit_builtin_gc_frame_step_function(state) end if
   if lbl == "fn_gc_concurrent_request" then return cgc.emit_request(state) end if
   if lbl == "fn_gc_concurrent_worker" then return cgc.emit_worker(state) end if
+  if lbl == "fn_gc_frame_gate" then return cgc.emit_frame_gate(state) end if
   if lbl == "fn_gc_concurrent_cycle" then return mem.emit_gc_collect_function(state) end if
   if lbl == "fn_gc_satb_record" then return cgc.emit_satb_record(state) end if
   if lbl == "fn_gc_satb_pop" then return cgc.emit_satb_pop(state) end if

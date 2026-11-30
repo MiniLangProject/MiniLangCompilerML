@@ -23,6 +23,7 @@ import mlc.constants as c
 import mlc.data as d
 import mlc.tools as t
 import mlc.codegen.codegen_memory as mem
+import mlc.codegen.codegen_concurrent_gc as cgc
 
 /// Construct a cold runtime error from a tagged code and immortal rdata text. Saves arguments outside call shadow space; no managed argument is hidden from the GC. Captures the caller's current debug location after allocation.
 /// @internal
@@ -4412,6 +4413,74 @@ function emit_builtin_gc_collect_async_function(state)
   state.asm = a.call(state.asm, collector)
   state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
   state.asm = a.add_rsp_imm8(state.asm, 0x28)
+  state.asm = a.ret(state.asm)
+  return state
+end function
+
+/// Grant the Windows concurrent worker a soft microsecond budget for this frame.
+/// @param state Backend state receiving the first-class frame builtin.
+function emit_builtin_gc_frame_step_function(state)
+  state.asm = a.mark(state.asm, "fn_builtin_gc_frame_step")
+  if mem._heap_cfg_get_bool(state, "gc_concurrent", false) == false or mem._heap_cfg_get_bool(state, "gc_frame_requested", false) == false then
+    state.asm = a.mov_rax_imm64(state.asm, t.enc_bool(false))
+    state.asm = a.ret(state.asm)
+    return state
+  end if
+  state = cgc.ensure_data(state)
+  for each item in state.imports
+    if item.key == "kernel32.dll" then item.values = mem._append_unique(item.values, "QueryPerformanceFrequency") end if
+  end for
+  state.asm = a.cmp_r32_imm(state.asm, "r10d", 1)
+  state.asm = a.jcc(state.asm, "ne", "gc_frame_step_invalid")
+  state.asm = a.mov_r64_r64(state.asm, "rax", "rcx")
+  state.asm = a.and_r64_imm(state.asm, "rax", 7)
+  state.asm = a.cmp_r64_imm(state.asm, "rax", c.TAG_INT)
+  state.asm = a.jcc(state.asm, "ne", "gc_frame_step_invalid")
+  state.asm = a.sar_r64_imm8(state.asm, "rcx", 3)
+  state.asm = a.cmp_r64_imm(state.asm, "rcx", 0)
+  state.asm = a.jcc(state.asm, "l", "gc_frame_step_invalid")
+  state.asm = a.sub_rsp_imm8(state.asm, 0x38)
+  state.asm = a.test_r64_r64(state.asm, "rcx", "rcx")
+  state.asm = a.jcc(state.asm, "e", "gc_frame_step_disable")
+  state.asm = a.cmp_r64_imm(state.asm, "rcx", 1000000)
+  state.asm = a.jcc(state.asm, "be", "gc_frame_step_clamped")
+  state.asm = a.mov_rcx_imm32(state.asm, 1000000)
+  state.asm = a.mark(state.asm, "gc_frame_step_clamped")
+  state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x30, "rcx")
+  state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 0x20)
+  state.asm = a.mov_rax_rip_qword(state.asm, "iat_QueryPerformanceCounter")
+  state.asm = a.call_rax(state.asm)
+  state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 0x28)
+  state.asm = a.mov_rax_rip_qword(state.asm, "iat_QueryPerformanceFrequency")
+  state.asm = a.call_rax(state.asm)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", 0x30)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", 0x28)
+  state.asm = a.imul_r64_r64(state.asm, "rax", "rdx")
+  state.asm = a.xor_r32_r32(state.asm, "edx", "edx")
+  state.asm = a.mov_rcx_imm32(state.asm, 1000000)
+  state.asm = a.div_r64(state.asm, "rcx")
+  state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", 0x20)
+  state.asm = a.add_r64_r64(state.asm, "rax", "rdx")
+  state.asm = a.mov_rip_qword_rax(state.asm, "gc_frame_deadline")
+  state.asm = a.mov_rax_imm64(state.asm, 1)
+  state.asm = a.mov_rip_qword_rax(state.asm, "gc_frame_mode")
+  state.asm = a.jmp(state.asm, "gc_frame_step_signal")
+  state.asm = a.mark(state.asm, "gc_frame_step_disable")
+  state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+  state.asm = a.mov_rip_qword_rax(state.asm, "gc_frame_mode")
+  state.asm = a.mark(state.asm, "gc_frame_step_signal")
+  state.asm = a.mov_rax_rip_qword(state.asm, "gc_frame_go")
+  state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+  state.asm = a.jcc(state.asm, "e", "gc_frame_step_done")
+  state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
+  state.asm = a.mov_rax_rip_qword(state.asm, "iat_SetEvent")
+  state.asm = a.call_rax(state.asm)
+  state.asm = a.mark(state.asm, "gc_frame_step_done")
+  state.asm = a.add_rsp_imm8(state.asm, 0x38)
+  state.asm = a.mov_rax_imm64(state.asm, t.enc_bool(true))
+  state.asm = a.ret(state.asm)
+  state.asm = a.mark(state.asm, "gc_frame_step_invalid")
+  state.asm = a.mov_rax_imm64(state.asm, t.enc_bool(false))
   state.asm = a.ret(state.asm)
   return state
 end function
