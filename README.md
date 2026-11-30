@@ -9,9 +9,15 @@ itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniL
 provides the bootstrap implementation and a second code-generation path.
 
 Download the [latest native compiler packages](https://github.com/MiniLangProject/MiniLangCompilerML/releases/latest)
-or read the [binary installation guide](README-BINARY.md). Version 1.3.14
+or read the [binary installation guide](README-BINARY.md). Version 1.3.15
 includes Windows, Linux and MinUX packages with SHA-256 sidecars; see the
-[release notes](RELEASE_NOTES_1.3.14.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.15.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.15 adds optional frame pacing for the Windows x64 concurrent
+collector. Games can call `gc_frame_step(budgetMicroseconds)` once per frame
+to spread background collection work across frames. Existing programs continue
+to run without changes; synchronous collection and allocation failure still
+make progress immediately. See the [1.3.15 release notes](RELEASE_NOTES_1.3.15.md).
 
 Version 1.3.14 fixes struct and function namespace identity, declaration-context
 defaults and outgoing argument frames. It also preserves resolved names through
@@ -148,7 +154,7 @@ self-hosted monolithic compiler and self-hosted `.mlo` pipeline are expected
 to emit identical target bytes. Version 1.3.2 restored this for the OOP
 regression programs on both targets. See the [parity guide](COMPILER_PARITY.md),
 [OOP regression](tests/check_oop_binary_parity.py) and
-[1.3.14 release verification matrix](docs/reports/release-1.3.14-version-matrix.json).
+[1.3.15 release verification report](docs/reports/release-1.3.15-version-matrix.json).
 
 ## Documentation and development
 
