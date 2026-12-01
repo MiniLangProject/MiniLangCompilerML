@@ -443,7 +443,7 @@ function emit_reuse_end(state)
   return state
 end function
 
-/// Protect and coalesce central free ranges while all mutators are parked.
+/// Protect and coalesce central free ranges under the heap monitor.
 /// @param state Backend state receiving the snapshot reuse helper.
 function emit_reuse_snapshot(state)
   state = ensure_data(state)

@@ -1684,8 +1684,32 @@ function emit_gc_collect_function(state)
   state.asm = a.sub_rsp_imm8(state.asm, 0x28)
   if threaded_gc then
     state.asm = a.call(state.asm, "fn_heap_enter")
-    if concurrent_gc then state = emit_gc_concurrent_pause_begin(state)
-    else state.asm = a.call(state.asm, "fn_gc_world_stop") end if
+    if concurrent_gc then
+      // The central free list and frontier are frozen by the heap monitor.
+      // Private TLAB allocations may continue while this immutable exclusion
+      // snapshot is prepared.
+      state.asm = a.mov_rax_rip_qword(state.asm, "heap_ptr")
+      state.asm = a.mov_rip_qword_rax(state.asm, "gc_concurrent_frontier")
+      state.used_helpers = state.used_helpers + ["fn_gc_reuse_snapshot", "fn_gc_reuse_end"]
+      state.asm = a.call(state.asm, "fn_gc_reuse_snapshot")
+      // Only this collector reads or writes the mark bitmap. Clear its used
+      // prefix before asking mutators to park; existing private TLAB
+      // allocations may continue under this monitor.
+      state.asm = a.mov_rax_rip_qword(state.asm, "heap_base")
+      state.asm = a.mov_r64_r64(state.asm, "rbp", "rax")
+      state.asm = a.mov_rax_rip_qword(state.asm, "gc_mark_bits_base")
+      state.asm = a.mov_r64_r64(state.asm, "rdi", "rax")
+      state.asm = a.mov_rax_rip_qword(state.asm, "heap_ptr")
+      state.asm = a.sub_r64_r64(state.asm, "rax", "rbp")
+      state.asm = a.add_r64_imm(state.asm, "rax", 63)
+      state.asm = a.shr_r64_imm8(state.asm, "rax", 6)
+      state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
+      state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+      state.asm = a.rep_stosb(state.asm)
+      state = emit_gc_concurrent_pause_begin(state)
+    else
+      state.asm = a.call(state.asm, "fn_gc_world_stop")
+    end if
   end if
   if measure_pause then
     state = emit_gc_pause_clock(state, "gc_pause_begin_clock")
@@ -1740,12 +1764,7 @@ function emit_gc_collect_function(state)
   L_TRIM_DONE = "gc_trim_done_" + lid
 
   if concurrent_gc then
-    // Existing free ranges stay allocatable, but their immutable bitmap
-    // excludes them from this snapshot, including all subsequent splits.
-    state.asm = a.mov_rax_rip_qword(state.asm, "heap_ptr")
-    state.asm = a.mov_rip_qword_rax(state.asm, "gc_concurrent_frontier")
-    state.used_helpers = state.used_helpers + ["fn_gc_reuse_snapshot", "fn_gc_reuse_end"]
-    state.asm = a.call(state.asm, "fn_gc_reuse_snapshot")
+    // Existing free ranges remain excluded, including later splits.
     state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
     for each name in ["gc_concurrent_free_head", "gc_concurrent_free_tail", "gc_satb_count", "gc_satb_overflow", "gc_concurrent_marked"]
       state.asm = a.mov_rip_qword_rax(state.asm, name)
@@ -1771,19 +1790,19 @@ function emit_gc_collect_function(state)
   state.asm = a.mov_rax_rip_qword(state.asm, "gc_mark_bits_base")
   state.asm = a.mov_r64_r64(state.asm, "rsi", "rax")
 
-  // Start every mark phase from a genuinely empty bitmap. Clearing only the
-  // bits of real live headers during sweep leaves marks made through plausible
-  // interior pointers behind. A later free-list split can turn such an address
-  // into a real object header, which would then be skipped as already scanned.
-  // One bitmap byte covers 64 heap bytes, so clear only the used prefix.
-  state.asm = a.mov_rax_rip_qword(state.asm, "heap_ptr")
-  state.asm = a.sub_r64_r64(state.asm, "rax", "rbp")
-  state.asm = a.add_r64_imm(state.asm, "rax", 63)
-  state.asm = a.shr_r64_imm8(state.asm, "rax", 6)
-  state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
-  state.asm = a.mov_r64_r64(state.asm, "rdi", "rsi")
-  state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
-  state.asm = a.rep_stosb(state.asm)
+  // A fresh bitmap is essential: stale bits from plausible interior pointers
+  // can become real headers after a free-list split. Concurrent collection
+  // already cleared it before the world-stop handshake.
+  if not concurrent_gc then
+    state.asm = a.mov_rax_rip_qword(state.asm, "heap_ptr")
+    state.asm = a.sub_r64_r64(state.asm, "rax", "rbp")
+    state.asm = a.add_r64_imm(state.asm, "rax", 63)
+    state.asm = a.shr_r64_imm8(state.asm, "rax", 6)
+    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
+    state.asm = a.mov_r64_r64(state.asm, "rdi", "rsi")
+    state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+    state.asm = a.rep_stosb(state.asm)
+  end if
 
   state.asm = a.mov_rax_imm64(state.asm, 0)
   state.asm = a.mov_rip_qword_rax(state.asm, "gc_mark_top")
@@ -1819,34 +1838,36 @@ function emit_gc_collect_function(state)
     state = emit_gc_reuse_test(state, "rdx", L_MARK_VALUE_RET)
     state.asm = a.mov_rax_rip_qword(state.asm, concurrent_gc_bound_label)
   end if
+  // A value reached through another edge has already been checked and
+  // traced. Test its bitmap bit before touching the object header again.
+  // The word and index stay live across validation for the first visit.
+  state.asm = a.mov_r64_r64(state.asm, "r8", "rdx")
+  state.asm = a.sub_r64_r64(state.asm, "r8", "rbp")
+  state.asm = a.shr_r64_imm8(state.asm, "r8", 3)
+  state.asm = a.mov_r64_r64(state.asm, "r9", "r8")
+  state.asm = a.shr_r64_imm8(state.asm, "r9", 6)
+  state.asm = a.mov_r64_mem_bis(state.asm, "rcx", "rsi", "r9", 8, 0)
+  state.asm = a.bt_r64_r64(state.asm, "rcx", "r8")
+  state.asm = a.jcc(state.asm, "b", L_MARK_VALUE_RET)
   state.asm = a.mov_r64_membase_disp(state.asm, "r10", "rdx", 0)
   state.asm = a.test_r64_imm32(state.asm, "r10", c.GC_BLOCK_FREE_BIT)
   state.asm = a.jcc(state.asm, "ne", L_MARK_VALUE_RET)
 
-  state.asm = a.mov_r64_r64(state.asm, "r8", "r10")
-  state.asm = a.and_r64_imm(state.asm, "r8", c.GC_BLOCK_SIZE_MASK)
-  state.asm = a.cmp_r64_imm(state.asm, "r8", c.GC_HEADER_SIZE + 8)
+  state.asm = a.and_r64_imm(state.asm, "r10", c.GC_BLOCK_SIZE_MASK)
+  state.asm = a.cmp_r64_imm(state.asm, "r10", c.GC_HEADER_SIZE + 8)
   state.asm = a.jcc(state.asm, "b", L_MARK_VALUE_RET)
-  state.asm = a.mov_r64_r64(state.asm, "rcx", "rdx")
-  state.asm = a.add_r64_r64(state.asm, "rcx", "r8")
-  state.asm = a.cmp_r64_r64(state.asm, "rcx", "rdx")
+  state.asm = a.add_r64_r64(state.asm, "r10", "rdx")
+  state.asm = a.cmp_r64_r64(state.asm, "r10", "rdx")
   state.asm = a.jcc(state.asm, "b", L_MARK_VALUE_RET)
   // Reuse heap_end from the bounds check: no call or allocation intervenes.
-  state.asm = a.cmp_r64_r64(state.asm, "rcx", "rax")
+  state.asm = a.cmp_r64_r64(state.asm, "r10", "rax")
   state.asm = a.jcc(state.asm, "a", L_MARK_VALUE_RET)
 
-  state.asm = a.mov_r64_r64(state.asm, "r8", "rdx")
-  state.asm = a.sub_r64_r64(state.asm, "r8", "rbp")
   // One bit per 8 heap bytes. Register BTS masks the index modulo 64;
   // page-aligned bitmap commitment covers the final aligned word as well.
   // Only the collector writes mark bits, including in concurrent mode.
-  state.asm = a.shr_r64_imm8(state.asm, "r8", 3)
-  state.asm = a.mov_r64_r64(state.asm, "r9", "r8")
-  state.asm = a.shr_r64_imm8(state.asm, "r9", 6)
-  state.asm = a.mov_r64_mem_bis(state.asm, "r10", "rsi", "r9", 8, 0)
-  state.asm = a.bts_r64_r64(state.asm, "r10", "r8")
-  state.asm = a.jcc(state.asm, "b", L_MARK_VALUE_RET)
-  state.asm = a.mov_mem_bis_r64(state.asm, "rsi", "r9", 8, 0, "r10")
+  state.asm = a.bts_r64_r64(state.asm, "rcx", "r8")
+  state.asm = a.mov_mem_bis_r64(state.asm, "rsi", "r9", 8, 0, "rcx")
   // Only pointer-bearing objects need worklist entries; leaves remain marked.
   state.asm = a.movzx_r32_membase_disp(state.asm, "ecx", "r11", 0)
   state.asm = a.cmp_r32_imm(state.asm, "ecx", c.OBJ_ARRAY)
@@ -2696,8 +2717,10 @@ function emit_gc_collect_function(state)
   end if
 
   if concurrent_gc then
+    // Free-bin publication and completion state are protected by the heap
+    // monitor. Mutators may keep running; central allocations wait only for
+    // this monitor instead of a second world-stop handshake.
     state.asm = a.call(state.asm, "fn_heap_enter")
-    state = emit_gc_concurrent_pause_begin(state)
     state.used_helpers = _append_unique(state.used_helpers, "fn_gc_free_merge")
     state.used_helpers = _append_unique(state.used_helpers, "fn_gc_free_stats")
     state.asm = a.mov_rax_rip_qword(state.asm, "gc_concurrent_free_head")
@@ -2757,7 +2780,7 @@ function emit_gc_collect_function(state)
     state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
     state.asm = a.mov_rax_rip_qword(state.asm, "iat_SetEvent")
     state.asm = a.call_rax(state.asm)
-    state = emit_gc_concurrent_pause_end(state)
+    state.asm = a.call(state.asm, "fn_heap_leave")
   else if threaded_gc then
     state.asm = a.call(state.asm, "fn_gc_world_resume")
     state.asm = a.call(state.asm, "fn_heap_leave")

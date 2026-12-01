@@ -1,25 +1,25 @@
 # Binary compiler packages
 
-Release 1.3.15 provides Windows x64 ZIP, Linux x64 tar.gz and MinUX x64 tar.gz
+Release 1.3.16 provides Windows x64 ZIP, Linux x64 tar.gz and MinUX x64 tar.gz
 packages. Each contains a native compiler (`mlc.exe` or `mlc`), matching `std/`
 sources, runtime libraries, a Hello example, license notices, documentation,
 release notes and BUILD_INFO.json. Every download has a SHA-256 sidecar.
 The compilers run without a Python installation.
 
-## Release 1.3.15 checksums
+## Release 1.3.16 checksums
 
-The download archives are `MiniLangCompilerML-1.3.15-windows-x64.zip` and
-`MiniLangCompilerML-1.3.15-linux-x64.tar.gz`, plus
-`MiniLangCompilerML-1.3.15-minux-x64.tar.gz`. Verify each archive with its
-adjacent `.sha256` download on the [release page](https://github.com/MiniLangProject/MiniLangCompilerML/releases/tag/v1.3.15).
+The download archives are `MiniLangCompilerML-1.3.16-windows-x64.zip` and
+`MiniLangCompilerML-1.3.16-linux-x64.tar.gz`, plus
+`MiniLangCompilerML-1.3.16-minux-x64.tar.gz`. Verify each archive with its
+adjacent `.sha256` download on the [release page](https://github.com/MiniLangProject/MiniLangCompilerML/releases/tag/v1.3.16).
 The `BUILD_INFO.json` inside each archive records the executable SHA-256 and
 the exact tagged compiler-source revision.
 
 | Executable | Bytes | SHA-256 |
 | --- | ---: | --- |
-| Windows `mlc.exe` | 69,324,288 | `8206d0d0c2fcd546aff2de0422dab7dd35250ff6c70c0ddd59d5067e7d345bc0` |
-| Linux `mlc` | 69,346,752 | `94b261bd1a81dc080b29746a8c08680ace2ab72e6c00797d1fba6ccace53b287` |
-| MinUX `mlc` (packed) | 15,498,381 | `496136ed76760a35d75fd00c1ca18d62c263b052e2f190585127130ace41ad64` |
+| Windows `mlc.exe` | 69,374,976 | `ca6b992f598d56b8ba7913d6dcea107e111c4ef964205f95c4b9187ea08bc669` |
+| Linux `mlc` | 69,395,904 | `f45e1985907306404de080917e74d89a15e5611f1e2428def4851543c111e039` |
+| MinUX `mlc` (packed) | 15,514,766 | `6cd572d00b0bc05ee1eba43ac03c2ea3268bef687c730627f5f1f075047e23c8` |
 
 Extract the whole package before use. From its directory, on Windows:
 
@@ -54,18 +54,18 @@ manifest records every bundled library hash. See [MINUX.md](docs/MINUX.md) for
 native filesystem, networking, media and GUI limits. Source for all MinUX
 adapters and the Mbed TLS license are included.
 
-The Linux tar archive preserves the executable bit. Release 1.3.15 was built
+The Linux tar archive preserves the executable bit. Release 1.3.16 was built
 and executed on Ubuntu x86-64 under WSL. Windows images were executed locally;
 MinUX images were cross-compiled and compared without guest execution. Older
 Linux distributions and musl-based systems are not covered. See the
-[release verification report](docs/reports/release-1.3.15-version-matrix.json)
+[release verification report](docs/reports/release-1.3.16-version-matrix.json)
 for the build and regression results. Keep `-I /path/to/extracted/package`
 when building from another directory so standard-library imports resolve.
 Windows remains the compiler's default output target; select `--target linux-x64`
 explicitly when producing Linux applications. Either host compiler can emit
 all three targets, but the resulting program runs on its selected target OS.
 
-The manifest identifies the 1.3.15 compiler-source revision and executable hash.
+The manifest identifies the 1.3.16 compiler-source revision and executable hash.
 Source archives remain available alongside the binary assets generated for this
 release.
 
@@ -95,14 +95,14 @@ startup/memory trade-offs and signing constraints.
 
 ## Native media runtime
 
-Release 1.3.15 packages include the native-media
+Release 1.3.16 packages include the native-media
 bridge source and the matching prebuilt runtime. BUILD_INFO.json records that
 bridge's ABI, relative path and SHA-256.
 
 The video and MinUX runtime sources are unchanged from 1.3.11. Their prebuilt
-libraries are reused from the official 1.3.11 packages after verifying the
+libraries are reused from the official 1.3.15 packages after verifying the
 archive and library hashes. The compiler executables are newly built from
-the 1.3.15 sources.
+the 1.3.16 sources.
 
 Applications importing `std.video` or `std.audio` must deploy the matching file from
 `runtimes/<target>/` beside the generated executable. Windows supplies Media
@@ -122,12 +122,12 @@ running the development packaging helper:
 
 ```powershell
 .\native\video\windows\build.ps1
-python scripts/package_binary.py --binary build/mlc_win64.exe --platform windows-x64 --version 1.3.15
+python scripts/package_binary.py --binary build/mlc_win64.exe --platform windows-x64 --version 1.3.16
 ```
 
 ```sh
 sh native/video/linux/build.sh
-python scripts/package_binary.py --binary build/mlc_linux_x64 --platform linux-x64 --version 1.3.15
+python scripts/package_binary.py --binary build/mlc_linux_x64 --platform linux-x64 --version 1.3.16
 ```
 
 Archives and checksum sidecars are written to `build/releases`. Python is used
