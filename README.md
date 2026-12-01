@@ -9,9 +9,13 @@ itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniL
 provides the bootstrap implementation and a second code-generation path.
 
 Download the [latest native compiler packages](https://github.com/MiniLangProject/MiniLangCompilerML/releases/latest)
-or read the [binary installation guide](README-BINARY.md). Version 1.3.17
+or read the [binary installation guide](README-BINARY.md). Version 1.3.18
 includes Windows, Linux and MinUX packages with SHA-256 sidecars; see the
-[release notes](RELEASE_NOTES_1.3.17.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.18.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.18 adds optional QPC lock profiling for the Windows x64 concurrent
+collector. Build with `--gc-concurrent --gc-lock-profile` and read the results
+through `gc_lock_stat(index)`. See the [1.3.18 release notes](RELEASE_NOTES_1.3.18.md).
 
 Version 1.3.17 adds source-line and function debugging to both compilers.
 Use `--debug-info` for DWARF on Windows and Linux; add `--pdb` on Windows for
@@ -160,13 +164,14 @@ manifest syntax, cache validation and reuse limits. Direct builds can use
 | `--profile-calls`, `--pgo-profile FILE` | Collect call counts and guide inlining. |
 | `--profile-compiler` | Report compiler phase timings. |
 | `--debug-info`, `--pdb` | Embed DWARF source lines; on Windows, also write a PDB. |
+| `--gc-concurrent --gc-lock-profile` | Profile Windows concurrent-GC heap-monitor timings. |
 
 For the same supported inputs, options and target, the Python compiler,
 self-hosted monolithic compiler and self-hosted `.mlo` pipeline are expected
 to emit identical target bytes. Version 1.3.2 restored this for the OOP
 regression programs on both targets. See the [parity guide](COMPILER_PARITY.md),
 [OOP regression](tests/check_oop_binary_parity.py) and
-[1.3.17 release verification report](docs/reports/release-1.3.17-version-matrix.json).
+[1.3.18 release verification report](docs/reports/release-1.3.18-version-matrix.json).
 
 ## Documentation and development
 
