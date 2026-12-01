@@ -70,6 +70,8 @@ const THREAD_HANDLE_USERS = 200
 const THREAD_CONTEXT_SIZE = 208
 /// Present only in concurrent-GC images; counts real recursive heap locks.
 const THREAD_HEAP_LOCK_DEPTH = 208
+/// Optional lock-profile category for the current central allocation.
+const THREAD_HEAP_PROFILE_KIND = 216
 
 /// Public lifecycle states stored in THREAD_STATUS.
 const THREAD_CREATED = 0
@@ -130,6 +132,7 @@ end function
 /// Reserve one extra depth field only when the background collector is enabled.
 /// @param state Value supplied for `state`.
 function _concurrent_context_extra(state)
+  if mem._heap_cfg_get_bool(state, "gc_lock_profile", false) then return 16 end if
   if mem._heap_cfg_get_bool(state, "gc_concurrent", false) then return 8 end if
   return 0
 end function
@@ -190,6 +193,9 @@ function emit_sync_init(state)
   if mem._heap_cfg_get_bool(state, "gc_concurrent", false) then
     state.asm = a.mov_membase_disp_imm32(state.asm, "rax", THREAD_HEAP_LOCK_DEPTH, 0, false)
   end if
+  if mem._heap_cfg_get_bool(state, "gc_lock_profile", false) then
+    state.asm = a.mov_membase_disp_imm32(state.asm, "rax", THREAD_HEAP_PROFILE_KIND, 0, false)
+  end if
   state.asm = a.mov_membase_disp_imm32(state.asm, "rax", THREAD_TLAB_START, 0, true)
   state.asm = a.mov_membase_disp_imm32(state.asm, "rax", THREAD_TLAB_CURSOR, 0, true)
   state.asm = a.mov_membase_disp_imm32(state.asm, "rax", THREAD_TLAB_END, 0, true)
@@ -208,6 +214,12 @@ function emit_sync_init(state)
     state.asm = a.mov_rax_rip_qword(state.asm, "iat_InitializeCriticalSection")
     state.asm = a.call_rax(state.asm)
   end for
+  if mem._heap_cfg_get_bool(state, "gc_lock_profile", false) then
+    state = mem.ensure_gc_data(state)
+    state.asm = a.lea_r64_rip(state.asm, "rcx", "gc_lock_profile_frequency")
+    state.asm = a.mov_rax_rip_qword(state.asm, "iat_QueryPerformanceFrequency")
+    state.asm = a.call_rax(state.asm)
+  end if
   return state
 end function
 
@@ -472,10 +484,47 @@ function emit_heap_enter_function(state)
   state.asm = a.mark(state.asm, l_retry)
   state.asm = a.call(state.asm, "fn_gc_safepoint")
   state.asm = a.call(state.asm, "fn_gc_native_enter")
+  if mem._heap_cfg_get_bool(state, "gc_lock_profile", false) then
+    state.used_helpers = _append_unique(state.used_helpers, "fn_gc_lock_profile_clock")
+    state.used_helpers = _append_unique(state.used_helpers, "fn_gc_lock_profile_record")
+    l_clock = "heap_enter_profile_clock_" + lid
+    l_enter = "heap_enter_profile_enter_" + lid
+    state.asm = a.mov_r11_gs_qword_28(state.asm)
+    state.asm = a.lea_r64_rip(state.asm, "r10", "main_thread_context")
+    state.asm = a.cmp_r64_r64(state.asm, "r11", "r10")
+    state.asm = a.jcc(state.asm, "ne", l_clock)
+    state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "r11", THREAD_HEAP_PROFILE_KIND)
+    state.asm = a.test_r32_r32(state.asm, "r10d", "r10d")
+    state.asm = a.jcc(state.asm, "e", l_clock)
+    state.asm = a.call(state.asm, "fn_gc_lock_profile_clock")
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x20, "rax")
+    state.asm = a.jmp(state.asm, l_enter)
+    state.asm = a.mark(state.asm, l_clock)
+    state.asm = a.mov_membase_disp_imm32(state.asm, "rsp", 0x20, 0, true)
+    state.asm = a.mark(state.asm, l_enter)
+  end if
   state.asm = a.lea_rax_rip(state.asm, "heap_monitor")
   state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
   state.asm = a.mov_rax_rip_qword(state.asm, "iat_EnterCriticalSection")
   state.asm = a.call_rax(state.asm)
+  if mem._heap_cfg_get_bool(state, "gc_lock_profile", false) then
+    l_record_done = "heap_enter_profile_done_" + lid
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", 0x20)
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", l_record_done)
+    state.asm = a.call(state.asm, "fn_gc_lock_profile_clock")
+    state.asm = a.mov_r64_r64(state.asm, "r8", "rax")
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", 0x20)
+    state.asm = a.cmp_r64_r64(state.asm, "r8", "rax")
+    state.asm = a.jcc(state.asm, "b", l_record_done)
+    state.asm = a.mov_r64_r64(state.asm, "rdx", "r8")
+    state.asm = a.sub_r64_r64(state.asm, "rdx", "rax")
+    state.asm = a.mov_r11_gs_qword_28(state.asm)
+    state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "r11", THREAD_HEAP_PROFILE_KIND)
+    state.asm = a.dec_r64(state.asm, "rcx")
+    state.asm = a.call(state.asm, "fn_gc_lock_profile_record")
+    state.asm = a.mark(state.asm, l_record_done)
+  end if
   state.asm = a.lea_rax_rip(state.asm, "gc_coord_monitor")
   state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
   state.asm = a.mov_rax_rip_qword(state.asm, "iat_EnterCriticalSection")

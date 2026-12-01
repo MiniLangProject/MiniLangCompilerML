@@ -9781,6 +9781,7 @@ function _builtin_specs()
     ["gc_frame_step", 1, 1, "fn_builtin_gc_frame_step"],
     ["gc_set_limit", 1, 1, "fn_builtin_gc_set_limit"],
     ["gc_stat", 1, 1, "fn_gc_stat"],
+    ["gc_lock_stat", 1, 1, "fn_gc_lock_stat"],
     ["heap_count", 0, 0, "fn_heap_count"],
     ["heap_bytes_used", 0, 0, "fn_heap_bytes_used"],
     ["heap_bytes_committed", 0, 0, "fn_heap_bytes_committed"],
@@ -10769,6 +10770,13 @@ function prepare_program_for_objects(state, program)
   state.struct_global_labels = []
 
   state.builtin_specs = _builtin_specs()
+  if not mem._heap_cfg_get_bool(state, "gc_lock_profile", false) then
+    ordinary_specs = []
+    for each spec in state.builtin_specs
+      if spec[0] != "gc_lock_stat" then ordinary_specs = ordinary_specs + [spec] end if
+    end for
+    state.builtin_specs = ordinary_specs
+  end if
   state.builtin_global_labels = []
   state.extern_global_labels = []
   state.extern_stub_labels = []

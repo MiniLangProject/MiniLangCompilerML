@@ -616,13 +616,18 @@ function cg_core_new(source, filename, import_aliases, extern_sigs, extern_struc
   NamedArray("shell32.dll", ["CommandLineToArgvW"])
 ]
   concurrent_config = false
+  profile_config = false
   if typeof(heap_config) == "array" then
     for each item in heap_config
       if typeof(item) == "array" and len(item) >= 2 and item[0] == "gc_concurrent" and item[1] == true then concurrent_config = true end if
+      if typeof(item) == "array" and len(item) >= 2 and item[0] == "gc_lock_profile" and item[1] == true then profile_config = true end if
     end for
   end if
   if concurrent_config then
     base_imports[0].values = base_imports[0].values + ["CreateEventW", "SetEvent", "ResetEvent", "QueryPerformanceCounter"]
+    if profile_config then
+      base_imports[0].values = base_imports[0].values + ["QueryPerformanceFrequency"]
+    end if
   end if
   cg = CgState(
   source,
@@ -1892,6 +1897,7 @@ function _helper_supported(lbl)
   if lbl == "fn_heap_count" then return true end if
   if lbl == "fn_heap_bytes_used" then return true end if
   if lbl == "fn_gc_stat" then return true end if
+  if lbl == "fn_gc_lock_stat" or lbl == "fn_gc_lock_profile_clock" or lbl == "fn_gc_lock_profile_record" then return true end if
   if lbl == "fn_heap_bytes_committed" then return true end if
   if lbl == "fn_heap_bytes_reserved" then return true end if
   if lbl == "fn_heap_free_bytes" then return true end if
@@ -2145,6 +2151,9 @@ function _emit_helper_by_label_group6(state, lbl)
   if lbl == "fn_heap_count" then return mem.emit_heap_count_function(state) end if
   if lbl == "fn_heap_bytes_used" then return mem.emit_heap_bytes_used_function(state) end if
   if lbl == "fn_gc_stat" then return mem.emit_gc_stat_function(state) end if
+  if lbl == "fn_gc_lock_stat" then return mem.emit_gc_lock_stat_function(state) end if
+  if lbl == "fn_gc_lock_profile_clock" then return mem.emit_gc_lock_profile_clock_function(state) end if
+  if lbl == "fn_gc_lock_profile_record" then return mem.emit_gc_lock_profile_record_function(state) end if
   if lbl == "fn_heap_bytes_committed" then return mem.emit_heap_bytes_committed_function(state) end if
   if lbl == "fn_heap_bytes_reserved" then return mem.emit_heap_bytes_reserved_function(state) end if
   if lbl == "fn_heap_free_bytes" then return mem.emit_heap_free_bytes_function(state) end if
@@ -2223,7 +2232,8 @@ function _helper_rank(lbl)
     "fn_slice", "fn_builtin_len", "fn_builtin_input", "fn_builtin_copyBytes", "fn_builtin_copyArray", "fn_typed_array_element", "fn_builtin_copyStringBytes", "fn_builtin_fillBytes",
     "fn_builtin_gc_collect", "fn_builtin_gc_set_limit", "fn_build_args", "fn_init_argvw", "fn_incref",
     "fn_decref", "fn_callStats", "fn_heap_count", "fn_heap_bytes_used", "fn_heap_bytes_committed",
-    "fn_heap_bytes_reserved", "fn_heap_free_bytes", "fn_heap_free_blocks", "fn_unhandled_error_exit", "fn_make_error_const", "fn_gc_stat"
+    "fn_heap_bytes_reserved", "fn_heap_free_bytes", "fn_heap_free_blocks", "fn_unhandled_error_exit", "fn_make_error_const", "fn_gc_stat",
+    "fn_gc_lock_stat", "fn_gc_lock_profile_clock", "fn_gc_lock_profile_record"
   ]
   for i = 0 to len(ordered) - 1
     if ordered[i] == lbl then return i end if

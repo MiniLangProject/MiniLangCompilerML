@@ -522,6 +522,7 @@ function _usage()
   print "  --strict-types       reject provable mismatches at direct calls and typed returns"
   print "  --target TARGET      windows-x64 (default), linux-x64 or minux-x64"
   print "  --gc-concurrent     Windows background SATB collection (no heap shrink)"
+  print "  --gc-lock-profile   Instrument concurrent GC heap-monitor waits and holds"
   print "Conditional compilation:"
   print "  -DNAME[=VALUE] | --define NAME[=VALUE]"
 end function
@@ -2567,6 +2568,11 @@ function _collect_runtime_config(args)
     end if
     if a == "--gc-concurrent" then
       cfg = _cfg_set(cfg, "gc_concurrent", true)
+      i += 1
+      continue
+    end if
+    if a == "--gc-lock-profile" then
+      cfg = _cfg_set(cfg, "gc_lock_profile", true)
       i += 1
       continue
     end if
@@ -8358,6 +8364,10 @@ function run_cli(args)
       print "CompileOptionError: --gc-concurrent cannot be combined with --heap-shrink"
       return 2
     end if
+  end if
+  if _has_flag(args, "--gc-lock-profile") and not _has_flag(args, "--gc-concurrent") then
+    print "CompileOptionError: --gc-lock-profile requires --gc-concurrent"
+    return 2
   end if
   configured_target = parser.set_compile_target(_compile_target)
   if typeof(configured_target) == "struct" and typeof(try(configured_target.message)) == "string" then

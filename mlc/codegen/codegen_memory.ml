@@ -54,6 +54,8 @@ const THREAD_TLAB_START_OFFSET = 176
 const THREAD_TLAB_CURSOR_OFFSET = 184
 /// Track thread tlab end offset.
 const THREAD_TLAB_END_OFFSET = 192
+/// Optional per-thread category for heap-monitor acquisition timing.
+const THREAD_HEAP_PROFILE_KIND_OFFSET = 216
 /// Track gc mark stack qwords.
 const GC_MARK_STACK_QWORDS = 8388608
 /// Track gc default bytes limit.
@@ -329,6 +331,19 @@ function ensure_gc_data(state)
   for each label in ["gc_pause_started", "gc_pause_clock_value", "gc_pause_frequency"]
     db = _ensure_data_u64(db, label, 0)
   end for
+  if _heap_cfg_get_bool(state, "gc_lock_profile", false) then
+    for each label in ["gc_lock_profile_frequency", "gc_lock_profile_snapshot_start", "gc_lock_profile_bitmap_start", "gc_lock_profile_merge_start"]
+      db = _ensure_data_u64(db, label, 0)
+    end for
+    if not d.data_has_label(db, "gc_lock_profile_data") then
+      db = d.data_pad_align(db, 8)
+      db = d.data_add_bytes(db, "gc_lock_profile_data", bytes(5 * 6 * 8, 0))
+    end if
+    if not d.data_has_label(db, "gc_lock_profile_outliers") then
+      db = d.data_pad_align(db, 8)
+      db = d.data_add_bytes(db, "gc_lock_profile_outliers", bytes(5 * 16 * 2 * 8, 0))
+    end if
+  end if
   db = _ensure_data_u64(db, "gc_free_miss_size", 0)
 
   for i = 0 to 7
@@ -991,7 +1006,27 @@ function emit_alloc_function(state)
   if threaded_heap then
     state.used_helpers = _append_unique(state.used_helpers, "fn_heap_enter")
     state.used_helpers = _append_unique(state.used_helpers, "fn_heap_leave")
+    if _heap_cfg_get_bool(state, "gc_lock_profile", false) then
+      // RDX=1 reserves a TLAB batch; RDX=0 is a direct allocation.
+      lid_profile = state.label_id
+      state.label_id = state.label_id + 1
+      l_profile_direct = "alloc_profile_direct_" + lid_profile
+      l_profile_ready = "alloc_profile_ready_" + lid_profile
+      state.asm = a.mov_r11_gs_qword_28(state.asm)
+      state.asm = a.test_r64_r64(state.asm, "rdx", "rdx")
+      state.asm = a.jcc(state.asm, "e", l_profile_direct)
+      state.asm = a.mov_r32_imm32(state.asm, "r10d", 1)
+      state.asm = a.jmp(state.asm, l_profile_ready)
+      state.asm = a.mark(state.asm, l_profile_direct)
+      state.asm = a.mov_r32_imm32(state.asm, "r10d", 2)
+      state.asm = a.mark(state.asm, l_profile_ready)
+      state.asm = a.mov_membase_disp_r32(state.asm, "r11", THREAD_HEAP_PROFILE_KIND_OFFSET, "r10d")
+    end if
     state.asm = a.call(state.asm, "fn_heap_enter")
+    if _heap_cfg_get_bool(state, "gc_lock_profile", false) then
+      state.asm = a.mov_r11_gs_qword_28(state.asm)
+      state.asm = a.mov_membase_disp_imm32(state.asm, "r11", THREAD_HEAP_PROFILE_KIND_OFFSET, 0, false)
+    end if
   end if
 
   lid_fix = state.label_id
@@ -1688,13 +1723,16 @@ function emit_gc_collect_function(state)
       // The central free list and frontier are frozen by the heap monitor.
       // Private TLAB allocations may continue while this immutable exclusion
       // snapshot is prepared.
+      state = emit_gc_lock_profile_begin(state, "gc_lock_profile_snapshot_start")
       state.asm = a.mov_rax_rip_qword(state.asm, "heap_ptr")
       state.asm = a.mov_rip_qword_rax(state.asm, "gc_concurrent_frontier")
       state.used_helpers = state.used_helpers + ["fn_gc_reuse_snapshot", "fn_gc_reuse_end"]
       state.asm = a.call(state.asm, "fn_gc_reuse_snapshot")
+      state = emit_gc_lock_profile_finish(state, "gc_lock_profile_snapshot_start", 2)
       // Only this collector reads or writes the mark bitmap. Clear its used
       // prefix before asking mutators to park; existing private TLAB
       // allocations may continue under this monitor.
+      state = emit_gc_lock_profile_begin(state, "gc_lock_profile_bitmap_start")
       state.asm = a.mov_rax_rip_qword(state.asm, "heap_base")
       state.asm = a.mov_r64_r64(state.asm, "rbp", "rax")
       state.asm = a.mov_rax_rip_qword(state.asm, "gc_mark_bits_base")
@@ -1706,6 +1744,7 @@ function emit_gc_collect_function(state)
       state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
       state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
       state.asm = a.rep_stosb(state.asm)
+      state = emit_gc_lock_profile_finish(state, "gc_lock_profile_bitmap_start", 3)
       state = emit_gc_concurrent_pause_begin(state)
     else
       state.asm = a.call(state.asm, "fn_gc_world_stop")
@@ -2721,6 +2760,7 @@ function emit_gc_collect_function(state)
     // monitor. Mutators may keep running; central allocations wait only for
     // this monitor instead of a second world-stop handshake.
     state.asm = a.call(state.asm, "fn_heap_enter")
+    state = emit_gc_lock_profile_begin(state, "gc_lock_profile_merge_start")
     state.used_helpers = _append_unique(state.used_helpers, "fn_gc_free_merge")
     state.used_helpers = _append_unique(state.used_helpers, "fn_gc_free_stats")
     state.asm = a.mov_rax_rip_qword(state.asm, "gc_concurrent_free_head")
@@ -2780,6 +2820,7 @@ function emit_gc_collect_function(state)
     state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
     state.asm = a.mov_rax_rip_qword(state.asm, "iat_SetEvent")
     state.asm = a.call_rax(state.asm)
+    state = emit_gc_lock_profile_finish(state, "gc_lock_profile_merge_start", 4)
     state.asm = a.call(state.asm, "fn_heap_leave")
   else if threaded_gc then
     state.asm = a.call(state.asm, "fn_gc_world_resume")
@@ -2871,6 +2912,155 @@ function emit_heap_count_function(state)
     state.asm = a.call(state.asm, "fn_heap_leave")
     state.asm = a.add_rsp_imm8(state.asm, 0x28)
   end if
+  state.asm = a.ret(state.asm)
+  return state
+end function
+
+/// Begin an optional lock-profile interval with a private collector timestamp.
+/// @internal
+function emit_gc_lock_profile_begin(state, label)
+  if not _heap_cfg_get_bool(state, "gc_lock_profile", false) then return state end if
+  state.used_helpers = _append_unique(state.used_helpers, "fn_gc_lock_profile_clock")
+  state.asm = a.call(state.asm, "fn_gc_lock_profile_clock")
+  state.asm = a.mov_rip_qword_rax(state.asm, label)
+  return state
+end function
+
+/// Finish an optional interval while the collector owns its category.
+/// @internal
+function emit_gc_lock_profile_finish(state, label, category)
+  if not _heap_cfg_get_bool(state, "gc_lock_profile", false) then return state end if
+  state.used_helpers = _append_unique(state.used_helpers, "fn_gc_lock_profile_clock")
+  state.used_helpers = _append_unique(state.used_helpers, "fn_gc_lock_profile_record")
+  lid = state.label_id
+  state.label_id = state.label_id + 1
+  done = "gc_lock_profile_finish_" + lid
+  state.asm = a.call(state.asm, "fn_gc_lock_profile_clock")
+  state.asm = a.mov_r64_r64(state.asm, "r8", "rax")
+  state.asm = a.mov_rax_rip_qword(state.asm, label)
+  state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+  state.asm = a.jcc(state.asm, "e", done)
+  state.asm = a.cmp_r64_r64(state.asm, "r8", "rax")
+  state.asm = a.jcc(state.asm, "b", done)
+  state.asm = a.mov_r64_r64(state.asm, "rdx", "r8")
+  state.asm = a.sub_r64_r64(state.asm, "rdx", "rax")
+  state.asm = a.mov_r32_imm32(state.asm, "ecx", category)
+  state.asm = a.call(state.asm, "fn_gc_lock_profile_record")
+  state.asm = a.mark(state.asm, done)
+  return state
+end function
+
+/// Return a QPC tick without managed allocation, using the Win64 ABI.
+/// @param state Native runtime emitter state.
+function emit_gc_lock_profile_clock_function(state)
+  state = ensure_gc_data(state)
+  state.asm = a.mark(state.asm, "fn_gc_lock_profile_clock")
+  state.asm = a.sub_rsp_imm8(state.asm, 0x28)
+  state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 0x20)
+  state.asm = a.mov_rax_rip_qword(state.asm, "iat_QueryPerformanceCounter")
+  state.asm = a.call_rax(state.asm)
+  state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+  state.asm = a.jcc(state.asm, "ne", "gc_lock_profile_clock_ok")
+  state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+  state.asm = a.jmp(state.asm, "gc_lock_profile_clock_done")
+  state.asm = a.mark(state.asm, "gc_lock_profile_clock_ok")
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", 0x20)
+  state.asm = a.mark(state.asm, "gc_lock_profile_clock_done")
+  state.asm = a.add_rsp_imm8(state.asm, 0x28)
+  state.asm = a.ret(state.asm)
+  return state
+end function
+
+/// Record count, total, maximum, maximum timestamp and 2 ms outliers.
+/// RCX=category, RDX=duration ticks, R8=end tick; each category has one writer.
+/// @param state Native runtime emitter state.
+function emit_gc_lock_profile_record_function(state)
+  state = ensure_gc_data(state)
+  state.asm = a.mark(state.asm, "fn_gc_lock_profile_record")
+  state.asm = a.test_r64_r64(state.asm, "rdx", "rdx")
+  state.asm = a.jcc(state.asm, "e", "gc_lock_profile_record_done")
+  state.asm = a.cmp_r64_imm(state.asm, "rcx", 5)
+  state.asm = a.jcc(state.asm, "ae", "gc_lock_profile_record_done")
+  state.asm = a.mov_r64_r64(state.asm, "r11", "rcx")
+  state.asm = a.imul_r64_r64_imm(state.asm, "rcx", "rcx", 48)
+  state.asm = a.lea_r64_rip(state.asm, "r9", "gc_lock_profile_data")
+  state.asm = a.add_r64_r64(state.asm, "r9", "rcx")
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "r9", 0)
+  state.asm = a.inc_r64(state.asm, "rax")
+  state.asm = a.mov_membase_disp_r64(state.asm, "r9", 0, "rax")
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "r9", 8)
+  state.asm = a.add_r64_r64(state.asm, "rax", "rdx")
+  state.asm = a.mov_membase_disp_r64(state.asm, "r9", 8, "rax")
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "r9", 16)
+  state.asm = a.cmp_r64_r64(state.asm, "rdx", "rax")
+  state.asm = a.jcc(state.asm, "be", "gc_lock_profile_max_done")
+  state.asm = a.mov_membase_disp_r64(state.asm, "r9", 16, "rdx")
+  state.asm = a.mov_membase_disp_r64(state.asm, "r9", 24, "r8")
+  state.asm = a.mark(state.asm, "gc_lock_profile_max_done")
+  state.asm = a.imul_r64_r64_imm(state.asm, "r10", "rdx", 500)
+  state.asm = a.mov_rax_rip_qword(state.asm, "gc_lock_profile_frequency")
+  state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+  state.asm = a.jcc(state.asm, "e", "gc_lock_profile_record_done")
+  state.asm = a.cmp_r64_r64(state.asm, "r10", "rax")
+  state.asm = a.jcc(state.asm, "b", "gc_lock_profile_record_done")
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "r9", 32)
+  state.asm = a.inc_r64(state.asm, "rax")
+  state.asm = a.mov_membase_disp_r64(state.asm, "r9", 32, "rax")
+  state.asm = a.mov_membase_disp_r64(state.asm, "r9", 40, "r8")
+  // Keep the last sixteen >=2 ms events per category without allocating.
+  state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+  state.asm = a.dec_r64(state.asm, "r10")
+  state.asm = a.and_r64_imm(state.asm, "r10", 15)
+  state.asm = a.shl_r64_imm8(state.asm, "r10", 4)
+  state.asm = a.imul_r64_r64_imm(state.asm, "r11", "r11", 256)
+  state.asm = a.lea_r64_rip(state.asm, "rax", "gc_lock_profile_outliers")
+  state.asm = a.add_r64_r64(state.asm, "rax", "r11")
+  state.asm = a.add_r64_r64(state.asm, "rax", "r10")
+  state.asm = a.mov_membase_disp_r64(state.asm, "rax", 0, "rdx")
+  state.asm = a.mov_membase_disp_r64(state.asm, "rax", 8, "r8")
+  state.asm = a.mark(state.asm, "gc_lock_profile_record_done")
+  state.asm = a.ret(state.asm)
+  return state
+end function
+
+/// Read a lock-profile scalar independently of gc_stat().
+/// @param state Native runtime emitter state.
+function emit_gc_lock_stat_function(state)
+  state.asm = a.mark(state.asm, "fn_gc_lock_stat")
+  if not _heap_cfg_get_bool(state, "gc_lock_profile", false) then
+    state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+    state.asm = a.ret(state.asm)
+    return state
+  end if
+  state = ensure_gc_data(state)
+  state.asm = a.mov_r64_r64(state.asm, "rax", "rcx")
+  state.asm = a.and_r64_imm(state.asm, "rax", 7)
+  state.asm = a.cmp_r64_imm(state.asm, "rax", 1)
+  state.asm = a.jcc(state.asm, "ne", "gc_lock_stat_invalid")
+  state.asm = a.sar_r64_imm8(state.asm, "rcx", 3)
+  state.asm = a.test_r64_r64(state.asm, "rcx", "rcx")
+  state.asm = a.jcc(state.asm, "ne", "gc_lock_stat_data")
+  state.asm = a.mov_rax_rip_qword(state.asm, "gc_lock_profile_frequency")
+  state.asm = a.jmp(state.asm, "gc_lock_stat_return")
+  state.asm = a.mark(state.asm, "gc_lock_stat_data")
+  state.asm = a.cmp_r64_imm(state.asm, "rcx", 190)
+  state.asm = a.jcc(state.asm, "a", "gc_lock_stat_invalid")
+  state.asm = a.cmp_r64_imm(state.asm, "rcx", 30)
+  state.asm = a.jcc(state.asm, "a", "gc_lock_stat_outlier")
+  state.asm = a.dec_r64(state.asm, "rcx")
+  state.asm = a.lea_r64_rip(state.asm, "r11", "gc_lock_profile_data")
+  state.asm = a.mov_r64_mem_bis(state.asm, "rax", "r11", "rcx", 8, 0)
+  state.asm = a.jmp(state.asm, "gc_lock_stat_return")
+  state.asm = a.mark(state.asm, "gc_lock_stat_outlier")
+  state.asm = a.sub_r64_imm(state.asm, "rcx", 31)
+  state.asm = a.lea_r64_rip(state.asm, "r11", "gc_lock_profile_outliers")
+  state.asm = a.mov_r64_mem_bis(state.asm, "rax", "r11", "rcx", 8, 0)
+  state.asm = a.mark(state.asm, "gc_lock_stat_return")
+  state.asm = a.shl_rax_imm8(state.asm, 3)
+  state.asm = a.or_rax_imm8(state.asm, 1)
+  state.asm = a.ret(state.asm)
+  state.asm = a.mark(state.asm, "gc_lock_stat_invalid")
+  state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
   state.asm = a.ret(state.asm)
   return state
 end function
