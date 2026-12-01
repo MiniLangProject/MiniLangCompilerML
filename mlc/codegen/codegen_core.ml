@@ -1908,6 +1908,7 @@ function _helper_supported(lbl)
   if lbl == "fn_gc_frame_gate" then return true end if
   if lbl == "fn_gc_reuse_end" or lbl == "fn_gc_reuse_snapshot" then return true end if
   if lbl == "fn_gc_free_push" or lbl == "fn_gc_free_take" or lbl == "fn_gc_free_merge" or lbl == "fn_gc_free_flatten" or lbl == "fn_gc_free_stats" then return true end if
+  if lbl == "fn_gc_free_index_update" then return true end if
   if lbl == "fn_gc_safepoint" then return true end if
   if lbl == "fn_gc_native_enter" then return true end if
   if lbl == "fn_gc_native_leave" then return true end if
@@ -2177,6 +2178,7 @@ function _emit_helper_by_label_other(state, lbl)
   if lbl == "fn_gc_reuse_snapshot" then return cgc.emit_reuse_snapshot(state) end if
   if lbl == "fn_gc_free_push" then return cgc.emit_free_push(state) end if
   if lbl == "fn_gc_free_take" then return cgc.emit_free_take(state) end if
+  if lbl == "fn_gc_free_index_update" then return cgc.emit_free_index_update(state) end if
   if lbl == "fn_gc_free_merge" then return cgc.emit_free_merge(state) end if
   if lbl == "fn_gc_free_flatten" then return cgc.emit_free_flatten(state) end if
   if lbl == "fn_gc_free_stats" then return cgc.emit_free_stats(state) end if
