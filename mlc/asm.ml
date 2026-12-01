@@ -92,6 +92,11 @@ struct AsmBuilder
   peephole_prev_jump_patch,
   /// Last forward branch in the current unlabelled straight-line span.
   forward_branch,
+  /// Source locations are recorded only for explicitly requested debug builds.
+  debug_enabled,
+  debug_locations,
+  debug_functions,
+  debug_next_id,
 end struct
 
 /// Encoded general-purpose-register number, width and REX requirement.
@@ -156,7 +161,7 @@ end function
 function newAsmBuilder()
   cs = 65536
   first_chunk = bytes(cs, 0)
-  asm = AsmBuilder(bytes(0), 0, [], [], [], [], [], [], [], [], [], [], [first_chunk], cs, false, [], [], t.fastmap_new(256), [], [], true, t.fastmap_new(256), first_chunk, 0, 0, [])
+  asm = AsmBuilder(bytes(0), 0, [], [], [], [], [], [], [], [], [], [], [first_chunk], cs, false, [], [], t.fastmap_new(256), [], [], true, t.fastmap_new(256), first_chunk, 0, 0, [], false, t.arr_chunk_new(256), t.arr_chunk_new(64), 0)
   return asm
 end function
 
@@ -1340,6 +1345,23 @@ function mark(asm, name)
   asm = _label_push(asm, AsmLabel(name, pos(asm)))
   if typeof(asm.label_pos_map) != "struct" then asm.label_pos_map = t.fastmap_new(256) end if
   asm.label_pos_map = t.fastmap_set(asm.label_pos_map, name, pos(asm))
+  return asm
+end function
+
+/// Keep source positions as labels so local branch relaxation updates offsets.
+function mark_debug_location(asm, filename, line, function_name)
+  if asm.debug_enabled == false or typeof(filename) != "string" or filename == "" or line <= 0 then return asm end if
+  label = "ml_debug_line_" + asm.debug_next_id
+  asm.debug_next_id = asm.debug_next_id + 1
+  asm = mark(asm, label)
+  asm.debug_locations = t.arr_chunk_push(asm.debug_locations, [label, filename, line, function_name])
+  return asm
+end function
+
+/// Store a source-backed function range after its final return instruction.
+function add_debug_function(asm, first, last, name, filename, line, prologue, frame_size)
+  if asm.debug_enabled == false or line <= 0 then return asm end if
+  asm.debug_functions = t.arr_chunk_push(asm.debug_functions, [first, last, name, filename, line, prologue, frame_size])
   return asm
 end function
 

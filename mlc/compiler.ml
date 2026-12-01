@@ -32,6 +32,8 @@ import mlc.project as project
 import mlc.asm as a
 import mlc.data as d
 import mlc.elf as elf
+import mlc.debug_info as debug_info
+import mlc.pdb_info as pdb_info
 import mlc.linux_runtime as linuxrt
 import mlc.minux_runtime as minuxrt
 import mlc.sysv_runtime as sysvrt
@@ -39,9 +41,9 @@ import mlc.packing as packing
 import mlc.incremental as incremental
 
 /// Track compiler version.
-const COMPILER_VERSION = "1.3.16"
+const COMPILER_VERSION = "1.3.17"
 /// Track compiler version text.
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.16"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.17"
 /// Track direct section label threshold.
 const DIRECT_SECTION_LABEL_THRESHOLD = 262144
 /// Track auto object pipeline score.
@@ -435,6 +437,10 @@ _compile_codegen_keepalive = 0
 _link_patch_keepalive = 0
 /// Track object pipeline enabled compiler state.
 _object_pipeline_enabled = false
+/// Emit source backed symbols only for requested native debug builds.
+_debug_info_enabled = false
+_pdb_enabled = false
+_pdb_reference = ""
 /// Track object emit only compiler state.
 _object_emit_only = false
 /// Track asm listing enabled compiler state.
@@ -500,6 +506,8 @@ function _usage()
   print "  --profile-compiler    print wall-clock time for compiler phases"
   print "  --profile-compiler-batches  also print function-batch/module timings"
   print "  --profile-compiler-ast  also print AST arena and node-kind telemetry"
+  print "  --debug-info          embed DWARF function and source-line records"
+  print "  --pdb                 also generate a Windows PDB (requires MSVC link.exe)"
   print "Listings:"
   print "  --asm [--asm-out <path>] [--asm-cols addr,opcodes,code]"
   print "  --pgo-profile <file>  use callStats() output for inline budgets"
@@ -6929,6 +6937,10 @@ function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf
     print "CompileError: failed to build ELF image: " + image.message
     return 2
   end if
+  if _debug_info_enabled then
+    debug_sections = debug_info.build(st.asm, layout.base + layout.text_off)
+    image = elf.attach_debug(image, debug_sections, len(text_buf), len(rdata_buf), len(data_buf), _compile_target)
+  end if
   wr = fs.writeAllBytes(output_exe, image)
   if typeof(wr) == "error" then
     print "CompileError: writeAllBytes failed"
@@ -7036,6 +7048,7 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   cg = codegen.newCodegenForTarget(load.source, input_abs, load.aliases, extern_sigs, extern_struct_names, _compile_target, runtime_config)
   cg = codegen.set_target(cg, _compile_target)
   if typeof(cg) == "struct" and typeof(cg.state) == "struct" then
+    cg.state.asm.debug_enabled = _debug_info_enabled
     cg.state.dbg_line_starts = load.sources
     cg.state.call_profile = call_profile
     cg.state.trace_calls = trace_calls
@@ -7527,6 +7540,30 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   dt = p.sections[2]
   dt.data = st.data.data
   p.sections[2] = dt
+
+  if _debug_info_enabled then
+    debug_sections = debug_info.build(st.asm, p.image_base + text_rva)
+    for di = 0 to len(debug_sections) - 1
+      p = pe.add_section(p, debug_sections[di][0], debug_sections[di][1], 0x42000040)
+    end for
+  end if
+  if _pdb_enabled then
+    rsds = pdb_info.build(st.asm, st.asm.buf, output_exe, text_rva, _pdb_reference, _run_child_process)
+    if typeof(rsds) == "error" then
+      print "CompileError: " + rsds.message
+      return 2
+    end if
+    p = pe.add_section(p, ".cvdebug", bytes(28, 0) + rsds, 0x42000040)
+    p = pe.layout(p)
+    debug_index = len(p.sections) - 1
+    debug_section = p.sections[debug_index]
+    directory = t.u32(0) + t.u32(0) + t.u16(0) + t.u16(0) + t.u32(2) + t.u32(len(rsds))
+    directory = directory + t.u32(debug_section.virt_addr + 28) + t.u32(debug_section.raw_addr + 28)
+    debug_section.data = directory + rsds
+    p.sections[debug_index] = debug_section
+    p.debug_rva = debug_section.virt_addr
+    p.debug_size = 28
+  end if
 
   _compiler_profile_phase("building and writing executable")
   exe = pe.build(p)
@@ -8168,6 +8205,7 @@ end function
 /// Parse command-line arguments and execute project, compile or link mode.
 /// @param args Command-line or call arguments.
 function run_cli(args)
+  global _debug_info_enabled, _pdb_enabled, _pdb_reference
   /// Current mem probe enabled used by this routine.
   /// @internal
   global _mem_probe_enabled
@@ -8246,6 +8284,9 @@ function run_cli(args)
   _compiler_profile_reset()
   _dump_labels_path = _get_flag_value(args, "--dump-labels")
   _object_pipeline_enabled = false
+  _debug_info_enabled = _has_flag(args, "--debug-info")
+  _pdb_enabled = _has_flag(args, "--pdb")
+  _pdb_reference = _get_flag_value(args, "--pdb-reference")
   _object_emit_only = _has_flag(args, "--object-emit-only")
   if _has_flag(args, "--asm") and _has_flag(args, "--no-asm") then
     print "CompileError: --asm and --no-asm are mutually exclusive"
@@ -8295,6 +8336,14 @@ function run_cli(args)
     return 2
   end if
   _compile_target = target_result[1]
+  if _pdb_enabled and (_debug_info_enabled == false or _compile_target != "windows-x64") then
+    print "CompileOptionError: --pdb requires --debug-info and --target windows-x64"
+    return 2
+  end if
+  if _pdb_reference != "" and _pdb_enabled == false then
+    print "CompileOptionError: --pdb-reference requires --pdb"
+    return 2
+  end if
   target_subsystem = _get_subsystem(args)
   if _compile_target == "minux-x64" and target_subsystem[1] != 3 then
     print "CompileOptionError: minux-x64 supports the console subsystem only"
@@ -8324,9 +8373,18 @@ function run_cli(args)
 
   inp = args[0]
   out_path = args[1]
+  if _debug_info_enabled and pack_options.mode != "" then
+    print "CompileOptionError: --debug-info requires an unpacked program"
+    return 2
+  end if
   include_dirs = _collect_include_dirs(args)
   force_object_pipeline = _has_flag(args, "--object-pipeline")
   force_monolithic = _has_flag(args, "--no-object-pipeline")
+  if _debug_info_enabled and (force_object_pipeline or _has_flag(args, "--link-obj-dir")) then
+    print "CompileOptionError: --debug-info currently requires the monolithic pipeline"
+    return 2
+  end if
+  if _debug_info_enabled then force_monolithic = true end if
   if force_object_pipeline and force_monolithic then
     print "CompileError: --object-pipeline and --no-object-pipeline are mutually exclusive"
     return 2
@@ -8422,7 +8480,7 @@ function run_cli(args)
       args = args + ["--no-incremental"]
     end if
   end if
-  if _asm_listing_enabled or _dump_labels_path != "" or self_enabled or _has_flag(args, "--link-obj-dir") or _has_flag(args, "--no-incremental") then incremental_dir = "" end if
+  if _asm_listing_enabled or _dump_labels_path != "" or self_enabled or _has_flag(args, "--link-obj-dir") or _has_flag(args, "--no-incremental") or _debug_info_enabled then incremental_dir = "" end if
   if incremental_dir != "" then
     incremental_dir = _path_abspath(incremental_dir)
     // Child emitters receive expanded arguments, not the parent manifest.
@@ -8440,7 +8498,7 @@ function run_cli(args)
   incremental.configure(incremental_dir, [_compile_target, runtime_config, call_profile, trace_calls, subsystem, include_dirs, incremental_defines])
 
   if typeof(project_build) == "struct" and project_build.incremental then
-    project_cache_enabled = _asm_listing_enabled == false and _dump_labels_path == "" and self_enabled == false and _has_flag(args, "--link-obj-dir") == false and pack_options.mode == "" and pgo_path == ""
+    project_cache_enabled = _asm_listing_enabled == false and _dump_labels_path == "" and self_enabled == false and _has_flag(args, "--link-obj-dir") == false and pack_options.mode == "" and pgo_path == "" and _debug_info_enabled == false
     if project_cache_enabled then
       project_digest = project.fingerprint(project_build, inp, include_dirs)
       if typeof(project_digest) == "error" then

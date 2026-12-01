@@ -14,6 +14,7 @@ param(
   [switch]$NoReplace,
   [switch]$SkipSmoke,
   [switch]$KeepObjects,
+  [switch]$Debug,
   [switch]$BootstrapProbe,
   [switch]$NoBootstrapProbe
 )
@@ -153,7 +154,9 @@ function Invoke-LinkFallback {
 if ($Compiler -eq "") {
   $nativeCompiler = Join-Path $Root "build\mlc_win64.exe"
   $pythonBootstrap = Join-Path (Split-Path -Parent $Root) "MiniLangCompilerPy\mlc_win64.py"
-  if (Test-Path -LiteralPath $nativeCompiler -PathType Leaf) {
+  if ($Debug -and (Test-Path -LiteralPath $pythonBootstrap -PathType Leaf)) {
+    $Compiler = $pythonBootstrap
+  } elseif (Test-Path -LiteralPath $nativeCompiler -PathType Leaf) {
     $Compiler = $nativeCompiler
   } elseif (Test-Path -LiteralPath $pythonBootstrap -PathType Leaf) {
     $Compiler = $pythonBootstrap
@@ -162,7 +165,7 @@ if ($Compiler -eq "") {
   }
 }
 if ($Output -eq "") {
-  $Output = Join-Path $Root "build\mlc_win64.exe"
+  $Output = if ($Debug) { Join-Path $Root "build\debug\mlc_win64.exe" } else { Join-Path $Root "build\mlc_win64.exe" }
 }
 
 $Compiler = Resolve-BuildPath $Compiler
@@ -173,6 +176,9 @@ if (-not (Test-Path -LiteralPath $Compiler)) {
 }
 
 $script:CompilerIsPython = [System.IO.Path]::GetExtension($Compiler) -ieq ".py"
+if ($Debug -and -not $script:CompilerIsPython) {
+  Write-Host "Debug build: using native compiler $Compiler"
+}
 if ($script:CompilerIsPython) {
   if (-not [string]::IsNullOrWhiteSpace($Python)) {
     $script:PythonExe = Resolve-CommandOrFile $Python "Python interpreter"
@@ -198,12 +204,14 @@ $stageToken = ("" + $PID + "." + [System.Guid]::NewGuid().ToString("N"))
 $stageDir = Join-Path ([System.IO.Path]::GetTempPath()) ("mlc_build_" + $stageToken)
 $script:StageDir = $stageDir
 $stageOutput = Join-Path $stageDir ($baseName + ".next.exe")
+$stagePdb = [System.IO.Path]::ChangeExtension($stageOutput, ".pdb")
 $replaceFinal = -not $NoReplace
 if ($NoReplace) {
   if ([string]::Equals($FinalOutput, $Compiler, [System.StringComparison]::OrdinalIgnoreCase)) {
     $FinalOutput = Join-Path $outDir ($baseName + ".next.exe")
   }
 }
+$finalPdb = [System.IO.Path]::ChangeExtension($FinalOutput, ".pdb")
 New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
 $smokeTimer = $null
@@ -213,6 +221,7 @@ try {
   }
 
 $entry = Join-Path $Root "mlc_win64.ml"
+$gcLimit = if ($Debug -and -not $script:CompilerIsPython) { "3072m" } else { "1536m" }
 $buildArgs = @(
   $entry,
   $stageOutput,
@@ -226,9 +235,16 @@ $buildArgs = @(
   "--heap-commit", "512m",
   "--heap-shrink",
   "--heap-shrink-min", "16m",
-  "--gc-limit", "1536m",
-  "--object-pipeline"
+  "--gc-limit", $gcLimit
 )
+if ($Debug) {
+  $buildArgs += "--debug-info"
+  $buildArgs += "--pdb"
+  $buildArgs += "--pdb-reference"
+  $buildArgs += $finalPdb
+} else {
+  $buildArgs += "--object-pipeline"
+}
 # Diagnostics must be opt-in: heap/label probing materially perturbs timings.
 # Preserve the old negative switch; it wins if both switches are supplied.
 $enableBootstrapProbe = $BootstrapProbe -and -not $NoBootstrapProbe -and -not $script:CompilerIsPython
@@ -269,6 +285,9 @@ $buildTimer.Stop()
 if (-not (Test-Path -LiteralPath $stageOutput)) {
   throw "Compiler build did not produce output: $stageOutput"
 }
+if ($Debug -and -not (Test-Path -LiteralPath $stagePdb)) {
+  throw "Compiler build did not produce PDB: $stagePdb"
+}
 
 if (-not $SkipSmoke) {
   $smokeSrc = Join-Path $stageDir "smoke.ml"
@@ -300,30 +319,36 @@ if (-not $SkipSmoke) {
   Remove-Item -LiteralPath $smokeExe -Force -ErrorAction SilentlyContinue
 }
 
-if ($replaceFinal) {
-  $backup = Join-Path ([System.IO.Path]::GetTempPath()) ("mlc_win64_previous_" + $PID + ".exe")
-  if (Test-Path -LiteralPath $backup) {
-    Remove-Item -LiteralPath $backup -Force
-  }
-
+  # Keep the executable and its PDB from the same build. Both previous files
+  # remain available until the new pair has been published successfully.
+  $backupExe = Join-Path $stageDir "previous.exe"
+  $backupPdb = Join-Path $stageDir "previous.pdb"
+  $publishedExe = $false
   try {
     if (Test-Path -LiteralPath $FinalOutput) {
-      Move-Item -LiteralPath $FinalOutput -Destination $backup -Force
+      Move-Item -LiteralPath $FinalOutput -Destination $backupExe -Force
+    }
+    if ($Debug -and (Test-Path -LiteralPath $finalPdb)) {
+      Move-Item -LiteralPath $finalPdb -Destination $backupPdb -Force
     }
     Move-Item -LiteralPath $stageOutput -Destination $FinalOutput -Force
-    Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue
+    $publishedExe = $true
+    if ($Debug) {
+      Move-Item -LiteralPath $stagePdb -Destination $finalPdb -Force
+    }
   } catch {
-    if ((Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $FinalOutput)) {
-      Move-Item -LiteralPath $backup -Destination $FinalOutput -Force
+    if ($publishedExe) {
+      Remove-Item -LiteralPath $FinalOutput -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $backupExe) {
+      Move-Item -LiteralPath $backupExe -Destination $FinalOutput -Force
+    }
+    if ($Debug -and (Test-Path -LiteralPath $backupPdb)) {
+      Remove-Item -LiteralPath $finalPdb -Force -ErrorAction SilentlyContinue
+      Move-Item -LiteralPath $backupPdb -Destination $finalPdb -Force
     }
     throw
   }
-} else {
-  if (Test-Path -LiteralPath $FinalOutput) {
-    Remove-Item -LiteralPath $FinalOutput -Force
-  }
-  Move-Item -LiteralPath $stageOutput -Destination $FinalOutput -Force
-}
 
   Remove-CompilerObjects $stageOutput
 } finally {

@@ -9,12 +9,14 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 COMPILER=${MINILANG_COMPILER:-}
 OUTPUT=${MINILANG_COMPILER_OUTPUT:-"$ROOT/build/mlc_linux_x64"}
+OUTPUT_SET=0
 SKIP_SMOKE=0
 KEEP_OBJECTS=0
 REPLACE=1
+DEBUG=0
 
 usage() {
-  printf '%s\n' "Usage: ./build.sh [--compiler PATH] [--output PATH] [--no-replace] [--skip-smoke] [--keep-objects]"
+  printf '%s\n' "Usage: ./build.sh [--compiler PATH] [--output PATH] [--debug] [--no-replace] [--skip-smoke] [--keep-objects]"
 }
 
 while [ "$#" -gt 0 ]; do
@@ -27,15 +29,21 @@ while [ "$#" -gt 0 ]; do
     --output)
       [ "$#" -ge 2 ] || { usage >&2; exit 2; }
       OUTPUT=$2
+      OUTPUT_SET=1
       shift 2
       ;;
     --no-replace) REPLACE=0; shift ;;
     --skip-smoke) SKIP_SMOKE=1; shift ;;
     --keep-objects) KEEP_OBJECTS=1; shift ;;
+    --debug) DEBUG=1; shift ;;
     --help|-h) usage; exit 0 ;;
     *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$DEBUG" -eq 1 ] && [ "$OUTPUT_SET" -eq 0 ] && [ -z "${MINILANG_COMPILER_OUTPUT:-}" ]; then
+  OUTPUT="$ROOT/build/debug/mlc_linux_x64"
+fi
 
 case "$OUTPUT" in
   /*) ;;
@@ -43,7 +51,9 @@ case "$OUTPUT" in
 esac
 
 if [ -z "$COMPILER" ]; then
-  if [ -x "$ROOT/build/mlc_linux_x64" ]; then
+  if [ "$DEBUG" -eq 1 ] && [ -f "$ROOT/../MiniLangCompilerPy/mlc_win64.py" ]; then
+    COMPILER="$ROOT/../MiniLangCompilerPy/mlc_win64.py"
+  elif [ -x "$ROOT/build/mlc_linux_x64" ]; then
     COMPILER="$ROOT/build/mlc_linux_x64"
   elif [ -f "$ROOT/../MiniLangCompilerPy/mlc_win64.py" ]; then
     COMPILER="$ROOT/../MiniLangCompilerPy/mlc_win64.py"
@@ -57,7 +67,6 @@ case "$COMPILER" in
   *) COMPILER="$ROOT/$COMPILER" ;;
 esac
 [ -f "$COMPILER" ] || { printf 'Compiler not found: %s\n' "$COMPILER" >&2; exit 2; }
-
 STAGE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/minilang-build.XXXXXXXX")
 cleanup() {
   # STAGE_DIR comes directly from mktemp and is never recomputed.
@@ -77,16 +86,24 @@ invoke_compiler() {
 
 printf 'Compiler: %s\nEntry:    %s\nStage:    %s\nOutput:   %s\n' "$COMPILER" "$ENTRY" "$STAGE_OUTPUT" "$OUTPUT"
 START_SECONDS=$(date +%s)
-invoke_compiler \
-  "$ENTRY" "$STAGE_OUTPUT" \
-  -I "$ROOT" \
-  --target linux-x64 \
-  --heap-reserve 8g \
-  --heap-commit 512m \
-  --heap-shrink \
-  --heap-shrink-min 16m \
-  --gc-limit 1536m \
-  --object-pipeline
+GC_LIMIT=1536m
+if [ "$DEBUG" -eq 1 ]; then
+  case "$COMPILER" in
+    *.py) ;;
+    *) GC_LIMIT=3072m ;;
+  esac
+fi
+if [ "$DEBUG" -eq 1 ]; then
+  invoke_compiler \
+    "$ENTRY" "$STAGE_OUTPUT" -I "$ROOT" --target linux-x64 \
+    --heap-reserve 8g --heap-commit 512m --heap-shrink \
+    --heap-shrink-min 16m --gc-limit "$GC_LIMIT" --debug-info
+else
+  invoke_compiler \
+    "$ENTRY" "$STAGE_OUTPUT" -I "$ROOT" --target linux-x64 \
+    --heap-reserve 8g --heap-commit 512m --heap-shrink \
+    --heap-shrink-min 16m --gc-limit "$GC_LIMIT" --object-pipeline
+fi
 chmod 755 "$STAGE_OUTPUT"
 "$STAGE_OUTPUT" --version
 

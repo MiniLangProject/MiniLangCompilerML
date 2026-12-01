@@ -280,3 +280,57 @@ end function
 function build(text, rdata, data, bss_size, entry_offset, imports)
   return build_for_target(text, rdata, data, bss_size, entry_offset, imports, "linux-x64")
 end function
+
+function _debug_section_header(name_off, kind, flags, address, offset, size, alignment)
+  return t.u32(name_off) + t.u32(kind) + t.u64(flags) + t.u64(address) +
+         t.u64(offset) + t.u64(size) + t.u32(0) + t.u32(0) +
+         t.u64(alignment) + t.u64(0)
+end function
+
+/// Add non-loadable DWARF sections without changing executable segment bytes.
+function attach_debug(image, sections, text_size, rdata_size, data_size, target)
+  if len(sections) == 0 then return image end if
+  names = bytes([0])
+  text_name = len(names)
+  names = names + bytes(".text\0")
+  rdata_name = len(names)
+  names = names + bytes(".rdata\0")
+  data_name = len(names)
+  names = names + bytes(".data\0")
+  name_offsets = []
+  for i = 0 to len(sections) - 1
+    name_offsets = name_offsets + [len(names)]
+    names = names + bytes(sections[i][0]) + bytes([0])
+  end for
+  shstr_name = len(names)
+  names = names + bytes(".shstrtab\0")
+  cursor = t.align_up(len(image), 8)
+  debug_offsets = []
+  for i = 0 to len(sections) - 1
+    debug_offsets = debug_offsets + [cursor]
+    cursor = t.align_up(cursor + len(sections[i][1]), 8)
+  end for
+  names_off = cursor
+  table_off = t.align_up(names_off + len(names), 8)
+  count = len(sections) + 5
+  result = bytes(table_off + count * 64, 0)
+  copyBytes(result, 0, image, 0, len(image))
+  for i = 0 to len(sections) - 1
+    data = sections[i][1]
+    copyBytes(result, debug_offsets[i], data, 0, len(data))
+  end for
+  copyBytes(result, names_off, names, 0, len(names))
+  layout = plan_for_target(text_size, rdata_size, data_size, 0, target)
+  table = bytes(64, 0)
+  table = table + _debug_section_header(text_name, 1, 6, layout.base + layout.text_off, layout.text_off, text_size, 16)
+  table = table + _debug_section_header(rdata_name, 1, 2, layout.base + layout.rdata_off, layout.rdata_off, rdata_size, 8)
+  table = table + _debug_section_header(data_name, 1, 3, layout.base + layout.data_off, layout.data_off, data_size, 8)
+  for i = 0 to len(sections) - 1
+    table = table + _debug_section_header(name_offsets[i], 1, 0, 0, debug_offsets[i], len(sections[i][1]), 1)
+  end for
+  table = table + _debug_section_header(shstr_name, 3, 0, 0, names_off, len(names), 1)
+  copyBytes(result, table_off, table, 0, len(table))
+  copyBytes(result, 40, t.u64(table_off), 0, 8)
+  copyBytes(result, 58, t.u16(64) + t.u16(count) + t.u16(count - 1), 0, 6)
+  return result
+end function

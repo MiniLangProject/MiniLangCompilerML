@@ -7140,7 +7140,7 @@ function _emit_expr_call(state, expr)
           known_inline_used = t.fastmap_get(state._inline_emitted_bytes, known_method_dyn, 0)
           if typeof(known_inline_used) != "int" then known_inline_used = 0 end if
         end if
-        if known_inline_used < _pgo_inline_budget(state, known_method_dyn) and _function_wants_inline(known_def_dyn, state.operator_overloads_present) and _call_args_have_stack_variadic(call_args) == false and _inline_call_eligible(known_def_dyn) then
+        if state.asm.debug_enabled == false and known_inline_used < _pgo_inline_budget(state, known_method_dyn) and _function_wants_inline(known_def_dyn, state.operator_overloads_present) and _call_args_have_stack_variadic(call_args) == false and _inline_call_eligible(known_def_dyn) then
           // Only the inliner needs a synthetic receiver-plus-arguments array;
           // the common direct-call path emits from the original AST arrays.
           known_args_b = t.arr_chunk_new(total_dyn)
@@ -9983,7 +9983,7 @@ function _emit_expr_call_generic(state, cal, callee, raw_name, call_args, nargs,
     inline_used_bytes = t.fastmap_get(state._inline_emitted_bytes, inline_name, 0)
     if typeof(inline_used_bytes) != "int" then inline_used_bytes = 0 end if
   end if
-  if inline_used_bytes < _pgo_inline_budget(state, inline_name) and t.fastmap_get(state.mutable_user_functions, inline_name, 0) == 0 and typeof(inline_fn) == "struct" and _function_wants_inline(inline_fn, state.operator_overloads_present) and _call_args_have_stack_variadic(call_args) == false and _inline_call_eligible(inline_fn) then
+  if state.asm.debug_enabled == false and inline_used_bytes < _pgo_inline_budget(state, inline_name) and t.fastmap_get(state.mutable_user_functions, inline_name, 0) == 0 and typeof(inline_fn) == "struct" and _function_wants_inline(inline_fn, state.operator_overloads_present) and _call_args_have_stack_variadic(call_args) == false and _inline_call_eligible(inline_fn) then
     inline_binding = scope.cg_resolve_binding(state, inline_name)
     if typeof(inline_binding) != "struct" or inline_binding.kind == "global" then
       state = _emit_inline_call(state, inline_name, call_args)

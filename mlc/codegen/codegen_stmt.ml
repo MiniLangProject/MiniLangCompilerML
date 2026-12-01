@@ -2250,6 +2250,15 @@ function cg_emit_stmt(state, stmt)
   if k == "EnumDef" then return state end if
   if k == "ExternFunctionDef" then return state end if
 
+  if state.asm.debug_enabled and state.analysis_mode == false then
+    source_file = t.ast_filename(stmt)
+    if typeof(source_file) != "string" or source_file == "" then source_file = state.filename end if
+    source_line = core._line_from_pos(state, t.ast_pos(stmt), source_file)
+    source_function = try(state._debug_current_function)
+    if typeof(source_function) != "string" then source_function = "" end if
+    state.asm = a.mark_debug_location(state.asm, source_file, source_line, source_function)
+  end if
+
   if k == "FunctionDef" then
     qn_fn = _coerce_name(stmt.name)
     if s.contains(qn_fn, ".") == false then
@@ -11106,6 +11115,11 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
   state.asm = a.mov_rax_rip_qword(state.asm, "iat_ExitProcess")
   state.asm = a.call_rax(state.asm)
   state = core.emit_deferred_cold_blocks(state)
+  if state.asm.debug_enabled then
+    entry_debug_end = "__ml_entry_debug_end"
+    state.asm = a.mark(state.asm, entry_debug_end)
+    state.asm = a.add_debug_function(state.asm, "__ml_entry", entry_debug_end, "__ml_entry", state.filename, 1, "__ml_entry", -1)
+  end if
   core.pop_cold_block_scope(state)
   return state
 end function
@@ -11201,12 +11215,15 @@ function emit_module_init_object(state, module_rec)
 
   state = core.push_cold_block_scope(state)
   state.asm = a.mark(state.asm, fn_lbl)
+  if state.asm.debug_enabled then state.asm = a.mark_debug_location(state.asm, mfile, 1, fn_lbl) end if
   state.asm = a.push_rbx(state.asm)
   state.asm = a.push_r12(state.asm)
   state.asm = a.push_r13(state.asm)
   state.asm = a.push_r14(state.asm)
   state.asm = a.push_r15(state.asm)
   state.asm = a.sub_rsp_imm32(state.asm, frame)
+  module_debug_prologue = fn_lbl + "_debug_prologue"
+  if state.asm.debug_enabled then state.asm = a.mark(state.asm, module_debug_prologue) end if
 
   state.asm = a.mov_rax_rip_qword(state.asm, "dbg_loc_script")
   state.asm = a.mov_rsp_disp32_rax(state.asm, dbg_save_script)
@@ -11269,6 +11286,11 @@ function emit_module_init_object(state, module_rec)
   state.asm = a.pop_r12(state.asm)
   state.asm = a.pop_rbx(state.asm)
   state.asm = a.ret(state.asm)
+  if state.asm.debug_enabled then
+    module_debug_end = fn_lbl + "_debug_end"
+    state.asm = a.mark(state.asm, module_debug_end)
+    state.asm = a.add_debug_function(state.asm, fn_lbl, module_debug_end, fn_lbl, mfile, 1, module_debug_prologue, frame)
+  end if
 
   state.in_function = old_in
   state.func_ret_label = old_ret
@@ -11703,12 +11725,20 @@ function emit_user_function(state, fn_node, analysis_scratch)
     stream_pos = stream_pos + 1
   end while
   state.asm = a.mark(state.asm, fn_lbl)
+  if state.asm.debug_enabled then
+    source_file = t.ast_filename(fn_node)
+    if typeof(source_file) != "string" or source_file == "" then source_file = state.filename end if
+    source_line = core._line_from_pos(state, t.ast_pos(fn_node), source_file)
+    state.asm = a.mark_debug_location(state.asm, source_file, source_line, code_name)
+  end if
   state.asm = a.push_rbx(state.asm)
   state.asm = a.push_r12(state.asm)
   state.asm = a.push_r13(state.asm)
   state.asm = a.push_r14(state.asm)
   state.asm = a.push_r15(state.asm)
   state.asm = a.sub_rsp_imm32(state.asm, frame)
+  debug_prologue = fn_lbl + "_debug_prologue"
+  if state.asm.debug_enabled then state.asm = a.mark(state.asm, debug_prologue) end if
 
   if len(promoted_local_regs) > 0 then
     for pri = 0 to len(promoted_local_regs) - 1
@@ -12070,6 +12100,15 @@ function emit_user_function(state, fn_node, analysis_scratch)
   state.asm = a.pop_r12(state.asm)
   state.asm = a.pop_rbx(state.asm)
   state.asm = a.ret(state.asm)
+
+  if state.asm.debug_enabled then
+    debug_end = fn_lbl + "_debug_end"
+    state.asm = a.mark(state.asm, debug_end)
+    source_file = t.ast_filename(fn_node)
+    if typeof(source_file) != "string" or source_file == "" then source_file = state.filename end if
+    source_line = core._line_from_pos(state, t.ast_pos(fn_node), source_file)
+    state.asm = a.add_debug_function(state.asm, fn_lbl, debug_end, code_name, source_file, source_line, debug_prologue, frame)
+  end if
 
   state.scope_stack = saved_emit_stack
   state.scope_declared = saved_emit_declared

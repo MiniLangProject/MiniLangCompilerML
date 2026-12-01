@@ -1481,6 +1481,13 @@ function emit_dbg_line(state, node)
     end if
   end if
   if ln > 0 then
+    if state.asm.debug_enabled then
+      debug_file = t.ast_filename(node)
+      if typeof(debug_file) != "string" or debug_file == "" then debug_file = state.filename end if
+      debug_function = try(state._debug_current_function)
+      if typeof(debug_function) != "string" then debug_function = "" end if
+      state.asm = a.mark_debug_location(state.asm, debug_file, ln, debug_function)
+    end if
     threaded_debug = state.native_threads_possible
     l_skip = ""
     if threaded_debug then

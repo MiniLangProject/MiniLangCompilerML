@@ -9,9 +9,14 @@ itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniL
 provides the bootstrap implementation and a second code-generation path.
 
 Download the [latest native compiler packages](https://github.com/MiniLangProject/MiniLangCompilerML/releases/latest)
-or read the [binary installation guide](README-BINARY.md). Version 1.3.16
+or read the [binary installation guide](README-BINARY.md). Version 1.3.17
 includes Windows, Linux and MinUX packages with SHA-256 sidecars; see the
-[release notes](RELEASE_NOTES_1.3.16.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.17.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.17 adds source-line and function debugging to both compilers.
+Use `--debug-info` for DWARF on Windows and Linux; add `--pdb` on Windows for
+Visual Studio and WinDbg. See the [debugging guide](docs/DEBUGGING.md) and
+[1.3.17 release notes](RELEASE_NOTES_1.3.17.md).
 
 Version 1.3.16 shortens the Windows concurrent collector's global pauses by
 preparing free ranges and clearing the mark bitmap before parking managed
@@ -154,13 +159,14 @@ manifest syntax, cache validation and reuse limits. Direct builds can use
 | `--heap-reserve SIZE`, `--gc-limit SIZE` | Configure the native runtime. |
 | `--profile-calls`, `--pgo-profile FILE` | Collect call counts and guide inlining. |
 | `--profile-compiler` | Report compiler phase timings. |
+| `--debug-info`, `--pdb` | Embed DWARF source lines; on Windows, also write a PDB. |
 
 For the same supported inputs, options and target, the Python compiler,
 self-hosted monolithic compiler and self-hosted `.mlo` pipeline are expected
 to emit identical target bytes. Version 1.3.2 restored this for the OOP
 regression programs on both targets. See the [parity guide](COMPILER_PARITY.md),
 [OOP regression](tests/check_oop_binary_parity.py) and
-[1.3.16 release verification report](docs/reports/release-1.3.16-version-matrix.json).
+[1.3.17 release verification report](docs/reports/release-1.3.17-version-matrix.json).
 
 ## Documentation and development
 

@@ -68,6 +68,8 @@ struct PEBuilder
   import_size,
   /// Subsystem associated with `PEBuilder`.
   subsystem,
+  debug_rva,
+  debug_size,
 end struct
 
 /// Small name/value record used by deterministic lookup tables.
@@ -225,7 +227,8 @@ function newPEBuilder()
   0,
   0,
   0,
-  3
+  3,
+  0, 0
 )
 end function
 
@@ -276,6 +279,23 @@ end function
 function build(pe)
   pe = layout(pe)
 
+  // COFF long section names let GDB find .debug_abbrev/.debug_frame.
+  long_names = t.u32(0)
+  section_names = []
+  symbol_table_offset = 0
+  for i = 0 to len(pe.sections) - 1
+    sec = pe.sections[i]
+    raw_end = sec.raw_addr + sec.raw_size
+    if raw_end > symbol_table_offset then symbol_table_offset = raw_end end if
+    if len(bytes(sec.name)) > 8 then
+      section_names = section_names + [_section_name_bytes("/" + len(long_names))]
+      long_names = long_names + bytes(sec.name) + bytes(1, 0)
+    else
+      section_names = section_names + [_section_name_bytes(sec.name)]
+    end if
+  end for
+  if len(long_names) <= 4 then symbol_table_offset = 0 end if
+
   size_of_image = 0
   if len(pe.sections) > 0 then
     for i = 0 to len(pe.sections) - 1
@@ -302,7 +322,7 @@ function build(pe)
   num_sections = len(pe.sections)
   coffh = t.u16(machine)
   coffh = coffh + t.u16(num_sections)
-  coffh = coffh + t.u32(0) + t.u32(0) + t.u32(0)
+  coffh = coffh + t.u32(0) + t.u32(symbol_table_offset) + t.u32(0)
   coffh = coffh + t.u16(0xF0)
   coffh = coffh + t.u16(0x0022)
 
@@ -372,6 +392,9 @@ function build(pe)
     if i == 1 then
       rva = pe.import_rva
       sz = pe.import_size
+    else if i == 6 then
+      rva = pe.debug_rva
+      sz = pe.debug_size
     end if
     opt = opt + t.u32(rva)
     opt = opt + t.u32(sz)
@@ -386,7 +409,7 @@ function build(pe)
   if len(pe.sections) > 0 then
     for i = 0 to len(pe.sections) - 1
       sec = pe.sections[i]
-      sh = sh + _section_name_bytes(sec.name)
+      sh = sh + section_names[i]
       sh = sh + t.u32(sec.virt_size)
       sh = sh + t.u32(sec.virt_addr)
       sh = sh + t.u32(sec.raw_size)
@@ -417,6 +440,11 @@ function build(pe)
       if sec.raw_size <= 0 then continue end if
       image = _bytes_write_at(image, sec.raw_addr, sec.data)
     end for
+  end if
+
+  if symbol_table_offset > 0 then
+    copyBytes(long_names, 0, t.u32(len(long_names)), 0, 4)
+    image = image + long_names
   end if
 
   return image
