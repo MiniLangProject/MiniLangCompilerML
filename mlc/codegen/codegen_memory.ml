@@ -1726,7 +1726,7 @@ function emit_gc_collect_function(state)
       state = emit_gc_lock_profile_begin(state, "gc_lock_profile_snapshot_start")
       state.asm = a.mov_rax_rip_qword(state.asm, "heap_ptr")
       state.asm = a.mov_rip_qword_rax(state.asm, "gc_concurrent_frontier")
-      state.used_helpers = state.used_helpers + ["fn_gc_reuse_snapshot", "fn_gc_reuse_end"]
+      state.used_helpers = state.used_helpers + ["fn_gc_reuse_snapshot", "fn_gc_reuse_end", "fn_gc_reuse_publish"]
       state.asm = a.call(state.asm, "fn_gc_reuse_snapshot")
       state = emit_gc_lock_profile_finish(state, "gc_lock_profile_snapshot_start", 2)
       // Only this collector reads or writes the mark bitmap. Clear its used
@@ -2090,6 +2090,7 @@ function emit_gc_collect_function(state)
     state.asm = a.mov_rip_qword_rax(state.asm, "gc_satb_active")
     state.asm = a.mov_rip_qword_rax(state.asm, "gc_concurrent_phase")
     state = emit_gc_concurrent_pause_end(state)
+    state.asm = a.call(state.asm, "fn_gc_reuse_publish")
   end if
 
   // mark loop
