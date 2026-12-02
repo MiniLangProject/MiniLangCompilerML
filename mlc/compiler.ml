@@ -38,12 +38,13 @@ import mlc.linux_runtime as linuxrt
 import mlc.minux_runtime as minuxrt
 import mlc.sysv_runtime as sysvrt
 import mlc.packing as packing
+import mlc.library as library
 import mlc.incremental as incremental
 
 /// Track compiler version.
-const COMPILER_VERSION = "1.3.19"
+const COMPILER_VERSION = "1.3.20"
 /// Track compiler version text.
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.19"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.20"
 /// Track direct section label threshold.
 const DIRECT_SECTION_LABEL_THRESHOLD = 262144
 /// Track auto object pipeline score.
@@ -521,6 +522,7 @@ function _usage()
   print "  --no-object-pipeline force the monolithic pipeline"
   print "  --strict-types       reject provable mismatches at direct calls and typed returns"
   print "  --target TARGET      windows-x64 (default), linux-x64 or minux-x64"
+  print "  --emit MODE          program (default) or library"
   print "  --gc-concurrent     Windows background SATB collection (no heap shrink)"
   print "  --gc-lock-profile   Instrument concurrent GC heap-monitor waits and holds"
   print "Conditional compilation:"
@@ -539,6 +541,27 @@ function _get_flag_value(args, flag)
     i = i + 1
   end while
   return ""
+end function
+
+function _get_emit_mode(args)
+  mode = "program"
+  i = 2
+  while i < len(args)
+    arg = args[i]
+    if arg == "--emit" then
+      i = i + 1
+      if i >= len(args) then return "" end if
+      mode = args[i]
+    else if s.startsWith(arg, "--emit=") then
+      mode = stringSlice(arg, 7, len(arg) - 7)
+    else
+      i = i + 1
+      continue
+    end if
+    if mode != "program" and mode != "library" then return "" end if
+    i = i + 1
+  end while
+  return mode
 end function
 
 /// Perform the compiler profile reset compiler phase.
@@ -5776,6 +5799,7 @@ struct ExternStructLayout
   size,
   /// Align associated with `ExternStructLayout`.
   align,
+  is_binary,
 end struct
 
 /// Perform the extern struct type size compiler phase.
@@ -5784,8 +5808,8 @@ function _extern_struct_type_size(ty)
   t0 = s.toLowerAscii(s.trim(ty))
   if t0 == "i8" or t0 == "u8" then return 1 end if
   if t0 == "i16" or t0 == "u16" then return 2 end if
-  if t0 == "i32" or t0 == "u32" or t0 == "bool" then return 4 end if
-  if t0 == "i64" or t0 == "u64" or t0 == "int" or t0 == "ptr" or t0 == "pointer" then return 8 end if
+  if t0 == "i32" or t0 == "u32" or t0 == "bool" or t0 == "f32" then return 4 end if
+  if t0 == "i64" or t0 == "u64" or t0 == "int" or t0 == "ptr" or t0 == "pointer" or t0 == "f64" or t0 == "bytes" or t0 == "string" or t0 == "array" or parser.typed_array_code(t0) != 0 then return 8 end if
   return 0
 end function
 
@@ -5879,25 +5903,40 @@ function _collect_extern_structs_walk(stmts, prefix, current_file, file_prefixes
       if typeof(names) == "error" then return names end if
       continue
     end if
-    if st.node_kind != "StructDef" or typeof(st._extern_field_types) != "array" or len(st._extern_field_types) <= 0 then
+    if st.node_kind != "StructDef" then
       continue
     end if
-    if typeof(st.fields) != "array" or len(st.fields) != len(st._extern_field_types) then
+    binary_layout_mode = st.is_binary == true
+    field_types = st._extern_field_types
+    if binary_layout_mode then field_types = st.field_types end if
+    if typeof(field_types) != "array" or (len(field_types) <= 0 and not binary_layout_mode) then continue end if
+    if binary_layout_mode and typeof(st.base) == "string" and st.base != "" then return error(1, "binary class " + st.name + ": inheritance is not supported") end if
+    if typeof(st.fields) != "array" or len(st.fields) != len(field_types) then
       return error(1, "extern struct " + st.name + ": field/type count mismatch")
     end if
-    for fi = 0 to len(st._extern_field_types) - 1
-      fty = st._extern_field_types[fi]
-      if _extern_struct_field_type_supported(fty) == false then
-        return error(1, "extern struct " + st.name + ": unsupported field type '" + fty + "'")
-      end if
-    end for
+    if len(field_types) > 0 then
+      for fi = 0 to len(field_types) - 1
+        fty = field_types[fi]
+        allowed = false
+        if binary_layout_mode then
+          t0 = ""
+          if typeof(fty) == "string" then t0 = s.toLowerAscii(s.trim(fty)) end if
+          allowed = t0 == "i8" or t0 == "u8" or t0 == "i16" or t0 == "u16" or t0 == "i32" or t0 == "u32" or t0 == "i64" or t0 == "u64" or t0 == "f32" or t0 == "f64" or t0 == "bytes" or t0 == "string" or t0 == "array" or parser.typed_array_code(t0) != 0
+          if st.field_optional[fi] == true then allowed = false end if
+        else
+          allowed = _extern_struct_field_type_supported(fty)
+        end if
+        if not allowed then return error(1, "binary/extern struct " + st.name + ": unsupported or optional field type '" + fty + "'") end if
+      end for
+    end if
     qn = pref + st.name
     if typeof(_extern_struct_layout_find(names, qn)) == "struct" then return error(1, "Duplicate extern struct declaration: " + qn) end if
     offs_b = t.arr_chunk_new(len(st.fields))
     struct_off = 0
     struct_align = 1
+    if len(st.fields) > 0 then
     for lfi = 0 to len(st.fields) - 1
-      fsize = _extern_struct_type_size(st._extern_field_types[lfi])
+      fsize = _extern_struct_type_size(field_types[lfi])
       falign = fsize
       if falign > 8 then falign = 8 end if
       if falign > struct_align then struct_align = falign end if
@@ -5905,8 +5944,9 @@ function _collect_extern_structs_walk(stmts, prefix, current_file, file_prefixes
       offs_b = t.arr_chunk_push(offs_b, struct_off)
       struct_off = struct_off + fsize
     end for
+    end if
     if struct_off % struct_align != 0 then struct_off = struct_off + (struct_align - (struct_off % struct_align)) end if
-    names = names + [ExternStructLayout(qn, st.fields, st._extern_field_types, t.arr_chunk_finish(offs_b), struct_off, struct_align)]
+    names = names + [ExternStructLayout(qn, st.fields, field_types, t.arr_chunk_finish(offs_b), struct_off, struct_align, binary_layout_mode)]
   end for
   return names
 end function
@@ -5971,6 +6011,10 @@ function validate_extern_sigs(extern_sigs, extern_struct_names)
         is_out = typeof(p.is_out) == "bool" and p.is_out
         if is_out then
           seen_out = true
+          out_layout = _extern_struct_layout_find(extern_struct_names, ty)
+          if typeof(out_layout) == "struct" and out_layout.is_binary == true then
+            return "extern function " + sig.qname + ": binary struct '" + ty + "' cannot be an out parameter; use ptr and nativeBinaryPtr(value)"
+          end if
           if _abi_param_type_supported(ty) == false and typeof(_extern_struct_layout_find(extern_struct_names, ty)) != "struct" then
             return "extern function " + sig.qname + ": unsupported out parameter type '" + ty + "'"
           end if
@@ -8383,9 +8427,29 @@ function run_cli(args)
 
   inp = args[0]
   out_path = args[1]
-  if _debug_info_enabled and pack_options.mode != "" then
+  emit_mode = _get_emit_mode(args)
+  if emit_mode == "" then
+    print "CompileOptionError: --emit expects program or library"
+    return 2
+  end if
+  if _debug_info_enabled and (emit_mode != "program" or pack_options.mode != "") then
     print "CompileOptionError: --debug-info requires an unpacked program"
     return 2
+  end if
+  if emit_mode == "library" then
+    if pack_options.mode != "" or _has_flag(args, "--object-pipeline") or _has_flag(args, "--link-obj-dir") or _object_emit_only then
+      print "CompileOptionError: --emit library cannot be combined with packing or object linking options"
+      return 2
+    end if
+    if typeof(project_build) == "struct" and project.ensureOutputDirectory(out_path) == false then
+      print "ProjectError: failed to create output directory"
+      return 2
+    end if
+    lib_rc = library.compile_library(inp, out_path, _compile_target)
+    if lib_rc == 0 then
+      print "OK: wrote " + out_path + " (native x64 shared library, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+    end if
+    return lib_rc
   end if
   include_dirs = _collect_include_dirs(args)
   force_object_pipeline = _has_flag(args, "--object-pipeline")

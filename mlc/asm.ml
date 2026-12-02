@@ -2588,6 +2588,26 @@ function mov_membase_disp_r32(asm, base, disp, src)
   return asm
 end function
 
+function mov_r16_membase_disp(asm, dst, base, disp)
+  d = _rid_any(dst)
+  b = _rid_any(base)
+  if d < 0 or b < 0 then return asm end if
+  asm = _emit8(asm, 0x66)
+  asm = _emit_rex(asm, 0, (d >> 3) & 1, 0, (b >> 3) & 1, false)
+  asm = _emit8(asm, 0x8B)
+  return _emit_mem_tail(asm, d & 7, b, disp)
+end function
+
+function mov_membase_disp_r16(asm, base, disp, src)
+  sreg = _rid_any(src)
+  b = _rid_any(base)
+  if sreg < 0 or b < 0 then return asm end if
+  asm = _emit8(asm, 0x66)
+  asm = _emit_rex(asm, 0, (sreg >> 3) & 1, 0, (b >> 3) & 1, false)
+  asm = _emit8(asm, 0x89)
+  return _emit_mem_tail(asm, sreg & 7, b, disp)
+end function
+
 /// Encode or manage lock cmpxchg membase disp r32 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param base Value supplied for `base`.
@@ -3747,6 +3767,28 @@ function movsd_membase_disp_xmm(asm, base, disp, src_xmm)
   asm = _emit8(asm, 0x11)
   asm = _emit_mem_tail(asm, sreg & 7, b, disp)
   return asm
+end function
+
+function movss_xmm_membase_disp(asm, dst_xmm, base, disp)
+  d = _xmm_id(dst_xmm)
+  b = _rid_any(base)
+  if d < 0 or b < 0 then return asm end if
+  asm = _emit8(asm, 0xF3)
+  asm = _emit_rex(asm, 0, (d >> 3) & 1, 0, (b >> 3) & 1, false)
+  asm = _emit8(asm, 0x0F)
+  asm = _emit8(asm, 0x10)
+  return _emit_mem_tail(asm, d & 7, b, disp)
+end function
+
+function movss_membase_disp_xmm(asm, base, disp, src_xmm)
+  sreg = _xmm_id(src_xmm)
+  b = _rid_any(base)
+  if sreg < 0 or b < 0 then return asm end if
+  asm = _emit8(asm, 0xF3)
+  asm = _emit_rex(asm, 0, (sreg >> 3) & 1, 0, (b >> 3) & 1, false)
+  asm = _emit8(asm, 0x0F)
+  asm = _emit8(asm, 0x11)
+  return _emit_mem_tail(asm, sreg & 7, b, disp)
 end function
 
 /// Encode or manage cvtsi2sd xmm r64 in the native x64 assembler.

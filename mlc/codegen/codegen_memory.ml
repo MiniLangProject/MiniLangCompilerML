@@ -18,6 +18,7 @@ limitations under the License.
 //! Provides the mlc codegen codegen_memory package.
 
 package mlc.codegen.codegen_memory
+import std.string as s
 import mlc.asm as a
 import mlc.constants as c
 import mlc.tools as t
@@ -2195,6 +2196,39 @@ function emit_gc_collect_function(state)
   state.asm = a.jmp(state.asm, L_MARK_LOOP)
 
   state.asm = a.mark(state.asm, L_SCAN_STRUCT)
+  if typeof(state.extern_abi_structs) == "array" then
+    state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rax", 4)
+    for each layout in state.extern_abi_structs
+      if try(layout.is_binary) == true then
+        sid_binary = t.fastmap_get(state.struct_ids_index, layout.qname, -1)
+        if sid_binary >= 0 then
+          state.asm = a.cmp_r32_imm(state.asm, "ecx", sid_binary)
+          state.asm = a.jcc(state.asm, "e", "gc_binary_scan_" + sid_binary)
+        end if
+      end if
+    end for
+    state.asm = a.jmp(state.asm, "gc_regular_struct_scan")
+    for each layout in state.extern_abi_structs
+      if try(layout.is_binary) == true then
+        sid_binary = t.fastmap_get(state.struct_ids_index, layout.qname, -1)
+        if sid_binary >= 0 then
+          state.asm = a.mark(state.asm, "gc_binary_scan_" + sid_binary)
+          state.asm = a.mov_r64_r64(state.asm, "rbx", "rax")
+          if len(layout.types) > 0 then
+            for ref_field = 0 to len(layout.types) - 1
+              ref_type = s.toLowerAscii(layout.types[ref_field])
+              if ref_type == "bytes" or ref_type == "string" or ref_type == "array" or s.startsWith(ref_type, "array<") then
+                state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rbx", 8 + layout.offsets[ref_field])
+                state.asm = a.call(state.asm, L_MARK_VALUE)
+              end if
+            end for
+          end if
+          state.asm = a.jmp(state.asm, L_MARK_LOOP)
+        end if
+      end if
+    end for
+    state.asm = a.mark(state.asm, "gc_regular_struct_scan")
+  end if
   state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rax", c.GC_OFF_BLOCK_SIZE)
   state.asm = a.and_r64_imm(state.asm, "rdx", c.GC_BLOCK_SIZE_MASK)
   state.asm = a.sub_r64_imm(state.asm, "rdx", c.GC_HEADER_SIZE + 8)

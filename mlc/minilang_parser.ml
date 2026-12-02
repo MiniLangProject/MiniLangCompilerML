@@ -832,6 +832,7 @@ struct StructDef
   qualified_name,
   constructor_min,
   constructor_max,
+  is_binary,
 end struct
 
 /// Compile-time structural contract with no runtime representation.
@@ -963,7 +964,7 @@ _compile_target_format = "pe"
 _keywords =[
 "print", "if", "then", "else", "end", "while", "loop", "true", "false", "and", "or", "not",
 "function", "return", "global", "const", "for", "to", "each", "in", "break", "continue",
-"switch", "case", "default", "struct", "class", "extends", "override", "abstract", "final", "private", "protected", "public", "enum", "are", "namespace", "import", "as", "package",
+"switch", "case", "default", "struct", "class", "binary", "extends", "override", "abstract", "final", "private", "protected", "public", "enum", "are", "namespace", "import", "as", "package",
 "extern", "from", "returns", "symbol", "out", "static", "inline", "synchronized", "void", "is", "defer",
 "interface", "implements", "iterator", "yield", "async", "await", "operator", "div"
 ]
@@ -1711,14 +1712,16 @@ function _line_col(source, pos)
   if pos > len(source) then pos = len(source) end if
   line = 1
   col = 1
-  for i = 0 to pos - 1
+  i = 0
+  while i < pos
     if source[i] == "\n" then
       line = line + 1
       col = 1
     else
       col = col + 1
     end if
-  end for
+    i = i + 1
+  end while
   return [line, col]
 end function
 
@@ -3049,7 +3052,7 @@ function _parse_namespace_def(start_pos)
       break
     end if
 
-    if _tok_kind_id(t) == TK_KW and(_tok_value(t) == "function" or _tok_value(t) == "struct" or _tok_value(t) == "class" or _tok_value(t) == "abstract" or _tok_value(t) == "final" or _tok_value(t) == "interface" or _tok_value(t) == "enum" or _tok_value(t) == "namespace" or _tok_value(t) == "extern" or _tok_value(t) == "const") then
+    if _tok_kind_id(t) == TK_KW and(_tok_value(t) == "function" or _tok_value(t) == "struct" or _tok_value(t) == "class" or _tok_value(t) == "binary" or _tok_value(t) == "abstract" or _tok_value(t) == "final" or _tok_value(t) == "interface" or _tok_value(t) == "enum" or _tok_value(t) == "namespace" or _tok_value(t) == "extern" or _tok_value(t) == "const") then
       if _collect_errors then
         st = _parse_stmt_recover([], "namespace")
         if st != 0 then
@@ -3347,7 +3350,7 @@ function _parse_stmt()
     return _parse_stmt_extern(start_pos, t)
   end if
 
-  if kind == TK_KW and(value == "struct" or value == "class" or value == "abstract" or value == "final") then
+  if kind == TK_KW and(value == "struct" or value == "class" or value == "binary" or value == "abstract" or value == "final") then
     return _parse_stmt_struct(start_pos, t)
   end if
 
@@ -3678,7 +3681,7 @@ function _parse_stmt_extern(start_pos, t)
     end while
     _expect_end_of("struct")
     if _has_error() then return end if
-    return StructDef("StructDef", _tok_value(nm), _chunked_finish(fields_chunks, fields_tail), [], [], [], [], [], _chunked_finish(field_tys_chunks, field_tys_tail), start_pos, _filename, void, false, [], [], false, false, [], [], [], [], [], [], "", -1, -1)
+    return StructDef("StructDef", _tok_value(nm), _chunked_finish(fields_chunks, fields_tail), [], [], [], [], [], _chunked_finish(field_tys_chunks, field_tys_tail), start_pos, _filename, void, false, [], [], false, false, [], [], [], [], [], [], "", -1, -1, false)
   end if
 
   _expect_value(TK_KW, "function")
@@ -3791,6 +3794,15 @@ function _parse_stmt_struct(start_pos, t)
   /// Current func depth used by this routine.
   /// @internal
   global _func_depth, _ns_depth, _seen_package, _seen_nonpackage_toplevel_stmt, _i
+  is_binary = _tok_value(t) == "binary"
+  if is_binary then
+    _advance()
+    t = _peek()
+    if _tok_kind_id(t) != TK_KW or (_tok_value(t) != "struct" and _tok_value(t) != "class" and _tok_value(t) != "abstract" and _tok_value(t) != "final") then
+      _set_error("'binary' must precede struct or class", _tok_pos(t))
+      return
+    end if
+  end if
   class_modifier = ""
   if _tok_value(t) == "abstract" or _tok_value(t) == "final" then
     class_modifier = _tok_value(_advance())
@@ -4137,7 +4149,8 @@ function _parse_stmt_struct(start_pos, t)
     [],
     "",
     -1,
-    -1
+    -1,
+    is_binary
   )
 end function
 
@@ -4729,7 +4742,7 @@ function _compile_predefined_values()
     CompileValue("TARGET_ABI", _compile_target_abi),
     CompileValue("TARGET_FORMAT", _compile_target_format),
     CompileValue("POINTER_SIZE", 8),
-    CompileValue("MINILANG_VERSION", "1.3.19")
+    CompileValue("MINILANG_VERSION", "1.3.20")
   ]
 end function
 
@@ -6859,6 +6872,7 @@ function _lang_expand_class(item, visiting)
   if typeof(base_item) == "void" then return "Unknown or ambiguous base class '" + st.base + "' for " + qname end if
   base = base_item[2]
   if base.is_class != true then return "'" + base_item[0] + "' is not a class" end if
+  if st.is_binary == true or base.is_binary == true then return "binary classes cannot participate in inheritance" end if
   if base.is_final == true then return "Cannot extend final class '" + base_item[0] + "'" end if
   error_text = _lang_expand_class(base_item, visiting + [qname])
   if error_text != "" then return error_text end if
@@ -7224,7 +7238,11 @@ function _lang_make_class_factories()
         for fi = 0 to len(st.fields) - 1
           if st.field_visibility[fi] != "public" then continue end if
           params = params + [st.fields[fi]]
-          types = types + [st.field_types[fi]]
+          field_type = st.field_types[fi]
+          if st.is_binary then
+            field_type = void
+          end if
+          types = types + [field_type]
           optionals = optionals + [st.field_optional[fi]]
           defaults = defaults + [st.field_defaults[fi]]
         end for

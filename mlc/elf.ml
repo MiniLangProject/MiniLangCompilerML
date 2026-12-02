@@ -19,6 +19,7 @@ limitations under the License.
 
 package mlc.elf
 import mlc.tools as t
+import std.string as s
 
 /// Represents elflayout.
 struct ELFLayout
@@ -103,6 +104,21 @@ function _pad_blob(blob, alignment)
   return blob
 end function
 
+// One SysV hash bucket forms a compact valid chain for every symbol.
+function _sysv_hash(symbol_count)
+  first_symbol = 0
+  if symbol_count > 0 then first_symbol = 1 end if
+  table = t.u32(1) + t.u32(symbol_count + 1) + t.u32(first_symbol) + t.u32(0)
+  i = 1
+  while i <= symbol_count
+    next_symbol = 0
+    if i < symbol_count then next_symbol = i + 1 end if
+    table = table + t.u32(next_symbol)
+    i = i + 1
+  end while
+  return table
+end function
+
 /// Serialize PT_INTERP contents, SysV symbol/hash tables, RELA relocations and the DT_* vector as one deterministic data-segment blob. Import order remains significant because it is part of Python/self-hosted binary parity.
 /// @internal
 function _dynamic_blob(imports, image_base, data_off, blob_off, target)
@@ -144,20 +160,9 @@ function _dynamic_blob(imports, image_base, data_off, blob_off, target)
     end for
   end if
 
-  // One SysV hash bucket forms a compact valid chain for every symbol.
   blob = _pad_blob(blob, 8)
   hash_off = len(blob)
-  nchain = len(symbols) + 1
-  first_symbol = 0
-  if len(symbols) > 0 then first_symbol = 1 end if
-  blob = blob + t.u32(1) + t.u32(nchain) + t.u32(first_symbol) + t.u32(0)
-  if len(symbols) > 0 then
-    for i = 1 to len(symbols)
-      next_symbol = 0
-      if i < len(symbols) then next_symbol = i + 1 end if
-      blob = blob + t.u32(next_symbol)
-    end for
-  end if
+  blob = blob + _sysv_hash(len(symbols))
 
   blob = _pad_blob(blob, 8)
   rela_off = len(blob)
@@ -333,4 +338,73 @@ function attach_debug(image, sections, text_size, rdata_size, data_size, target)
   copyBytes(result, 40, t.u64(table_off), 0, 8)
   copyBytes(result, 58, t.u16(64) + t.u16(count) + t.u16(count - 1), 0, 6)
   return result
+end function
+
+
+function _shared_section(names, name, kind, flags, off, size, alignment, link, info, entsize)
+  addr = 0
+  if flags != 0 then addr = off end if
+  return t.u32(s.indexOf(names, name + "\0", 0)) + t.u32(kind) + t.u64(flags) +
+         t.u64(addr) + t.u64(off) + t.u64(size) + t.u32(link) + t.u32(info) +
+         t.u64(alignment) + t.u64(entsize)
+end function
+
+/// Build a dependency-free SysV ELF64 shared object for Linux and MinUX.
+function build_shared_elf64(text, name, exports)
+  page = 0x1000
+  text_off = page
+  strings_off = t.align_up(text_off + len(text), page)
+  strings = bytes(1, 0) + bytes(name) + bytes(1, 0)
+  symbols = bytes(24, 0)
+  for i = 0 to len(exports) - 1
+    export = exports[i]
+    symbols = symbols + t.u32(len(strings)) + bytes([0x12, 0]) + t.u16(1)
+    symbols = symbols + t.u64(text_off + export[1]) + t.u64(export[2])
+    strings = strings + bytes(export[0]) + bytes(1, 0)
+  end for
+  symbols_off = t.align_up(strings_off + len(strings), 8)
+  hash_table = _sysv_hash(len(exports))
+  hash_off = symbols_off + len(symbols)
+  dynamic_off = t.align_up(hash_off + len(hash_table), page)
+  // HASH, STRTAB, SYMTAB, STRSZ, SYMENT, SONAME, NULL.
+  tags = [[4, hash_off], [5, strings_off], [6, symbols_off], [10, len(strings)],
+          [11, 24], [14, 1], [0, 0]]
+  dynamic = bytes(0)
+  for i = 0 to len(tags) - 1
+    dynamic = dynamic + t.u64(tags[i][0]) + t.u64(tags[i][1])
+  end for
+
+  section_names = "\0.text\0.dynstr\0.dynsym\0.hash\0.dynamic\0.shstrtab\0"
+  section_names_off = dynamic_off + len(dynamic)
+  sections_off = t.align_up(section_names_off + len(section_names), 8)
+  sections = bytes(64, 0)
+  sections = sections + _shared_section(section_names, ".text", 1, 6, text_off, len(text), 1, 0, 0, 0)
+  sections = sections + _shared_section(section_names, ".dynstr", 3, 2, strings_off, len(strings), 1, 0, 0, 0)
+  sections = sections + _shared_section(section_names, ".dynsym", 11, 2, symbols_off, len(symbols), 8, 2, 1, 24)
+  sections = sections + _shared_section(section_names, ".hash", 5, 2, hash_off, len(hash_table), 4, 3, 0, 4)
+  sections = sections + _shared_section(section_names, ".dynamic", 6, 3, dynamic_off, len(dynamic), 8, 2, 0, 16)
+  sections = sections + _shared_section(section_names, ".shstrtab", 3, 0, section_names_off, len(section_names), 1, 0, 0, 0)
+
+  ident = bytes([0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  header = ident + t.u16(3) + t.u16(62) + t.u32(1) + t.u64(0)
+  header = header + t.u64(64) + t.u64(sections_off) + t.u32(0)
+  header = header + t.u16(64) + t.u16(56) + t.u16(6) + t.u16(64) + t.u16(7) + t.u16(6)
+  metadata_size = hash_off + len(hash_table) - strings_off
+  header = header + _ph(1, 4, 0, page, page, 0, page)
+  header = header + _ph(1, 5, text_off, len(text), len(text), 0, page)
+  header = header + _ph(1, 4, strings_off, metadata_size, metadata_size, 0, page)
+  header = header + _ph(1, 6, dynamic_off, len(dynamic), len(dynamic), 0, page)
+  header = header + _ph(2, 6, dynamic_off, len(dynamic), len(dynamic), 0, 8)
+  header = header + _ph(0x6474E551, 6, 0, 0, 0, 0, 16) // PT_GNU_STACK
+
+  image = bytes(sections_off + len(sections), 0)
+  copyBytes(image, 0, header, 0, len(header))
+  copyBytes(image, text_off, text, 0, len(text))
+  copyBytes(image, strings_off, strings, 0, len(strings))
+  copyBytes(image, symbols_off, symbols, 0, len(symbols))
+  copyBytes(image, hash_off, hash_table, 0, len(hash_table))
+  copyBytes(image, dynamic_off, dynamic, 0, len(dynamic))
+  copyBytes(image, section_names_off, bytes(section_names), 0, len(section_names))
+  copyBytes(image, sections_off, sections, 0, len(sections))
+  return image
 end function

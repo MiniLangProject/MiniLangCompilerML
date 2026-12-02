@@ -19,6 +19,7 @@ limitations under the License.
 
 package mlc.pe
 import mlc.tools as t
+import std.sort as sort
 
 /// Track kernel32.
 const KERNEL32 = "kernel32.dll"
@@ -68,6 +69,11 @@ struct PEBuilder
   import_size,
   /// Subsystem associated with `PEBuilder`.
   subsystem,
+  is_dll,
+  export_rva,
+  export_size,
+  reloc_rva,
+  reloc_size,
   debug_rva,
   debug_size,
 end struct
@@ -228,6 +234,8 @@ function newPEBuilder()
   0,
   0,
   3,
+  false,
+  0, 0, 0, 0,
   0, 0
 )
 end function
@@ -324,7 +332,9 @@ function build(pe)
   coffh = coffh + t.u16(num_sections)
   coffh = coffh + t.u32(0) + t.u32(symbol_table_offset) + t.u32(0)
   coffh = coffh + t.u16(0xF0)
-  coffh = coffh + t.u16(0x0022)
+  characteristics = 0x0022
+  if pe.is_dll then characteristics = characteristics | 0x2000 end if
+  coffh = coffh + t.u16(characteristics)
 
   // Optional header (PE32+)
   magic = 0x20B
@@ -361,6 +371,7 @@ function build(pe)
   subsystem = pe.subsystem
   if subsystem == 0 then subsystem = 3 end if
   dll_chars = 0x0100 | 0x8000
+  if pe.is_dll then dll_chars = dll_chars | 0x0040 end if
 
   opt = bytes(0)
   opt = opt + t.u16(magic)
@@ -389,9 +400,15 @@ function build(pe)
   for i = 0 to 15
     rva = 0
     sz = 0
-    if i == 1 then
+    if i == 0 then
+      rva = pe.export_rva
+      sz = pe.export_size
+    else if i == 1 then
       rva = pe.import_rva
       sz = pe.import_size
+    else if i == 5 then
+      rva = pe.reloc_rva
+      sz = pe.reloc_size
     else if i == 6 then
       rva = pe.debug_rva
       sz = pe.debug_size
@@ -570,4 +587,54 @@ function build_idata(imports, base_rva)
   buf = t.byte_pages_to_bytes(buf_p)
   import_dir_rva = base_rva
   return IdataResult(buf, import_dir_rva, len(buf), iat_symbols)
+end function
+
+
+function _export_name_before(left, right)
+  return bytesCompare(bytes(left[0]), bytes(right[0])) < 0
+end function
+
+function _exports(name, exports, text_rva, base_rva)
+  count = len(exports)
+  funcs = 40
+  names = funcs + 4 * count
+  ordinals = names + 4 * count
+  strings_off = ordinals + 2 * count
+  strings = bytes(name) + bytes(1, 0)
+  func_table = bytes(0)
+  name_table = bytes(0)
+  ordinal_table = bytes(0)
+  for i = 0 to count - 1
+    func_table = func_table + t.u32(text_rva + exports[i][1])
+    name_table = name_table + t.u32(base_rva + strings_off + len(strings))
+    ordinal_table = ordinal_table + t.u16(i)
+    strings = strings + bytes(exports[i][0]) + bytes(1, 0)
+  end for
+  directory = bytes(12, 0) + t.u32(base_rva + strings_off) + t.u32(1)
+  directory = directory + t.u32(count) + t.u32(count)
+  directory = directory + t.u32(base_rva + funcs) + t.u32(base_rva + names) + t.u32(base_rva + ordinals)
+  return directory + func_table + name_table + ordinal_table + strings
+end function
+
+/// Build a relocatable PE DLL containing position-independent leaf functions.
+function build_dll(text, name, exports)
+  sorted_exports = sort.sortBy(exports, _export_name_before)
+  pe = newPEBuilder()
+  pe.is_dll = true
+  pe.image_base = 0x180000000
+  pe = add_section(pe, ".text", text, 0x60000020)
+  pe = add_section(pe, ".edata", _exports(name, sorted_exports, 0, 0), 0x40000040)
+  // ABSOLUTE-only relocation block for an image without absolute addresses.
+  pe = add_section(pe, ".reloc", t.u32(0) + t.u32(12) + t.u32(0), 0x42000040)
+  pe = layout(pe)
+  code = _find_section_by_name(pe, ".text")
+  edata = _find_section_by_name(pe, ".edata")
+  reloc = _find_section_by_name(pe, ".reloc")
+  edata.data = _exports(name, sorted_exports, code.virt_addr, edata.virt_addr)
+  reloc.data = t.u32(code.virt_addr) + t.u32(12) + t.u32(0)
+  pe.export_rva = edata.virt_addr
+  pe.export_size = len(edata.data)
+  pe.reloc_rva = reloc.virt_addr
+  pe.reloc_size = len(reloc.data)
+  return build(pe)
 end function

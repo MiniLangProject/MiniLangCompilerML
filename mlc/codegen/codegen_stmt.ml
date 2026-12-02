@@ -2670,8 +2670,9 @@ function _emit_storage_stmt(state, stmt, k)
             target_fast_off = core.alloc_expr_temps(state, 8)
             state.asm = a.mov_rsp_disp32_rax(state.asm, target_fast_off)
             contracts = exprmod._state_struct_field_types_get(state, struct_qname_sm)
+            binary_field_sm = exprmod.binary_field_layout(state, struct_qname_sm, field)
             value = stmt.expr
-            if typeof(contracts) == "array" and fi_sm < len(contracts) then
+            if typeof(binary_field_sm) != "array" and typeof(contracts) == "array" and fi_sm < len(contracts) then
               value = _checked_field_value(value, contracts[fi_sm], stmt)
               state = _validate_binding_literal(state, value)
             end if
@@ -2679,8 +2680,15 @@ function _emit_storage_stmt(state, stmt, k)
             state.asm = a.mov_r64_r64(state.asm, "r13", "rax")
             state.asm = a.mov_r64_membase_disp(state.asm, "r12", "rsp", target_fast_off)
             state = core.free_expr_temps(state, 8)
-            state = mem.emit_gc_write_barrier(state, "r12", 8 + fi_sm * 8)
-            state.asm = a.mov_membase_disp_r64(state.asm, "r12", 8 + fi_sm * 8, "r13")
+            if typeof(binary_field_sm) == "array" then
+              if binary_field_sm[0] == "bytes" or binary_field_sm[0] == "string" or binary_field_sm[0] == "array" or s.startsWith(binary_field_sm[0], "array<") then
+                state = mem.emit_gc_write_barrier(state, "r12", binary_field_sm[1])
+              end if
+              state = exprmod.emit_binary_field_store(state, binary_field_sm[0], "r12", binary_field_sm[1])
+            else
+              state = mem.emit_gc_write_barrier(state, "r12", 8 + fi_sm * 8)
+              state.asm = a.mov_membase_disp_r64(state.asm, "r12", 8 + fi_sm * 8, "r13")
+            end if
             return state
           end if
         end for
@@ -2694,7 +2702,24 @@ function _emit_storage_stmt(state, stmt, k)
     target_off_sm = core.alloc_expr_temps(state, 8)
     state.asm = a.mov_rsp_disp32_rax(state.asm, target_off_sm)
 
-    contracts = t.fastmap_get(state.field_write_contracts, field, [])
+    contracts_all = t.fastmap_get(state.field_write_contracts, field, [])
+    contracts = []
+    binary_arms = []
+    if typeof(state.extern_abi_structs) == "array" then
+      for each layout in state.extern_abi_structs
+        binary_field = exprmod.binary_field_layout(state, layout.qname, field)
+        if typeof(binary_field) == "array" then
+          binary_arms = binary_arms + [[exprmod._state_struct_id_get(state, layout.qname, -1), binary_field]]
+        end if
+      end for
+    end if
+    for each contract in contracts_all
+      is_binary_contract = false
+      for each arm in binary_arms
+        if arm[0] == contract[0] then is_binary_contract = true break end if
+      end for
+      if not is_binary_contract then contracts = contracts + [contract] end if
+    end for
     state = exprmod.cg_emit_expr(state, stmt.expr)
     state.asm = a.mov_r64_r64(state.asm, "r13", "rax")
     value_off = 0
@@ -2724,6 +2749,24 @@ function _emit_storage_stmt(state, stmt, k)
     state = _emit_struct_field_index_dispatch_local(state, field, "edx", "ecx", l_ok_sm, l_fail_sm, "setm_" + lid_sm)
 
     state.asm = a.mark(state.asm, l_ok_sm)
+    if len(binary_arms) > 0 then
+      regular_binary = "setm_regular_" + lid_sm
+      for each arm in binary_arms
+        state.asm = a.cmp_r32_imm(state.asm, "edx", arm[0])
+        state.asm = a.jcc(state.asm, "e", "setm_binary_" + lid_sm + "_" + arm[0])
+      end for
+      state.asm = a.jmp(state.asm, regular_binary)
+      for each arm in binary_arms
+        state.asm = a.mark(state.asm, "setm_binary_" + lid_sm + "_" + arm[0])
+        state.asm = a.mov_r64_r64(state.asm, "rax", "r13")
+        if arm[1][0] == "bytes" or arm[1][0] == "string" or arm[1][0] == "array" or s.startsWith(arm[1][0], "array<") then
+          state = mem.emit_gc_write_barrier(state, "r12", arm[1][1])
+        end if
+        state = exprmod.emit_binary_field_store(state, arm[1][0], "r12", arm[1][1])
+        state.asm = a.jmp(state.asm, l_done_sm)
+      end for
+      state.asm = a.mark(state.asm, regular_binary)
+    end if
     if len(contracts) > 0 then
       store_label = "setm_store_" + lid_sm
       for each entry in contracts
@@ -5058,6 +5101,8 @@ function _scalar_candidates(state, fn_node)
     if count != 1 or shadowed then continue end if
     if local.boxed or local.kind != "local" then continue end if
     qname = exprmod._qualify_identifier(state, raw)
+    binary_layout = exprmod._extern_struct_get(state, qname)
+    if typeof(binary_layout) == "struct" and try(binary_layout.is_binary) == true then continue end if
     fields = exprmod._state_struct_fields_get(state, qname)
     if typeof(fields) != "array" or qname == "error" then continue end if
     if len(fields) < 1 or len(fields) > 12 or len(call.args) != len(fields) then continue end if
@@ -6712,8 +6757,10 @@ function _analysis_builtin_has(name)
   if nm == "runtimeCpuActiveFeatures" then return true end if
   if nm == "runtimeCpuSetMask" then return true end if
   if nm == "nativeBytesPtr" then return true end if
+  if nm == "nativeIsBinaryStruct" or nm == "nativeBinaryPtr" or nm == "nativeBinarySize" or nm == "nativeBinaryOffset" or nm == "nativeBinaryRefOffset" then return true end if
   if nm == "nativeRawValue" then return true end if
   if nm == "nativeValueFromRaw" then return true end if
+  if nm == "nativeHeapBase" or nm == "nativeHeapFrontier" then return true end if
   if nm == "nativeCallback" then return true end if
   if nm == "__ml_packed_i32_get" or nm == "__ml_packed_i32_set" then return true end if
   return exprmod._builtin_label(nm) != ""

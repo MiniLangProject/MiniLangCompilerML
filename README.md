@@ -9,9 +9,13 @@ itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniL
 provides the bootstrap implementation and a second code-generation path.
 
 Download the [latest native compiler packages](https://github.com/MiniLangProject/MiniLangCompilerML/releases/latest)
-or read the [binary installation guide](README-BINARY.md). Version 1.3.19
+or read the [binary installation guide](README-BINARY.md). Version 1.3.20
 includes Windows, Linux and MinUX packages with SHA-256 sidecars; see the
-[release notes](RELEASE_NOTES_1.3.19.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.20.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.20 adds named memory spaces, binary structs/classes with fixed
+layouts and managed asset references, and shared-library output. See the
+[1.3.20 release notes](RELEASE_NOTES_1.3.20.md).
 
 Version 1.3.19 reduces Windows x64 concurrent-GC allocation waits by copying
 an indexed free-range snapshot and coalescing smaller ranges after root capture.
@@ -81,6 +85,36 @@ The output target defaults to Windows x64 on either host. Set
 its selected target OS. See [README-BINARY.md](README-BINARY.md) for package
 contents, verification, platform requirements and native media deployment.
 
+### Build a native shared library
+
+Use `--emit library` with a separate MiniLang source file and an output name such as
+`miniadd.dll` for `windows-x64` or `libminiadd.so` for `linux-x64` and `minux-x64`.
+The default mode is `--emit program`.
+
+```minilang
+function add(left as i64, right as i64) returns i64
+  return left + right
+end function
+```
+
+```sh
+./build/mlc_linux_x64 add.ml libminiadd.so --target linux-x64 --emit library
+```
+
+In a separately compiled MiniLang program, declare the function using
+`extern function add(left as i64, right as i64) from "$ORIGIN/libminiadd.so" returns i64`.
+On Windows, use `"miniadd.dll"` and put the DLL next to the program. On MinUX,
+use the basename `"libminiadd.so"` and install the library under `/lib` or `/usr/lib`.
+
+This initial mode exports each top-level function by its declared name. Each
+export takes up to six required `i64` parameters, returns `i64`, and contains a
+single return expression using parameters, integer literals, addition,
+subtraction, multiplication or unary minus. Arithmetic runs on 64-bit values.
+The code uses a fixed number of volatile registers, so deeply right-nested
+expressions can exceed this mode's register limit. The library has no runtime
+dependency. Source imports, globals, function calls, program packing and the
+object pipeline are outside this mode.
+
 ## Build the compiler from source
 
 A fresh checkout needs a bootstrap compiler. Put
@@ -117,6 +151,8 @@ keep an existing compiler untouched while inspecting the new build.
 - Classes with single inheritance, virtual dispatch, `override`, `super`,
   constructors, visibility, abstract/final members and inherited interfaces.
   See the [OOP guide](docs/OOP.md).
+- `binary struct` and `binary class` for fixed-width native layouts with traced `bytes`, `string` and `array` references.
+  See [binary layout](docs/LANGUAGE_REFERENCE.md#binary-layout).
 - Functions, closures, optional checked types, structs, enums, arrays, bytes,
   packages, imports and conditional compilation.
 - Native threads, tasks and synchronization with a shared garbage-collected
@@ -175,7 +211,7 @@ self-hosted monolithic compiler and self-hosted `.mlo` pipeline are expected
 to emit identical target bytes. Version 1.3.2 restored this for the OOP
 regression programs on both targets. See the [parity guide](COMPILER_PARITY.md),
 [OOP regression](tests/check_oop_binary_parity.py) and
-[1.3.19 release verification report](docs/reports/release-1.3.19-version-matrix.json).
+[1.3.20 release verification report](docs/reports/release-1.3.20-version-matrix.json).
 
 ## Documentation and development
 
@@ -183,6 +219,7 @@ regression programs on both targets. See the [parity guide](COMPILER_PARITY.md),
 | --- | --- |
 | Classes and interfaces | [OOP guide](docs/OOP.md) |
 | Language syntax, standard library and FFI | [Language reference](docs/LANGUAGE_REFERENCE.md) |
+| Named memory spaces for levels and assets | [API and lifetime guide](docs/MEMORY_SPACES.md) |
 | Binary packages and checksums | [Binary installation](README-BINARY.md) |
 | Incremental builds | [Guide](docs/INCREMENTAL_BUILDS.md) |
 | Compiler optimization measurements | [Allocation and emission](docs/reports/COMPILER_OPTIMIZATIONS_2026-11-04.md), [bounded concat, typed scalar replacement, and metadata](docs/reports/COMPILER_OPTIMIZATIONS_2026-11-06.md) |

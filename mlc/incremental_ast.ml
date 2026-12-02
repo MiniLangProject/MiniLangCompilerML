@@ -292,6 +292,7 @@ function writeNode(w, node, headers_only)
     write(w, node.field_defaults, headers_only)
     codec.write(w, node.interfaces)
     codec.write(w, node._extern_field_types)
+    codec.write(w, node.is_binary)
     return w
   end if
   if kind == "InterfaceDef" then

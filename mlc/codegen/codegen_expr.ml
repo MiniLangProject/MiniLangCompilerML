@@ -1669,6 +1669,156 @@ function _extern_struct_get(state, qname)
   return 0
 end function
 
+function binary_field_layout(state, qname, field)
+  layout = _extern_struct_get(state, qname)
+  if typeof(layout) != "struct" or try(layout.is_binary) != true then return 0 end if
+  for i = 0 to len(layout.fields) - 1
+    if layout.fields[i] == field then return [s.toLowerAscii(layout.types[i]), 8 + layout.offsets[i]] end if
+  end for
+  return 0
+end function
+
+function _binary_field_bits(typ)
+  if typ == "i8" or typ == "u8" then return 8 end if
+  if typ == "i16" or typ == "u16" then return 16 end if
+  if typ == "i32" or typ == "u32" then return 32 end if
+  return 64
+end function
+
+function emit_binary_zero_payload(state, base, size)
+  offset = 0
+  while offset < size
+    state.asm = a.mov_membase_disp_imm32(state.asm, base, 8 + offset, 0, true)
+    offset = offset + 8
+  end while
+  return state
+end function
+
+function emit_binary_field_load(state, typ, base, disp)
+  if typ == "bytes" or typ == "string" or typ == "array" or s.startsWith(typ, "array<") then
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", base, disp)
+    return state
+  end if
+  if typ == "f32" then
+    state.asm = a.movss_xmm_membase_disp(state.asm, "xmm0", base, disp)
+    state.asm = a.cvtss2sd_xmm_xmm(state.asm, "xmm0", "xmm0")
+    return core.emit_force_xmm0_to_float_value(state)
+  end if
+  if typ == "f64" then
+    state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm0", base, disp)
+    return core.emit_force_xmm0_to_float_value(state)
+  end if
+  bits = _binary_field_bits(typ)
+  if bits == 8 then
+    state.asm = a.mov_r8_membase_disp(state.asm, "al", base, disp)
+    state.asm = a.movzx_eax_al(state.asm)
+  else if bits == 16 then
+    state.asm = a.mov_r16_membase_disp(state.asm, "eax", base, disp)
+    state.asm = a.and_r64_imm(state.asm, "rax", 65535)
+  else if bits == 32 then
+    state.asm = a.mov_r32_membase_disp(state.asm, "eax", base, disp)
+  else
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", base, disp)
+  end if
+  if s.startsWith(typ, "i") and bits < 64 then
+    state.asm = a.shl_rax_imm8(state.asm, 64 - bits)
+    state.asm = a.sar_rax_imm8(state.asm, 64 - bits)
+  end if
+  state.asm = a.shl_rax_imm8(state.asm, 3)
+  state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+  return state
+end function
+
+function emit_binary_field_store(state, typ, base, disp, failure = "")
+  fail = "binary_store_fail_" + _next_lid(state)
+  done = "binary_store_done_" + _next_lid(state)
+  if typ == "bytes" or typ == "string" or typ == "array" or s.startsWith(typ, "array<") then
+    good = "binary_store_ref_good_" + _next_lid(state)
+    state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+    state.asm = a.and_r64_imm(state.asm, "r10", 7)
+    state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_PTR)
+    state.asm = a.jcc(state.asm, "ne", fail)
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", fail)
+    state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "rax", 0)
+    typed_code = ml.typed_array_code(typ)
+    if typed_code == 0 then state.asm = a.and_r64_imm(state.asm, "r10", 255) end if
+    if typ == "bytes" then
+      state.asm = a.cmp_r32_imm(state.asm, "r10d", c.OBJ_BYTES)
+      state.asm = a.jcc(state.asm, "e", good)
+    else if typ == "string" then
+      state.asm = a.cmp_r32_imm(state.asm, "r10d", c.OBJ_STRING)
+      state.asm = a.jcc(state.asm, "e", good)
+    else if typed_code != 0 then
+      typed_kind = c.OBJ_ARRAY
+      if (typed_code & 127) == 1 or (typed_code & 127) == 3 then typed_kind = c.OBJ_ARRAY_IMM end if
+      state.asm = a.cmp_r32_imm(state.asm, "r10d", typed_kind + typed_code * 256)
+      state.asm = a.jcc(state.asm, "e", good)
+    else
+      state.asm = a.cmp_r32_imm(state.asm, "r10d", c.OBJ_ARRAY)
+      state.asm = a.jcc(state.asm, "e", good)
+      state.asm = a.cmp_r32_imm(state.asm, "r10d", c.OBJ_ARRAY_IMM)
+      state.asm = a.jcc(state.asm, "e", good)
+    end if
+    state.asm = a.jmp(state.asm, fail)
+    state.asm = a.mark(state.asm, good)
+    state.asm = a.mov_membase_disp_r64(state.asm, base, disp, "rax")
+  else if typ == "f32" or typ == "f64" then
+    state = core.emit_to_double_xmm(state, 0, fail)
+    if typ == "f32" then
+      state.asm = a.cvtsd2ss_xmm_xmm(state.asm, "xmm0", "xmm0")
+      state.asm = a.movss_membase_disp_xmm(state.asm, base, disp, "xmm0")
+    else
+      state.asm = a.movsd_membase_disp_xmm(state.asm, base, disp, "xmm0")
+    end if
+  else
+    bits = _binary_field_bits(typ)
+    state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+    state.asm = a.and_r64_imm(state.asm, "r10", 7)
+    state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_INT)
+    state.asm = a.jcc(state.asm, "ne", fail)
+    state.asm = a.sar_rax_imm8(state.asm, 3)
+    if bits < 64 then
+      if s.startsWith(typ, "u") then
+        state.asm = a.cmp_r64_imm(state.asm, "rax", 0)
+        state.asm = a.jcc(state.asm, "l", fail)
+        state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+        state.asm = a.shr_r64_imm8(state.asm, "r10", bits)
+        state.asm = a.cmp_r64_imm(state.asm, "r10", 0)
+        state.asm = a.jcc(state.asm, "ne", fail)
+      else
+        state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+        state.asm = a.shl_r64_imm8(state.asm, "r10", 64 - bits)
+        state.asm = a.sar_r64_imm8(state.asm, "r10", 64 - bits)
+        state.asm = a.cmp_r64_r64(state.asm, "r10", "rax")
+        state.asm = a.jcc(state.asm, "ne", fail)
+      end if
+    else if s.startsWith(typ, "u") then
+      state.asm = a.cmp_r64_imm(state.asm, "rax", 0)
+      state.asm = a.jcc(state.asm, "l", fail)
+    end if
+    if bits == 8 then
+      state.asm = a.mov_membase_disp_r8(state.asm, base, disp, "al")
+    else if bits == 16 then
+      state.asm = a.mov_membase_disp_r16(state.asm, base, disp, "eax")
+    else if bits == 32 then
+      state.asm = a.mov_membase_disp_r32(state.asm, base, disp, "eax")
+    else
+      state.asm = a.mov_membase_disp_r64(state.asm, base, disp, "rax")
+    end if
+  end if
+  state.asm = a.jmp(state.asm, done)
+  state.asm = a.mark(state.asm, fail)
+  state = _emit_make_error_const(state, c.ERR_EXTERN_CONVERSION, "Value does not fit binary " + typ + " field")
+  if failure != "" then
+    state.asm = a.jmp(state.asm, failure)
+  else
+    state = _emit_auto_errprop(state)
+  end if
+  state.asm = a.mark(state.asm, done)
+  return state
+end function
+
 /// Reports whether is expr list separator artifact.
 /// @internal
 function _is_expr_list_separator_artifact(ex)
@@ -2626,11 +2776,25 @@ function _emit_indirect_struct_guards(state, nargs, base, failure, node)
   done = "icall_field_guards_done_" + lid
   state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "r11", 8)
   for each record in contracts
+    skip_binary = false
+    if typeof(state.extern_abi_structs) == "array" then
+      for each layout in state.extern_abi_structs
+        if try(layout.is_binary) == true and _state_struct_id_get(state, layout.qname, -1) == record[0] then skip_binary = true break end if
+      end for
+    end if
+    if skip_binary then continue end if
     state.asm = a.cmp_r32_imm(state.asm, "r10d", record[0])
     state.asm = a.jcc(state.asm, "e", "icall_field_guards_" + lid + "_" + record[0])
   end for
   state.asm = a.jmp(state.asm, done)
   for each record in contracts
+    skip_binary = false
+    if typeof(state.extern_abi_structs) == "array" then
+      for each layout in state.extern_abi_structs
+        if try(layout.is_binary) == true and _state_struct_id_get(state, layout.qname, -1) == record[0] then skip_binary = true break end if
+      end for
+    end if
+    if skip_binary then continue end if
     state.asm = a.mark(state.asm, "icall_field_guards_" + lid + "_" + record[0])
     for each entry in record[1]
       value = ml.DeferredCapture("DeferredCapture", base + (entry[0] + 1) * 8, -1, "")
@@ -3159,7 +3323,12 @@ function _emit_expr_member(state, expr)
         if _coerce_name(fields_fast[fi_fast]) == mname then
           state.asm = a.mark(state.asm, "struct_member_fast_" + _next_lid(state))
           state = cg_emit_expr(state, tgt)
-          state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rax", 8 + fi_fast * 8)
+          binary_field = binary_field_layout(state, struct_qname, mname)
+          if typeof(binary_field) == "array" then
+            state = emit_binary_field_load(state, binary_field[0], "rax", binary_field[1])
+          else
+            state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rax", 8 + fi_fast * 8)
+          end if
           return state
         end if
       end for
@@ -3194,6 +3363,32 @@ function _emit_expr_member(state, expr)
   state = _emit_struct_field_index_dispatch(state, mname, "edx", "ecx", l_ok_m, l_fail_m, "memb_" + fid_m)
 
   state.asm = a.mark(state.asm, l_ok_m)
+  if typeof(state.extern_abi_structs) == "array" then
+    normal_binary = "memb_normal_" + fid_m
+    binary_count = 0
+    for each layout in state.extern_abi_structs
+      binary_field = binary_field_layout(state, layout.qname, mname)
+      if typeof(binary_field) == "array" then
+        binary_count = binary_count + 1
+        sid_binary = _state_struct_id_get(state, layout.qname, -1)
+        state.asm = a.cmp_r32_imm(state.asm, "edx", sid_binary)
+        state.asm = a.jcc(state.asm, "e", "memb_binary_" + fid_m + "_" + sid_binary)
+      end if
+    end for
+    if binary_count > 0 then
+      state.asm = a.jmp(state.asm, normal_binary)
+      for each layout in state.extern_abi_structs
+        binary_field = binary_field_layout(state, layout.qname, mname)
+        if typeof(binary_field) == "array" then
+          sid_binary = _state_struct_id_get(state, layout.qname, -1)
+          state.asm = a.mark(state.asm, "memb_binary_" + fid_m + "_" + sid_binary)
+          state = emit_binary_field_load(state, binary_field[0], "r11", binary_field[1])
+          state.asm = a.jmp(state.asm, l_done_m)
+        end if
+      end for
+      state.asm = a.mark(state.asm, normal_binary)
+    end if
+  end if
   state.asm = a.mov_r64_mem_bis(state.asm, "rax", "r11", "rcx", 8, 8)
   state.asm = a.jmp(state.asm, l_done_m)
 
@@ -7680,6 +7875,110 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
     return [state, true]
   end if
 
+  if callee == "nativeIsBinaryStruct" or callee == "nativeBinaryPtr" or callee == "nativeBinarySize" or callee == "nativeBinaryOffset" or callee == "nativeBinaryRefOffset" or raw_name == "nativeIsBinaryStruct" or raw_name == "nativeBinaryPtr" or raw_name == "nativeBinarySize" or raw_name == "nativeBinaryOffset" or raw_name == "nativeBinaryRefOffset" then
+    native_name = raw_name
+    if native_name == "" then native_name = callee end if
+    is_offset = native_name == "nativeBinaryOffset"
+    is_ref_offset = native_name == "nativeBinaryRefOffset"
+    expected_native = 1
+    if is_offset or is_ref_offset then expected_native = 2 end if
+    if nargs != expected_native then
+      state.diagnostics = state.diagnostics + [native_name + "() expects " + expected_native + " argument(s)"]
+      state.asm = a.mov_rax_imm64(state.asm, t.enc_int(0))
+      return [state, true]
+    end if
+    field_native = ""
+    if is_offset then
+      if t.ast_kind(call_args[1]) != "Str" then
+        state.diagnostics = state.diagnostics + ["nativeBinaryOffset() requires a literal field name"]
+      else
+        field_native = t.ast_value(call_args[1])
+      end if
+    end if
+    state = cg_emit_expr(state, call_args[0])
+    if is_ref_offset then
+      object_off_native = core.alloc_expr_temps(state, 8)
+      state.asm = a.mov_rsp_disp32_rax(state.asm, object_off_native)
+      state = cg_emit_expr(state, call_args[1])
+      state.asm = a.mov_r64_r64(state.asm, "r13", "rax")
+      state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", object_off_native)
+      state = core.free_expr_temps(state, 8)
+    end if
+    lid_native = _next_lid(state)
+    miss_native = "binary_native_miss_" + lid_native
+    done_native = "binary_native_done_" + lid_native
+    if is_ref_offset then
+      state.asm = a.mov_r64_r64(state.asm, "r10", "r13")
+      state.asm = a.and_r64_imm(state.asm, "r10", 7)
+      state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_INT)
+      state.asm = a.jcc(state.asm, "ne", miss_native)
+      state.asm = a.sar_r64_imm8(state.asm, "r13", 3)
+    end if
+    state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
+    state.asm = a.and_r64_imm(state.asm, "r11", 7)
+    state.asm = a.cmp_r64_imm(state.asm, "r11", c.TAG_PTR)
+    state.asm = a.jcc(state.asm, "ne", miss_native)
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", miss_native)
+    state.asm = a.mov_r32_membase_disp(state.asm, "r11d", "rax", 0)
+    state.asm = a.cmp_r32_imm(state.asm, "r11d", c.OBJ_STRUCT)
+    state.asm = a.jcc(state.asm, "ne", miss_native)
+    state.asm = a.mov_r32_membase_disp(state.asm, "r11d", "rax", 4)
+    if typeof(state.extern_abi_structs) == "array" then
+      for each layout in state.extern_abi_structs
+        if try(layout.is_binary) != true then continue end if
+        binary_field = 0
+        if is_offset then binary_field = binary_field_layout(state, layout.qname, field_native) end if
+        if is_offset and typeof(binary_field) != "array" then continue end if
+        sid_native = _state_struct_id_get(state, layout.qname, -1)
+        if sid_native < 0 then continue end if
+        arm_native = "binary_native_arm_" + lid_native + "_" + sid_native
+        next_native = "binary_native_next_" + lid_native + "_" + sid_native
+        state.asm = a.cmp_r32_imm(state.asm, "r11d", sid_native)
+        state.asm = a.jcc(state.asm, "e", arm_native)
+        state.asm = a.jmp(state.asm, next_native)
+        state.asm = a.mark(state.asm, arm_native)
+        if native_name == "nativeIsBinaryStruct" then
+          state.asm = a.mov_rax_imm64(state.asm, t.enc_bool(true))
+        else if native_name == "nativeBinaryPtr" then
+          state.asm = a.add_rax_imm8(state.asm, 8)
+          state.asm = a.shl_rax_imm8(state.asm, 3)
+          state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+        else if is_offset then
+          state.asm = a.mov_rax_imm64(state.asm, t.enc_int(binary_field[1] - 8))
+        else if is_ref_offset then
+          ref_index_native = 0
+          if len(layout.types) > 0 then
+            for ref_field_native = 0 to len(layout.types) - 1
+              ref_type_native = s.toLowerAscii(layout.types[ref_field_native])
+              if ref_type_native == "bytes" or ref_type_native == "string" or ref_type_native == "array" or s.startsWith(ref_type_native, "array<") then
+                ref_next_native = "binary_native_ref_next_" + lid_native + "_" + sid_native + "_" + ref_index_native
+                state.asm = a.cmp_r64_imm(state.asm, "r13", ref_index_native)
+                state.asm = a.jcc(state.asm, "ne", ref_next_native)
+                state.asm = a.mov_rax_imm64(state.asm, t.enc_int(layout.offsets[ref_field_native]))
+                state.asm = a.jmp(state.asm, done_native)
+                state.asm = a.mark(state.asm, ref_next_native)
+                ref_index_native = ref_index_native + 1
+              end if
+            end for
+          end if
+          state.asm = a.jmp(state.asm, miss_native)
+        else
+          state.asm = a.mov_rax_imm64(state.asm, t.enc_int(layout.size))
+        end if
+        state.asm = a.jmp(state.asm, done_native)
+        state.asm = a.mark(state.asm, next_native)
+      end for
+    end if
+    state.asm = a.mark(state.asm, miss_native)
+    miss_value = t.enc_int(0)
+    if is_offset or is_ref_offset then miss_value = t.enc_int(-1) end if
+    if native_name == "nativeIsBinaryStruct" then miss_value = t.enc_bool(false) end if
+    state.asm = a.mov_rax_imm64(state.asm, miss_value)
+    state.asm = a.mark(state.asm, done_native)
+    return [state, true]
+  end if
+
   // Builtin nativeBytesPtr(bytes) -> native pointer to the bytes payload.
   if (callee == "nativeBytesPtr" or raw_name == "nativeBytesPtr") then
     if nargs != 1 then
@@ -9328,6 +9627,20 @@ function _emit_generic_call_builtin_cases(state, callee, raw_name, call_args, na
     return [state, true]
   end if
 
+  if (callee == "nativeHeapBase" or raw_name == "nativeHeapBase" or callee == "nativeHeapFrontier" or raw_name == "nativeHeapFrontier") then
+    if nargs != 0 then
+      state.diagnostics = state.diagnostics + ["nativeHeapBase/nativeHeapFrontier expect 0 arguments"]
+      state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+      return [state, true]
+    end if
+    label = "heap_base"
+    if callee == "nativeHeapFrontier" or raw_name == "nativeHeapFrontier" then label = "heap_ptr" end if
+    state.asm = a.mov_rax_rip_qword(state.asm, label)
+    state.asm = a.shl_rax_imm8(state.asm, 3)
+    state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+    return [state, true]
+  end if
+
   if (callee == "heap_free_bytes" or raw_name == "heap_free_bytes") then
     if nargs != 0 then
       state.diagnostics = state.diagnostics +["heap_free_bytes() expects 0 arguments"]
@@ -9909,8 +10222,10 @@ function _emit_expr_call_generic(state, cal, callee, raw_name, call_args, nargs,
         if special_qn == "slice" or special_qn == "copyBytes" or special_qn == "fillBytes" then is_special = true end if
         if special_qn == "hex" or special_qn == "fromHex" or special_qn == "error" then is_special = true end if
         if special_qn == "nativeBytesPtr" then is_special = true end if
+        if special_qn == "nativeIsBinaryStruct" or special_qn == "nativeBinaryPtr" or special_qn == "nativeBinarySize" or special_qn == "nativeBinaryOffset" or special_qn == "nativeBinaryRefOffset" then is_special = true end if
         if special_qn == "nativeRawValue" then is_special = true end if
         if special_qn == "nativeValueFromRaw" then is_special = true end if
+        if special_qn == "nativeHeapBase" or special_qn == "nativeHeapFrontier" then is_special = true end if
         if special_qn == "nativeCallback" then is_special = true end if
         if special_qn == "gc_collect" or special_qn == "gc_collect_async" or special_qn == "gc_frame_step" or special_qn == "gc_set_limit" or special_qn == "gc_stat" or special_qn == "gc_lock_stat" or special_qn == "callStats" then is_special = true end if
         if special_qn == "heap_count" or special_qn == "heap_bytes_used" or special_qn == "heap_free_bytes" or special_qn == "heap_free_blocks" then is_special = true end if
@@ -10078,7 +10393,11 @@ function _emit_direct_struct_constructor(state, scallee, sid, call_args, nargs, 
       return state
     end if
 
-    state.asm = a.mov_rcx_imm32(state.asm, 8 + nargs * 8)
+    binary_layout = _extern_struct_get(state, scallee)
+    is_binary = typeof(binary_layout) == "struct" and try(binary_layout.is_binary) == true
+    alloc_size = 8 + nargs * 8
+    if is_binary then alloc_size = 8 + binary_layout.size end if
+    state.asm = a.mov_rcx_imm32(state.asm, alloc_size)
     state.asm = a.call(state.asm, "fn_alloc")
     base_struct = core.alloc_expr_temps(state, 8)
     base_struct_ok = typeof(base_struct) == "int" and base_struct > 0
@@ -10087,9 +10406,11 @@ function _emit_direct_struct_constructor(state, scallee, sid, call_args, nargs, 
     state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
     state.asm = a.mov_membase_disp_imm32(state.asm, "r11", 0, c.OBJ_STRUCT, false)
     state.asm = a.mov_membase_disp_imm32(state.asm, "r11", 4, sid, false)
+    if is_binary then state = emit_binary_zero_payload(state, "r11", binary_layout.size) end if
     field_contracts = _state_struct_field_types_get(state, scallee)
     field_failure = ""
-    if typeof(field_contracts) == "array" then
+    if is_binary then field_failure = "struct_fields_done_" + _next_lid(state) end if
+    if typeof(field_contracts) == "array" and not is_binary then
       for each contract in field_contracts
         if typeof(contract[0]) == "string" and contract[0] != "" then
           field_failure = "struct_fields_done_" + _next_lid(state)
@@ -10099,6 +10420,11 @@ function _emit_direct_struct_constructor(state, scallee, sid, call_args, nargs, 
     end if
     if nargs > 0 then
       for fi = 0 to nargs - 1
+        if is_binary then
+          state = cg_emit_expr(state, call_args[fi])
+          state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", base_struct)
+          state = emit_binary_field_store(state, s.toLowerAscii(binary_layout.types[fi]), "r11", 8 + binary_layout.offsets[fi], field_failure)
+        else
         guarded_arg = call_args[fi]
         guarded = false
         if typeof(field_contracts) == "array" and fi < len(field_contracts) then
@@ -10115,6 +10441,7 @@ function _emit_direct_struct_constructor(state, scallee, sid, call_args, nargs, 
         end if
         state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", base_struct)
         state.asm = a.mov_membase_disp_r64(state.asm, "r11", 8 + fi * 8, "rax")
+        end if
       end for
     end if
     init_method = ""
@@ -10573,6 +10900,44 @@ function _emit_indirect_callable_call(state, cal, callee, raw_name, call_args, n
     end if
 
     state = _emit_indirect_struct_guards(state, nargs, base_nm, l_done_nm, cal)
+    binary_indirect = []
+    if typeof(state.extern_abi_structs) == "array" then
+      for each layout in state.extern_abi_structs
+        if try(layout.is_binary) == true and len(layout.fields) == nargs then
+          sid_binary = _state_struct_id_get(state, layout.qname, -1)
+          if sid_binary >= 0 then binary_indirect = binary_indirect + [[sid_binary, layout]] end if
+        end if
+      end for
+    end if
+    if len(binary_indirect) > 0 then
+      regular_indirect = "icall_stt_regular_" + _next_lid(state)
+      state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", base_nm)
+      state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "r11", 8)
+      for each arm in binary_indirect
+        state.asm = a.cmp_r32_imm(state.asm, "r10d", arm[0])
+        state.asm = a.jcc(state.asm, "e", "icall_binary_" + arm[0] + "_" + regular_indirect)
+      end for
+      state.asm = a.jmp(state.asm, regular_indirect)
+      for each arm in binary_indirect
+        layout = arm[1]
+        state.asm = a.mark(state.asm, "icall_binary_" + arm[0] + "_" + regular_indirect)
+        state.asm = a.mov_rcx_imm32(state.asm, 8 + layout.size)
+        state.asm = a.call(state.asm, "fn_alloc")
+        state.asm = a.mov_r64_r64(state.asm, "r12", "rax")
+        state.asm = a.mov_membase_disp_imm32(state.asm, "r12", 0, c.OBJ_STRUCT, false)
+        state.asm = a.mov_membase_disp_imm32(state.asm, "r12", 4, arm[0], false)
+        state = emit_binary_zero_payload(state, "r12", layout.size)
+        if nargs > 0 then
+          for fi_binary = 0 to nargs - 1
+            state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", base_nm + (fi_binary + 1) * 8)
+            state = emit_binary_field_store(state, s.toLowerAscii(layout.types[fi_binary]), "r12", 8 + layout.offsets[fi_binary], l_done_nm)
+          end for
+        end if
+        state.asm = a.mov_r64_r64(state.asm, "rax", "r12")
+        state.asm = a.jmp(state.asm, l_done_nm)
+      end for
+      state.asm = a.mark(state.asm, regular_indirect)
+    end if
     state.asm = a.mov_rcx_imm32(state.asm, 8 + nargs * 8)
     state.asm = a.call(state.asm, "fn_alloc")
     state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", base_nm)
