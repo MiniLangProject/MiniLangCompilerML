@@ -40,6 +40,7 @@ import mlc.sysv_runtime as sysvrt
 import mlc.packing as packing
 import mlc.library as library
 import mlc.incremental as incremental
+import mlc.macos_arm64 as macos
 
 /// Track compiler version.
 const COMPILER_VERSION = "1.3.21"
@@ -521,7 +522,7 @@ function _usage()
   print "  --object-pipeline    force the memory-bounded .mlo pipeline"
   print "  --no-object-pipeline force the monolithic pipeline"
   print "  --strict-types       reject provable mismatches at direct calls and typed returns"
-  print "  --target TARGET      windows-x64 (default), linux-x64 or minux-x64"
+  print "  --target TARGET      windows-x64 (default), linux-x64, minux-x64 or macos-arm64 (experimental)"
   print "  --emit MODE          program (default) or library"
   print "  --syntax MODE        auto (by suffix), classic or modern; entry file only"
   print "  --gc-concurrent     Windows background SATB collection (no heap shrink)"
@@ -2781,6 +2782,8 @@ function _get_subsystem(args)
     if args[i] == "--subsystem" then
       if i + 1 >= len(args) then return [false, 3] end if
       return _parse_subsystem_value(args[i + 1])
+    else if _startsWith(args[i], "--subsystem=") then
+      return _parse_subsystem_value(s.substr(args[i], 12, len(args[i]) - 12))
     end if
     i = i + 1
   end while
@@ -3535,17 +3538,27 @@ end function
 /// Returns get target.
 /// @internal
 function _get_target(args)
+  selected = "windows-x64"
   i = 0
   while i < len(args)
+    value = ""
+    matched = false
     if args[i] == "--target" then
       if i + 1 >= len(args) then return [false, "windows-x64"] end if
       value = s.toLowerAscii(s.trim(args[i + 1]))
-      if value == "windows-x64" or value == "linux-x64" or value == "minux-x64" then return [true, value] end if
-      return [false, value]
+      matched = true
+    else if _startsWith(args[i], "--target=") then
+      value = s.toLowerAscii(s.trim(s.substr(args[i], 9, len(args[i]) - 9)))
+      matched = true
+    end if
+    if matched then
+      if value != "windows-x64" and value != "linux-x64" and value != "minux-x64" and value != "macos-arm64" then return [false, value] end if
+      selected = value
+      if args[i] == "--target" then i = i + 1 end if
     end if
     i = i + 1
   end while
-  return [true, "windows-x64"]
+  return [true, selected]
 end function
 
 /// Perform the mlo label name at compiler phase.
@@ -8242,10 +8255,50 @@ end function
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
 function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
+  if _compile_target == "macos-arm64" then
+    return compile_to_macos_arm64(input_ml, output_exe, include_dirs, keep_going, max_errors, syntax)
+  end if
   if _object_pipeline_enabled then
     return compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
   end if
   return compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
+end function
+
+/// Compile the experimental scalar macOS target using the shared source loader.
+/// The backend returns a complete image before the output file is touched.
+function compile_to_macos_arm64(input_ml, output_exe, include_dirs, keep_going, max_errors, syntax = "auto")
+  global _compile_codegen_keepalive
+  input_abs = _path_abspath(input_ml)
+  if input_abs == "" then input_abs = input_ml end if
+  load = _load_program_for_codegen(input_abs, include_dirs, keep_going, max_errors, syntax)
+  _compile_codegen_keepalive = load
+  if len(load.diagnostics) > 0 then
+    for i = 0 to len(load.diagnostics) - 1 _print_diag(load.diagnostics[i], input_abs, syntax) end for
+    return 2
+  end if
+  prepared = try(parser.prepare_language_features(load.program))
+  if typeof(prepared) == "error" then
+    print "CompileError: " + prepared.message
+    return 2
+  end if
+  load.program = prepared
+  image = try(macos.compile_program(load.program, load.aliases, input_abs))
+  if typeof(image) == "error" then
+    print "CompileError: " + image.message
+    return 2
+  end if
+  wr = try(fs.writeAllBytes(output_exe, image))
+  if typeof(wr) == "error" then
+    print "CompileError: failed to write Mach-O image: " + wr.message
+    return 2
+  end if
+  executable_result = try(_make_linux_output_executable(output_exe))
+  if typeof(executable_result) == "error" then
+    print "CompileError: " + executable_result.message
+    return 2
+  end if
+  print "OK: wrote " + output_exe + " (native ARM64 Mach-O, experimental macOS target, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+  return 0
 end function
 
 /// Compile with default include, diagnostic, runtime and subsystem options.
@@ -8336,6 +8389,10 @@ function run_cli(args)
   pack_options = try(packing.parseOptions(args))
   if typeof(pack_options) == "error" then print "PackError: " + pack_options.message; return 2 end if
   args = pack_options.args
+  if _get_target(args)[1] == "macos-arm64" and pack_options.mode != "" then
+    print "CompileOptionError: macos-arm64 does not support executable packing yet"
+    return 2
+  end if
   packing_tool = pack_options.upx
   if packing_tool != "" then packing_tool = _path_abspath(packing_tool) end if
   if pack_options.mode == "pack" or pack_options.mode == "unpack" then
@@ -8402,10 +8459,39 @@ function run_cli(args)
 
   target_result = _get_target(args)
   if target_result[0] == false then
-    print "CompileError: invalid target (use windows-x64, linux-x64 or minux-x64)"
+    print "CompileError: invalid target (use windows-x64, linux-x64, minux-x64 or macos-arm64)"
     return 2
   end if
   _compile_target = target_result[1]
+  if _compile_target == "macos-arm64" then
+    if _get_emit_mode(args) != "program" then
+      print "CompileOptionError: macos-arm64 supports --emit program only"
+      return 2
+    end if
+    unsupported_flags = ["--object-pipeline", "--object-emit-only", "--link-obj-dir", "--debug-info", "--pdb", "--pdb-reference", "--asm", "--asm-out", "--dump-labels", "--profile-calls", "--trace-calls", "--pgo-profile", "--incremental-cache", "--pack", "--gc-concurrent", "--gc-lock-profile", "--no-gc-periodic"]
+    for ui = 0 to len(args) - 1
+      argument = args[ui]
+      for uf = 0 to len(unsupported_flags) - 1
+        flag = unsupported_flags[uf]
+        if argument == flag or _startsWith(argument, flag + "=") then
+          print "CompileOptionError: macos-arm64 does not support " + flag + " yet"
+          return 2
+        end if
+      end for
+      if _startsWith(argument, "--asm-") then
+        print "CompileOptionError: macos-arm64 does not support assembly listings yet: " + argument
+        return 2
+      end if
+      if _startsWith(argument, "--heap-") or _startsWith(argument, "--gc-") then
+        print "CompileOptionError: macos-arm64 scalar output has no managed heap yet: " + argument
+        return 2
+      end if
+    end for
+    if _get_subsystem(args)[1] != 3 then
+      print "CompileOptionError: macos-arm64 currently supports console programs only"
+      return 2
+    end if
+  end if
   if _pdb_enabled and (_debug_info_enabled == false or _compile_target != "windows-x64") then
     print "CompileOptionError: --pdb requires --debug-info and --target windows-x64"
     return 2
@@ -8495,6 +8581,7 @@ function run_cli(args)
     object_score = _auto_object_pipeline_score(inp, include_dirs)
     _object_pipeline_enabled = object_score >= AUTO_OBJECT_PIPELINE_SCORE
   end if
+  if _compile_target == "macos-arm64" then _object_pipeline_enabled = false end if
   if _compiler_profile_enabled then
     object_mode = "monolithic"
     if _object_pipeline_enabled then object_mode = "object" end if
@@ -8580,6 +8667,8 @@ function run_cli(args)
     end if
   end if
   if _asm_listing_enabled or _dump_labels_path != "" or self_enabled or _has_flag(args, "--link-obj-dir") or _has_flag(args, "--no-incremental") or _debug_info_enabled then incremental_dir = "" end if
+  // Project artifact caching remains useful; x64 function-fragment caching does not apply.
+  if _compile_target == "macos-arm64" then incremental_dir = "" end if
   if incremental_dir != "" then
     incremental_dir = _path_abspath(incremental_dir)
     // Child emitters receive expanded arguments, not the parent manifest.

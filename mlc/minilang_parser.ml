@@ -957,6 +957,8 @@ end struct
 _compile_external_values = []
 /// Track compile target os compiler state.
 _compile_target_os = "windows"
+/// Target instruction set exposed to conditional compilation.
+_compile_target_arch = "x64"
 /// Track compile target abi compiler state.
 _compile_target_abi = "win64"
 /// Track compile target format compiler state.
@@ -4866,7 +4868,7 @@ end function
 function _compile_predefined_values()
   return [
     CompileValue("TARGET_OS", _compile_target_os),
-    CompileValue("TARGET_ARCH", "x64"),
+    CompileValue("TARGET_ARCH", _compile_target_arch),
     CompileValue("TARGET_ABI", _compile_target_abi),
     CompileValue("TARGET_FORMAT", _compile_target_format),
     CompileValue("POINTER_SIZE", 8),
@@ -4877,6 +4879,8 @@ end function
 /// Select immutable values for subsequent source parses.
 /// @param target Value supplied for `target`.
 function set_compile_target(target)
+  global _compile_target_arch
+  _compile_target_arch = "x64"
   /// Current compile target os used by this routine.
   /// @internal
   global _compile_target_os
@@ -4898,6 +4902,13 @@ function set_compile_target(target)
     if normalized == "minux-x64" then _compile_target_os = "minux" end if
     _compile_target_abi = "sysv"
     _compile_target_format = "elf"
+    return true
+  end if
+  if normalized == "macos-arm64" then
+    _compile_target_os = "macos"
+    _compile_target_arch = "arm64"
+    _compile_target_abi = "darwin"
+    _compile_target_format = "macho"
     return true
   end if
   return ParseError("unsupported target: " + normalized, 0, "<command-line>")

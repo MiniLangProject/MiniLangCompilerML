@@ -69,6 +69,14 @@ Native MinUX output, packing and compiler selfhosting arrived in 1.3.9,
 including MinUX standard-library, TLS/crypto, file, terminal and media adapters.
 See the [MinUX guide](docs/MINUX.md) for setup, verified capabilities and limits.
 
+## Experimental macOS ARM64 development target
+
+The `feature/macos-arm64` branch adds direct native ARM64/Mach-O generation with
+an embedded ad-hoc signature, without an external compiler or linker. The first
+implementation supports a scalar language subset; full runtime and standard
+library parity and execution validation on Apple Silicon remain pending.
+See [the macOS guide](docs/MACOS.md) for supported features, commands and limits.
+
 ## Quick start with a release package
 
 Extract the **whole** Windows ZIP or Linux tar archive. The package includes
