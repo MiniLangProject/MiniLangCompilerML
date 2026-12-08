@@ -566,6 +566,8 @@ function emit_reuse_end(state)
   return state
 end function
 
+/// Emit the bitmap scan that finds the end of a deferred coalescing run.
+/// @param state Backend state receiving the coalescing-boundary helper.
 function emit_coalesce_end(state)
   state = ensure_data(state)
   state.asm = a.mark(state.asm, "fn_gc_coalesce_end")
@@ -599,6 +601,8 @@ function emit_coalesce_end(state)
   return state
 end function
 
+/// Emit insertion of a reclaimed block into its temporary size-class bin.
+/// @param state Backend state receiving the staged free-block insertion helper.
 function emit_stage_push(state)
   state = ensure_data(state)
   state.asm = a.mark(state.asm, "fn_gc_stage_push")
@@ -630,6 +634,8 @@ function emit_stage_push(state)
   return state
 end function
 
+/// Emit publication of staged free-block chains while holding the heap monitor.
+/// @param state Backend state receiving the staged-bin publication helper.
 function emit_stage_flush(state)
   state = ensure_data(state)
   state.used_helpers = mem._append_unique(state.used_helpers, "fn_heap_enter")
@@ -668,6 +674,8 @@ function emit_stage_flush(state)
   return state
 end function
 
+/// Emit deferred coalescing and publication of snapshot-era reusable ranges.
+/// @param state Backend state receiving bitmap traversal and staged reuse helpers.
 function emit_reuse_publish(state)
   state = ensure_data(state)
   state.used_helpers = mem._append_unique(state.used_helpers, "fn_gc_coalesce_end")
@@ -1154,8 +1162,6 @@ function emit_reuse_snapshot(state)
   return state
 end function
 
-/// Emit a persistent native worker waiting on an auto-reset event between cycles.
-/// @param state Backend state receiving the private worker loop.
 /// Park the native worker between frame grants without holding the heap lock.
 /// @param state Backend state receiving the worker gate.
 function emit_frame_gate(state)
@@ -1214,6 +1220,8 @@ function emit_frame_tick(state)
   return state
 end function
 
+/// Emit a persistent native worker waiting on an auto-reset event between cycles.
+/// @param state Backend state receiving the private worker loop.
 function emit_worker(state)
   state = ensure_data(state)
   state.used_helpers = state.used_helpers + ["fn_gc_concurrent_cycle"]

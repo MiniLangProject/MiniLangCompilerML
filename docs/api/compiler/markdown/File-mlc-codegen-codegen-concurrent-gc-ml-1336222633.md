@@ -16,6 +16,22 @@ Reachable from entry: **yes**
 
 ## Declarations
 
+<a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-coalesce-end-function-emit-coalesce-end-state-mlc-codegen-codegen-concurrent-gc-ml-461936730"></a>
+### emit_coalesce_end
+
+```ml
+function emit_coalesce_end(state)
+```
+
+Emit the bitmap scan that finds the end of a deferred coalescing run.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Backend state receiving the coalescing-boundary helper. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L571)
+
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-collect-function-emit-collect-state-mlc-codegen-codegen-concurrent-gc-ml-1862035436"></a>
 ### emit_collect
 
@@ -30,7 +46,39 @@ Keep gc_collect synchronous while other managed threads continue running. Emerge
 | `state` | `dynamic` | — | Backend state receiving the completion-wait helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L750)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L1320)
+
+<a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-frame-gate-function-emit-frame-gate-state-mlc-codegen-codegen-concurrent-gc-ml-2005127370"></a>
+### emit_frame_gate
+
+```ml
+function emit_frame_gate(state)
+```
+
+Park the native worker between frame grants without holding the heap lock.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Backend state receiving the worker gate. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L1167)
+
+<a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-frame-tick-function-emit-frame-tick-state-mlc-codegen-codegen-concurrent-gc-ml-828392070"></a>
+### emit_frame_tick
+
+```ml
+function emit_frame_tick(state)
+```
+
+Check the frame deadline once every 64 mark/sweep iterations.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Backend state receiving the inline check. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L1205)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-free-flatten-function-emit-free-flatten-state-mlc-codegen-codegen-concurrent-gc-ml-765104454"></a>
 ### emit_free_flatten
@@ -46,7 +94,23 @@ Detach all bins into gc_free_head only while preparing a snapshot.
 | `state` | `dynamic` | — | Backend state receiving the native allocator helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L214)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L235)
+
+<a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-free-index-update-function-emit-free-index-update-state-mlc-codegen-codegen-concurrent-gc-ml-1194294184"></a>
+### emit_free_index_update
+
+```ml
+function emit_free_index_update(state)
+```
+
+Maintain the active free-range bitmap while holding the heap monitor. RCX is a block header, RDX its byte size, R8D selects set or clear.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Backend state receiving the native index helper. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L342)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-free-merge-function-emit-free-merge-state-mlc-codegen-codegen-concurrent-gc-ml-585741254"></a>
 ### emit_free_merge
@@ -62,7 +126,7 @@ Move a detached list at RAX into size bins under the heap monitor.
 | `state` | `dynamic` | — | Backend state receiving the native allocator helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L194)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L215)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-free-push-function-emit-free-push-state-mlc-codegen-codegen-concurrent-gc-ml-779324812"></a>
 ### emit_free_push
@@ -78,7 +142,7 @@ Insert free header RAX by floor(log2(size)); preserve all registers.
 | `state` | `dynamic` | — | Backend state receiving the native allocator helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L171)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L180)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-free-stats-function-emit-free-stats-state-mlc-codegen-codegen-concurrent-gc-ml-1705844124"></a>
 ### emit_free_stats
@@ -94,7 +158,7 @@ Return validated bin count RAX, byte sum RDX and largest block RCX.
 | `state` | `dynamic` | — | Backend state receiving the native allocator helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L306)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L433)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-free-take-function-emit-free-take-state-mlc-codegen-codegen-concurrent-gc-ml-50248700"></a>
 ### emit_free_take
@@ -113,7 +177,7 @@ block size RDX and actual request RCX. Caller holds the heap monitor.
 | `state` | `dynamic` | — | Backend state receiving the native allocator helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L250)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L271)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-heap-free-stat-function-emit-heap-free-stat-state-byte-sum-mlc-codegen-codegen-concurrent-gc-ml-1943389042"></a>
 ### emit_heap_free_stat
@@ -130,7 +194,7 @@ Emit the public free-byte/count query over all size bins.
 | `byte_sum` | `dynamic` | — | Select the sum of free bytes instead of the free block count. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L381)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L508)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-request-function-emit-request-state-mlc-codegen-codegen-concurrent-gc-ml-1529982796"></a>
 ### emit_request
@@ -146,7 +210,7 @@ Return the completion sequence to wait for, coalescing already-active requests. 
 | `state` | `dynamic` | — | Backend state receiving the asynchronous request helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L680)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L1248)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-reuse-end-function-emit-reuse-end-state-mlc-codegen-codegen-concurrent-gc-ml-1043991100"></a>
 ### emit_reuse_end
@@ -162,7 +226,23 @@ Return the end of the protected run containing header RAX (leaf).
 | `state` | `dynamic` | — | Backend state receiving the snapshot reuse helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L407)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L534)
+
+<a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-reuse-publish-function-emit-reuse-publish-state-mlc-codegen-codegen-concurrent-gc-ml-803921096"></a>
+### emit_reuse_publish
+
+```ml
+function emit_reuse_publish(state)
+```
+
+Emit deferred coalescing and publication of snapshot-era reusable ranges.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Backend state receiving bitmap traversal and staged reuse helpers. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L679)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-reuse-snapshot-function-emit-reuse-snapshot-state-mlc-codegen-codegen-concurrent-gc-ml-2082369434"></a>
 ### emit_reuse_snapshot
@@ -171,14 +251,14 @@ Return the end of the protected run containing header RAX (leaf).
 function emit_reuse_snapshot(state)
 ```
 
-Protect and coalesce central free ranges while all mutators are parked.
+Freeze free ranges; defer coalescing of small indexed ranges until after roots.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `state` | `dynamic` | — | Backend state receiving the snapshot reuse helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L444)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L784)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-satb-pop-function-emit-satb-pop-state-mlc-codegen-codegen-concurrent-gc-ml-2098694756"></a>
 ### emit_satb_pop
@@ -194,7 +274,7 @@ The worker consumes one logged value at a time without holding the heap lock. Po
 | `state` | `dynamic` | — | Backend state receiving the collector-only pop helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L144)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L153)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-satb-record-function-emit-satb-record-state-mlc-codegen-codegen-concurrent-gc-ml-1227143900"></a>
 ### emit_satb_record
@@ -210,7 +290,39 @@ Record RAX as an overwritten tagged value while preserving all registers. No all
 | `state` | `dynamic` | — | Backend state receiving the SATB leaf helper. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L63)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L72)
+
+<a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-stage-flush-function-emit-stage-flush-state-mlc-codegen-codegen-concurrent-gc-ml-1758857640"></a>
+### emit_stage_flush
+
+```ml
+function emit_stage_flush(state)
+```
+
+Emit publication of staged free-block chains while holding the heap monitor.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Backend state receiving the staged-bin publication helper. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L639)
+
+<a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-stage-push-function-emit-stage-push-state-mlc-codegen-codegen-concurrent-gc-ml-1028927650"></a>
+### emit_stage_push
+
+```ml
+function emit_stage_push(state)
+```
+
+Emit insertion of a reclaimed block into its temporary size-class bin.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Backend state receiving the staged free-block insertion helper. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L606)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-emit-worker-function-emit-worker-state-mlc-codegen-codegen-concurrent-gc-ml-1044421100"></a>
 ### emit_worker
@@ -226,7 +338,7 @@ Emit a persistent native worker waiting on an auto-reset event between cycles.
 | `state` | `dynamic` | — | Backend state receiving the private worker loop. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L659)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_concurrent_gc.ml#L1225)
 
 <a id="function-function-mlc-codegen-codegen-concurrent-gc-enabled-function-enabled-state-mlc-codegen-codegen-concurrent-gc-ml-1973447018"></a>
 ### enabled

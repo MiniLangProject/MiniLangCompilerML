@@ -42,6 +42,7 @@
 | [std/fs.ml](File-std-fs-ml-1285967051.md) | `std.fs` | no | 82 |
 | [std/io/file.ml](File-std-io-file-ml-2074692665.md) | `std.io.file` | no | 99 |
 | [std/math.ml](File-std-math-ml-790065500.md) | `std.math` | no | 53 |
+| [std/memory.ml](File-std-memory-ml-1319876651.md) | `std.memory` | no | 82 |
 | [std/net.ml](File-std-net-ml-1989130045.md) | `std.net` | no | 120 |
 | [std/path.ml](File-std-path-ml-701536411.md) | `std.path` | no | 13 |
 | [std/platform.ml](File-std-platform-ml-201801091.md) | `std.platform` | no | 9 |

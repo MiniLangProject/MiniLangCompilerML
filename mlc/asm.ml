@@ -1349,6 +1349,10 @@ function mark(asm, name)
 end function
 
 /// Keep source positions as labels so local branch relaxation updates offsets.
+/// @param asm Assembler state receiving the source-location label.
+/// @param filename Original source filename associated with the current instruction.
+/// @param line Positive, one-based source line number.
+/// @param function_name Source function name recorded with the location.
 function mark_debug_location(asm, filename, line, function_name)
   if asm.debug_enabled == false or typeof(filename) != "string" or filename == "" or line <= 0 then return asm end if
   label = "ml_debug_line_" + asm.debug_next_id
@@ -1359,6 +1363,14 @@ function mark_debug_location(asm, filename, line, function_name)
 end function
 
 /// Store a source-backed function range after its final return instruction.
+/// @param asm Assembler state receiving the function record.
+/// @param first Label at the first instruction of the function.
+/// @param last Label immediately after the function's instruction range.
+/// @param name Function name displayed by debugging tools.
+/// @param filename Original source filename for the function.
+/// @param line Positive, one-based line number of the source declaration.
+/// @param prologue Label at the end of the function prologue.
+/// @param frame_size Stack-frame size in bytes, or a negative value when unavailable.
 function add_debug_function(asm, first, last, name, filename, line, prologue, frame_size)
   if asm.debug_enabled == false or line <= 0 then return asm end if
   asm.debug_functions = t.arr_chunk_push(asm.debug_functions, [first, last, name, filename, line, prologue, frame_size])
@@ -2588,6 +2600,12 @@ function mov_membase_disp_r32(asm, base, disp, src)
   return asm
 end function
 
+/// Emit a 16-bit MOV from base-plus-displacement memory into a general register.
+/// Returns the updated assembler, or the unchanged state for invalid registers.
+/// @param asm Assembler state receiving the instruction bytes.
+/// @param dst Destination general-register identifier.
+/// @param base General register holding the base address.
+/// @param disp Byte displacement added to the base address.
 function mov_r16_membase_disp(asm, dst, base, disp)
   d = _rid_any(dst)
   b = _rid_any(base)
@@ -2598,6 +2616,12 @@ function mov_r16_membase_disp(asm, dst, base, disp)
   return _emit_mem_tail(asm, d & 7, b, disp)
 end function
 
+/// Emit a 16-bit MOV from a general register into base-plus-displacement memory.
+/// Returns the updated assembler, or the unchanged state for invalid registers.
+/// @param asm Assembler state receiving the instruction bytes.
+/// @param base General register holding the destination base address.
+/// @param disp Byte displacement added to the base address.
+/// @param src Source general-register identifier.
 function mov_membase_disp_r16(asm, base, disp, src)
   sreg = _rid_any(src)
   b = _rid_any(base)
@@ -3769,6 +3793,12 @@ function movsd_membase_disp_xmm(asm, base, disp, src_xmm)
   return asm
 end function
 
+/// Emit a scalar single-precision MOVSS load from memory into an XMM register.
+/// Returns the updated assembler, or the unchanged state for invalid registers.
+/// @param asm Assembler state receiving the instruction bytes.
+/// @param dst_xmm Destination XMM-register identifier.
+/// @param base General register holding the source base address.
+/// @param disp Byte displacement added to the base address.
 function movss_xmm_membase_disp(asm, dst_xmm, base, disp)
   d = _xmm_id(dst_xmm)
   b = _rid_any(base)
@@ -3780,6 +3810,12 @@ function movss_xmm_membase_disp(asm, dst_xmm, base, disp)
   return _emit_mem_tail(asm, d & 7, b, disp)
 end function
 
+/// Emit a scalar single-precision MOVSS store from an XMM register into memory.
+/// Returns the updated assembler, or the unchanged state for invalid registers.
+/// @param asm Assembler state receiving the instruction bytes.
+/// @param base General register holding the destination base address.
+/// @param disp Byte displacement added to the base address.
+/// @param src_xmm Source XMM-register identifier.
 function movss_membase_disp_xmm(asm, base, disp, src_xmm)
   sreg = _xmm_id(src_xmm)
   b = _rid_any(base)

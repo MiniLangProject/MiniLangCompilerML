@@ -105,6 +105,8 @@ function _pad_blob(blob, alignment)
 end function
 
 // One SysV hash bucket forms a compact valid chain for every symbol.
+/// @param symbol_count Number of dynamic symbols excluding the initial null symbol.
+/// @internal
 function _sysv_hash(symbol_count)
   first_symbol = 0
   if symbol_count > 0 then first_symbol = 1 end if
@@ -286,6 +288,15 @@ function build(text, rdata, data, bss_size, entry_offset, imports)
   return build_for_target(text, rdata, data, bss_size, entry_offset, imports, "linux-x64")
 end function
 
+/// Serialize an ELF64 section header for an ordinary or debug-data section.
+/// @param name_off Offset of the section name within the section-name string table.
+/// @param kind ELF section-type value.
+/// @param flags ELF section-flag bitmask.
+/// @param address Virtual address of the section, or zero for non-loadable debug data.
+/// @param offset File offset of the section payload.
+/// @param size Payload size in bytes.
+/// @param alignment Required section alignment in bytes.
+/// @internal
 function _debug_section_header(name_off, kind, flags, address, offset, size, alignment)
   return t.u32(name_off) + t.u32(kind) + t.u64(flags) + t.u64(address) +
          t.u64(offset) + t.u64(size) + t.u32(0) + t.u32(0) +
@@ -293,6 +304,12 @@ function _debug_section_header(name_off, kind, flags, address, offset, size, ali
 end function
 
 /// Add non-loadable DWARF sections without changing executable segment bytes.
+/// @param image Existing executable image bytes.
+/// @param sections Debug sections represented as name-and-byte-payload pairs.
+/// @param text_size Size of the existing executable text segment in bytes.
+/// @param rdata_size Size of the existing read-only data segment in bytes.
+/// @param data_size Size of the existing initialized writable data in bytes.
+/// @param target Target identifier selecting the Linux or MinUX image layout.
 function attach_debug(image, sections, text_size, rdata_size, data_size, target)
   if len(sections) == 0 then return image end if
   names = bytes([0])
@@ -341,6 +358,18 @@ function attach_debug(image, sections, text_size, rdata_size, data_size, target)
 end function
 
 
+/// Serialize one ELF64 shared-object section header using the common name table.
+/// @param names Null-separated section-name string table.
+/// @param name Name of the section to locate in that table.
+/// @param kind ELF section-type value.
+/// @param flags Section flags; nonzero flags also select the file offset as its address.
+/// @param off Section payload offset within the shared image.
+/// @param size Section payload size in bytes.
+/// @param alignment Required section alignment in bytes.
+/// @param link Related section-table index stored in the link field.
+/// @param info Section-specific information value.
+/// @param entsize Fixed entry size for table sections, or zero otherwise.
+/// @internal
 function _shared_section(names, name, kind, flags, off, size, alignment, link, info, entsize)
   addr = 0
   if flags != 0 then addr = off end if
@@ -350,6 +379,9 @@ function _shared_section(names, name, kind, flags, off, size, alignment, link, i
 end function
 
 /// Build a dependency-free SysV ELF64 shared object for Linux and MinUX.
+/// @param text Position-independent machine-code bytes for the exported functions.
+/// @param name Library filename stored as the shared object's SONAME.
+/// @param exports Entries containing each symbol name, text-relative offset, and code size.
 function build_shared_elf64(text, name, exports)
   page = 0x1000
   text_off = page

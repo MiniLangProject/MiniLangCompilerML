@@ -1,8 +1,27 @@
-// DWARF v2 source lines, function ranges and stack frames for native builds.
+/*
+Copyright 2026 Nils Kopal
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+//! Builds DWARF v2 source-line, function-range, and stack-frame sections from assembler records.
 package mlc.debug_info
 import mlc.tools as t
 import std.string as s
 
+/// Encode a nonnegative integer as unsigned LEB128.
+/// @param value Nonnegative integer to encode.
+/// @internal
 function _uleb(value)
   v = value
   result = bytes(0)
@@ -15,6 +34,9 @@ function _uleb(value)
   end while
 end function
 
+/// Encode a signed integer as signed LEB128.
+/// @param value Signed integer to encode.
+/// @internal
 function _sleb(value)
   v = value
   result = bytes(0)
@@ -28,10 +50,16 @@ function _sleb(value)
   end while
 end function
 
+/// Encode a string followed by its terminating zero byte.
+/// @param value String stored in a DWARF record.
+/// @internal
 function _cstring(value)
   return bytes(value) + bytes(1, 0)
 end function
 
+/// Prefix a DWARF unit payload with its 32-bit byte length.
+/// @param data Unit payload without the length prefix.
+/// @internal
 function _unit(data)
   return t.u32(len(data)) + data
 end function
@@ -39,6 +67,11 @@ end function
 // Arrays avoid tying the debug format to codegen's internal AST structures.
 // Row: [text offset, filename, line, function].
 // Function: [name, first offset, end offset, filename, line, prologue end, frame size].
+/// Resolve assembler debug labels to source-line and function-range records.
+///
+/// Returns a pair containing the source-line rows and function ranges.
+/// Invalid ranges and repeated source-line offsets are omitted.
+/// @param asm Assembler with finalized label positions and collected debug metadata.
 function collect_records(asm)
   rows_b = t.arr_chunk_new(256)
   last_offset = -1
@@ -71,6 +104,10 @@ function collect_records(asm)
   return [t.arr_chunk_finish(rows_b), t.arr_chunk_finish(functions_b)]
 end function
 
+/// Collect source filenames and their one-based DWARF file identifiers.
+/// @param rows Resolved source-line records.
+/// @param functions Resolved function-range records.
+/// @internal
 function _files(rows, functions)
   result = []
   indexes = t.fastmap_new(64)
@@ -93,6 +130,13 @@ function _files(rows, functions)
   return [result, indexes]
 end function
 
+/// Build the DWARF v2 line program for the recorded source locations.
+/// @param rows Nonempty source-line records in emitted code order.
+/// @param files Source filenames in line-table order.
+/// @param file_ids Map from source filename to one-based file identifier.
+/// @param text_address Virtual address of the first emitted code byte.
+/// @param sequence_end Code offset at which the line sequence ends.
+/// @internal
 function _line_section(rows, files, file_ids, text_address, sequence_end)
   header = bytes([1, 1, 251, 14, 10, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0])
   for i = 0 to len(files) - 1
@@ -127,6 +171,8 @@ function _line_section(rows, files, file_ids, text_address, sequence_end)
   return _unit(t.u16(2) + t.u32(len(header)) + header + t.byte_pages_to_bytes(program))
 end function
 
+/// Encode the compilation-unit and subprogram abbreviation declarations.
+/// @internal
 function _abbrev_section()
   // CU: name, compilation directory, statement list, low/high PC, language.
   cu = bytes([1, 0x11, 1, 0x03, 0x08, 0x1b, 0x08, 0x10, 0x06,
@@ -137,6 +183,14 @@ function _abbrev_section()
   return cu + fn
 end function
 
+/// Build the compilation unit and its function-range entries.
+/// @param rows Nonempty source-line records providing the first code offset.
+/// @param functions Resolved function names, ranges, and declaration locations.
+/// @param files Source filenames; the first names the compilation unit.
+/// @param file_ids Map from source filename to one-based file identifier.
+/// @param text_address Virtual address of the first emitted code byte.
+/// @param sequence_end Code offset at which the compilation unit ends.
+/// @internal
 function _info_section(rows, functions, files, file_ids, text_address, sequence_end)
   info = t.byte_pages_new()
   info = t.byte_pages_append(info, t.u16(2) + t.u32(0) + bytes([8, 1]))
@@ -155,6 +209,10 @@ function _info_section(rows, functions, files, file_ids, text_address, sequence_
   return _unit(t.byte_pages_to_bytes(info))
 end function
 
+/// Encode call-frame information from recorded function prologues and frame sizes.
+/// @param functions Function-range records with prologue offsets and frame sizes.
+/// @param text_address Virtual address of the first emitted code byte.
+/// @internal
 function _frame_section(functions, text_address)
   cie = t.u32(0xffffffff) + bytes([1, 0]) + _uleb(1) + _sleb(-8) + bytes([16])
   cie = cie + bytes([0x0c, 7, 8, 0x90, 1])
@@ -179,6 +237,8 @@ function _frame_section(functions, text_address)
 end function
 
 /// Return section pairs: [[name, bytes], ...].
+/// @param asm Assembler with finalized labels and debug metadata.
+/// @param text_address Virtual address corresponding to code offset zero.
 function build(asm, text_address)
   records = collect_records(asm)
   rows = records[0]

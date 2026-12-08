@@ -12,7 +12,7 @@ struct PESection
 One fully laid-out PE section and its file/image coordinates.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L36)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L37)
 
 ## Members
 
@@ -26,7 +26,7 @@ characteristics
 Characteristics associated with `PESection`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L42)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L43)
 
 <a id="field-field-mlc-pe-pesection-data-data-mlc-pe-ml-850791793"></a>
 ### data
@@ -38,7 +38,7 @@ data
 Backing data owned by `PESection`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L40)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L41)
 
 <a id="field-field-mlc-pe-pesection-name-name-mlc-pe-ml-1271702427"></a>
 ### name
@@ -50,7 +50,7 @@ name
 Name associated with `PESection`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L38)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L39)
 
 <a id="field-field-mlc-pe-pesection-raw-addr-raw-addr-mlc-pe-ml-2005963657"></a>
 ### raw_addr
@@ -62,7 +62,7 @@ raw_addr
 Raw addr associated with `PESection`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L48)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L49)
 
 <a id="field-field-mlc-pe-pesection-raw-size-raw-size-mlc-pe-ml-796144285"></a>
 ### raw_size
@@ -74,7 +74,7 @@ raw_size
 Raw size associated with `PESection`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L50)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L51)
 
 <a id="field-field-mlc-pe-pesection-virt-addr-virt-addr-mlc-pe-ml-75949137"></a>
 ### virt_addr
@@ -86,7 +86,7 @@ virt_addr
 Virt addr associated with `PESection`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L44)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L45)
 
 <a id="field-field-mlc-pe-pesection-virt-size-virt-size-mlc-pe-ml-1378587561"></a>
 ### virt_size
@@ -98,4 +98,4 @@ virt_size
 Virt size associated with `PESection`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L46)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L47)

@@ -544,6 +544,8 @@ function _get_flag_value(args, flag)
   return ""
 end function
 
+/// Read the requested program/library output mode, or return empty for invalid flags.
+/// @internal
 function _get_emit_mode(args)
   mode = "program"
   i = 2
@@ -566,6 +568,7 @@ function _get_emit_mode(args)
 end function
 
 /// Select an explicit entry grammar; imported modules keep their own suffix.
+/// @internal
 function _get_syntax(args)
   mode = "auto"
   i = 2
@@ -7056,6 +7059,7 @@ end function
 /// @param call_profile Value supplied for `call_profile`.
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
+/// @param syntax Entry-file grammar: auto, classic or modern; imports use their own extensions.
 function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
   /// Current dump labels path used by this routine.
   /// @internal
@@ -7793,6 +7797,7 @@ end function
 /// @param call_profile Value supplied for `call_profile`.
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
+/// @param syntax Entry-file grammar override forwarded to object-emission subprocesses.
 function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
   /// Current dump labels path used by this routine.
   /// @internal
@@ -8241,6 +8246,7 @@ end function
 /// @param call_profile Value supplied for `call_profile`.
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
+/// @param syntax Entry-file grammar: auto, classic or modern; imports select their own grammar.
 function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
   if _object_pipeline_enabled then
     return compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
@@ -8251,6 +8257,7 @@ end function
 /// Compile with default include, diagnostic, runtime and subsystem options.
 /// @param input_ml Value supplied for `input_ml`.
 /// @param output_exe Value supplied for `output_exe`.
+/// @param syntax Optional entry-file grammar override; auto follows the source extension.
 function compile_to_exe(input_ml, output_exe, syntax = "auto")
   return compile_to_exe_opts(input_ml, output_exe, [], false, 20, [], false, false, 3, syntax)
 end function

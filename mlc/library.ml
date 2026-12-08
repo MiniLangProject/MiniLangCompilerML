@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Compile runtime-free i64 functions to native shared libraries.
+//! Compiles runtime-free i64 functions to native PE and ELF shared libraries.
 package mlc.library
 import mlc.asm as a
 import mlc.elf as elf
@@ -27,11 +27,16 @@ import std.path as path
 
 const MAX_PARAMETERS = 6
 
+/// A shared-library validation failure with its message and source offset.
 struct LibraryDiagnostic
   message,
   pos,
 end struct
 
+/// Find a parameter name and return its index, or -1 when absent.
+/// @param names Ordered parameter names.
+/// @param name Identifier to find.
+/// @internal
 function _identifier_index(names, name)
   i = 0
   while i < len(names)
@@ -42,12 +47,22 @@ function _identifier_index(names, name)
 end function
 
 // Both native ABIs leave these three registers volatile.
+/// Select one of the three volatile expression-temporary registers.
+/// @param depth Temporary nesting depth: zero, one, or two.
+/// @internal
 function _temporary(depth)
   if depth == 0 then return "rax" end if
   if depth == 1 then return "r10" end if
   return "r11"
 end function
 
+/// Emit an i64 library expression using the selected temporary register.
+/// @param asm Assembler receiving the expression instructions.
+/// @param expr Integer expression AST to lower.
+/// @param params Ordered parameter names available to the expression.
+/// @param arg_regs Argument-register sequence for the selected native ABI.
+/// @param depth Current nesting depth in the three-register temporary pool.
+/// @internal
 function _emit_expression(asm, expr, params, arg_regs, depth)
   if depth == 3 then
     return LibraryDiagnostic("library expression needs more than three temporary registers", t.ast_pos(expr))
@@ -84,6 +99,9 @@ function _emit_expression(asm, expr, params, arg_regs, depth)
   return LibraryDiagnostic("library expressions support only i64 parameters, integer literals and +, -, *", t.ast_pos(expr))
 end function
 
+/// Check the restricted required-i64 signature accepted by library exports.
+/// @param fn Parsed function declaration to validate.
+/// @internal
 function _has_native_signature(fn)
   if fn.return_type != "i64" or fn.return_optional or len(fn.params) > MAX_PARAMETERS or
      fn.variadic_index >= 0 or fn.is_async or fn.is_iterator or fn.is_synchronized then
@@ -99,6 +117,11 @@ function _has_native_signature(fn)
   return true
 end function
 
+/// Validate library declarations and assemble a runtime-free shared image.
+/// @param statements Parsed top-level declarations.
+/// @param name Library filename recorded in its native image.
+/// @param target Native target selecting Windows x64 or an ELF image.
+/// @internal
 function _build_library(statements, name, target)
   if len(statements) == 0 then return LibraryDiagnostic("library requires at least one exported function", 0) end if
   asm = a.newAsmBuilder()
@@ -139,6 +162,9 @@ function _build_library(statements, name, target)
   return elf.build_shared_elf64(text, name, exports)
 end function
 
+/// Check that a nonempty library filename uses the supported ASCII characters.
+/// @param name Output basename to validate.
+/// @internal
 function _valid_filename(name)
   if len(name) == 0 then return false end if
   encoded = bytes(name)
@@ -151,6 +177,11 @@ function _valid_filename(name)
 end function
 
 /// Emit each top-level function as an unqualified native export.
+/// Returns zero after writing the image, or two after reporting a validation or I/O failure.
+/// @param input_path Source file containing the exported function declarations.
+/// @param output_path Destination library filename and path.
+/// @param target Native target selecting the PE DLL or ELF shared-image backend.
+/// @param syntax Entry-file dialect override: auto, classic, or modern.
 function compile_library(input_path, output_path, target, syntax = "auto")
   name = path.fileName(output_path)
   if not _valid_filename(name) then

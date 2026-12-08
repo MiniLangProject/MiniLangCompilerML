@@ -180,6 +180,20 @@ The [language reference](docs/LANGUAGE_REFERENCE.md) covers syntax and runtime
 behavior. Generated [compiler API](docs/api/compiler/markdown/README.md) and
 [`std` API](docs/api/std/markdown/README.md) documentation are checked in.
 
+These references are generated with MiniDoc 0.5.0 for MiniLang 1.3.21,
+including the Classic and Modern frontend modules. With
+[MiniDoc 0.5.0](https://github.com/MiniLangProject/MiniDoc/releases/tag/v0.5.0)
+on your executable search path, regenerate both references from the repository
+root:
+
+```sh
+minidoc --config minidoc.toml
+minidoc --config minidoc-std.toml
+```
+
+Both profiles generate HTML and Markdown, keep strict documentation validation
+enabled, and omit timestamps for reproducible output.
+
 ## Compile a project
 
 ```powershell

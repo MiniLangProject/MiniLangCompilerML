@@ -12,7 +12,7 @@ struct ExternSigParam
 Normalized native ABI declarations used by validation and import planning.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L275)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L278)
 
 ## Members
 
@@ -26,7 +26,7 @@ is_out
 Whether `ExternSigParam.is_out` indicates out.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L281)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L284)
 
 <a id="field-field-mlc-compiler-externsigparam-name-name-mlc-compiler-ml-257950889"></a>
 ### name
@@ -38,7 +38,7 @@ name
 Name associated with `ExternSigParam`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L277)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L280)
 
 <a id="field-field-mlc-compiler-externsigparam-ty-ty-mlc-compiler-ml-1858514153"></a>
 ### ty
@@ -50,4 +50,4 @@ ty
 Ty associated with `ExternSigParam`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L279)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L282)

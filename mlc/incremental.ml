@@ -260,6 +260,7 @@ end function
 /// Re-reading later could publish old machine code under a newly saved file's key.
 /// @param filename Canonical source path recorded by the frontend.
 /// @param source Exact text read for parsing this module.
+/// @param dialect Source dialect included in the cache identity: classic or modern.
 function recordSource(filename, source, dialect = "classic")
   if enabled() then _cache.files = t.fastmap_set(_cache.files, filename, codec.key([dialect, source])) end if
 end function

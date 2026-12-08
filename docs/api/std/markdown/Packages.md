@@ -40,6 +40,7 @@
 - [std.fs](Package-std-fs-176676223.md)
 - [std.io.file](Package-std-io-file-759994052.md)
 - [std.math](Package-std-math-653491218.md)
+- [std.memory](Package-std-memory-416298807.md)
 - [std.net](Package-std-net-1906042111.md)
 - [std.path](Package-std-path-1355784099.md)
 - [std.platform](Package-std-platform-538604647.md)

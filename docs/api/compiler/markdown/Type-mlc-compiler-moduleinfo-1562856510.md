@@ -12,7 +12,7 @@ struct ModuleInfo
 Parsed module graph nodes and resolution candidates.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L173)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L176)
 
 ## Members
 
@@ -26,7 +26,7 @@ package_name
 Package name associated with `ModuleInfo`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L177)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L180)
 
 <a id="field-field-mlc-compiler-moduleinfo-path-path-mlc-compiler-ml-1263192813"></a>
 ### path
@@ -38,4 +38,4 @@ path
 Path associated with `ModuleInfo`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L175)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L178)

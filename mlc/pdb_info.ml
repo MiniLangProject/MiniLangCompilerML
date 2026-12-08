@@ -1,4 +1,20 @@
-// Native COFF/CodeView companion used to make a matching Windows PDB.
+/*
+Copyright 2026 Nils Kopal
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+//! Builds native COFF/CodeView companions and matching Windows PDB references.
 package mlc.pdb_info
 import mlc.tools as t
 import mlc.debug_info as debug_info
@@ -7,14 +23,24 @@ import std.path as path
 import std.process as process
 import std.string as s
 
+/// Round a byte count up to the next four-byte boundary.
+/// @param value Unaligned byte count or offset.
+/// @internal
 function _pad4(value)
   return t.align_up(value, 4)
 end function
 
+/// Encode a CodeView string with a terminating zero byte.
+/// @param value String to encode.
+/// @internal
 function _cstr(value)
   return bytes(value) + bytes(1, 0)
 end function
 
+/// Create a padded CodeView symbol record with a 16-bit length prefix.
+/// @param kind CodeView symbol-record kind.
+/// @param payload Record data after the kind field.
+/// @internal
 function _record(kind, payload)
   body = t.u16(kind) + payload
   while ((len(body) + 2) & 3) != 0
@@ -24,6 +50,11 @@ function _record(kind, payload)
   return t.u16(len(body)) + body
 end function
 
+/// Append a padded CodeView subsection to a byte-page builder.
+/// @param data Byte-page builder receiving the subsection.
+/// @param kind CodeView subsection kind.
+/// @param payload Subsection bytes without its header.
+/// @internal
 function _subsection(data, kind, payload)
   data = t.byte_pages_append(data, t.u32(kind) + t.u32(len(payload)) + payload)
   while (t.byte_pages_len(data) & 3) != 0
@@ -33,6 +64,9 @@ function _subsection(data, kind, payload)
 end function
 
 // Returns [CodeView bytes, COFF relocations, COFF symbols].
+/// Build CodeView bytes and their COFF relocation and symbol records.
+/// @param asm Assembler with finalized code labels and source debug records.
+/// @internal
 function _codeview(asm)
   records = debug_info.collect_records(asm)
   rows = records[0]
@@ -133,11 +167,25 @@ function _codeview(asm)
   return [t.byte_pages_to_bytes(data), t.arr_chunk_finish(reloc_b), t.arr_chunk_finish(symbols_b)]
 end function
 
+/// Encode a COFF section-table entry for companion-object data.
+/// @param name Exactly eight encoded section-name bytes.
+/// @param size Number of raw section bytes.
+/// @param data_at File offset of the raw section data.
+/// @param reloc_at File offset of the section relocation table.
+/// @param reloc_count Number of section relocation records.
+/// @param characteristics COFF section characteristic flags.
+/// @internal
 function _coff_section(name, size, data_at, reloc_at, reloc_count, characteristics)
   return bytes(name) + t.u32(0) + t.u32(0) + t.u32(size) + t.u32(data_at) +
          t.u32(reloc_at) + t.u32(0) + t.u16(reloc_count) + t.u16(0) + t.u32(characteristics)
 end function
 
+/// Build the AMD64 COFF object containing code and CodeView data.
+/// @param text Emitted native machine-code bytes.
+/// @param cv Encoded CodeView debug subsection bytes.
+/// @param relocations CodeView relocation tuples: offset, symbol index, and relocation type.
+/// @param symbols Native symbol tuples containing name and code offset.
+/// @internal
 function _coff_object(text, cv, relocations, symbols)
   if len(relocations) > 65535 then return error(1, "too many CodeView relocations") end if
   text_at = 100
@@ -180,16 +228,29 @@ function _coff_object(text, cv, relocations, symbols)
   return result
 end function
 
+/// Read a little-endian 16-bit value, or return -1 for an invalid range.
+/// @param data Input byte buffer.
+/// @param at Byte offset of the value.
+/// @internal
 function _u16_at(data, at)
   if at < 0 or at + 2 > len(data) then return -1 end if
   return data[at] | (data[at + 1] << 8)
 end function
 
+/// Read a little-endian 32-bit value, or return -1 for an invalid range.
+/// @param data Input byte buffer.
+/// @param at Byte offset of the value.
+/// @internal
 function _u32_at(data, at)
   if at < 0 or at + 4 > len(data) then return -1 end if
   return data[at] | (data[at + 1] << 8) | (data[at + 2] << 16) | (data[at + 3] << 24)
 end function
 
+/// Validate the companion code section and extract its CodeView RSDS record.
+/// @param image Linked PE companion image.
+/// @param text Machine-code bytes that the companion must preserve.
+/// @param expected_rva Required relative virtual address of the companion code section.
+/// @internal
 function _companion_rsds(image, text, expected_rva)
   pe_at = _u32_at(image, 0x3c)
   if pe_at < 0 or pe_at + 24 > len(image) or slice(image, pe_at, 4) != bytes("PE\0\0") then return error(1, "PDB companion is not PE") end if
@@ -228,6 +289,8 @@ function _companion_rsds(image, text, expected_rva)
   return error(1, "PDB companion has no CodeView signature")
 end function
 
+/// Locate MSVC link.exe through overrides, installed toolsets, or PATH.
+/// @internal
 function _find_linker()
   link_override = process.environment("MLC_LINK_EXE")
   if typeof(link_override) == "string" and fs.isFile(link_override) then return link_override end if
@@ -263,6 +326,13 @@ function _find_linker()
 end function
 
 /// Write the matching PDB and return RSDS bytes for the real PE debug directory.
+/// Returns the RSDS record with the requested PDB reference, or an error value.
+/// @param asm Assembler containing finalized source and function debug records.
+/// @param text Exact machine-code bytes included in the companion image.
+/// @param output_exe Output executable path used to derive PDB and temporary filenames.
+/// @param text_rva Required relative virtual address of the code section.
+/// @param reference_path PDB path stored in the RSDS record; an empty string uses the generated PDB path.
+/// @param runner Callback invoked with the linker path and argument array, returning its exit code.
 function build(asm, text, output_exe, text_rva, reference_path, runner)
   linker = _find_linker()
   if linker == "" then return error(1, "MSVC x64 link.exe is required for --pdb") end if

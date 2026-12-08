@@ -1669,6 +1669,12 @@ function _extern_struct_get(state, qname)
   return 0
 end function
 
+/// Look up a binary field's storage type and object-relative byte offset.
+///
+/// Returns [type, offset], including the eight-byte object header, or zero when absent.
+/// @param state Backend state containing the registered binary layouts.
+/// @param qname Qualified name of the binary struct or class.
+/// @param field Field name to find in that layout.
 function binary_field_layout(state, qname, field)
   layout = _extern_struct_get(state, qname)
   if typeof(layout) != "struct" or try(layout.is_binary) != true then return 0 end if
@@ -1678,6 +1684,8 @@ function binary_field_layout(state, qname, field)
   return 0
 end function
 
+/// Map fixed-width integer storage names to their bit width, defaulting to 64.
+/// @internal
 function _binary_field_bits(typ)
   if typ == "i8" or typ == "u8" then return 8 end if
   if typ == "i16" or typ == "u16" then return 16 end if
@@ -1685,6 +1693,10 @@ function _binary_field_bits(typ)
   return 64
 end function
 
+/// Emit eight-byte zero stores into a binary object's payload after its header.
+/// @param state Backend state receiving the initialization instructions.
+/// @param base Register containing the binary object's header address.
+/// @param size Payload byte count to initialize in eight-byte chunks.
 function emit_binary_zero_payload(state, base, size)
   offset = 0
   while offset < size
@@ -1694,6 +1706,11 @@ function emit_binary_zero_payload(state, base, size)
   return state
 end function
 
+/// Emit a binary field load and convert its storage representation to a MiniLang value.
+/// @param state Backend state receiving the load and value-conversion instructions.
+/// @param typ Lowercase field storage type, including managed reference types.
+/// @param base Register containing the field's base address.
+/// @param disp Byte displacement from the base register to the field.
 function emit_binary_field_load(state, typ, base, disp)
   if typ == "bytes" or typ == "string" or typ == "array" or s.startsWith(typ, "array<") then
     state.asm = a.mov_r64_membase_disp(state.asm, "rax", base, disp)
@@ -1729,6 +1746,12 @@ function emit_binary_field_load(state, typ, base, disp)
   return state
 end function
 
+/// Emit conversion and storage of the MiniLang value in RAX into a binary field.
+/// @param state Backend state receiving conversion checks and store instructions.
+/// @param typ Lowercase destination storage type or managed reference contract.
+/// @param base Register containing the field's base address.
+/// @param disp Byte displacement from the base register to the destination field.
+/// @param failure Optional branch label for failed conversion; empty uses the local error path.
 function emit_binary_field_store(state, typ, base, disp, failure = "")
   fail = "binary_store_fail_" + _next_lid(state)
   done = "binary_store_done_" + _next_lid(state)
@@ -13482,6 +13505,7 @@ end function
 /// The Modern constructor marker must be checked before dead branches and
 /// short-circuit operands are discarded. The traversal only tracks lexical
 /// name shadowing; the established resolver still chooses the actual type.
+/// @internal
 function _modern_constructor_children(node)
   if typeof(node) == "array" then return node end if
   kind = t.ast_kind(node)
@@ -13501,6 +13525,8 @@ function _modern_constructor_children(node)
   return []
 end function
 
+/// Validate and clear Modern constructor markers while walking an expression tree.
+/// @internal
 function _modern_constructor_expression(state, node, shadows)
   if t.ast_kind(node) == "Call" and try(node._modern_new) == true then
     root = node.callee
@@ -13520,6 +13546,8 @@ function _modern_constructor_expression(state, node, shadows)
   return state
 end function
 
+/// Collect explicit global declarations through a callable's nested control-flow blocks.
+/// @internal
 function _modern_constructor_globals(body, names)
   if typeof(body) != "array" then return names end if
   for each stmt in body
@@ -13543,6 +13571,8 @@ function _modern_constructor_globals(body, names)
   return names
 end function
 
+/// Check constructor expressions with a callable's namespace, parameters and global bindings.
+/// @internal
 function _modern_constructor_function(state, fn, shadows)
   saved_prefix = state.current_qname_prefix
   saved_file = state.current_file_prefix
@@ -13569,6 +13599,8 @@ function _modern_constructor_function(state, fn, shadows)
   return state
 end function
 
+/// Track lexical bindings while validating constructor expressions in statement blocks.
+/// @internal
 function _modern_constructor_block(state, body, shadows, global_names, in_function, namespace_prefix)
   if typeof(body) != "array" then return [state, shadows, global_names] end if
   for each stmt in body
@@ -13657,6 +13689,11 @@ function _modern_constructor_block(state, body, shadows, global_names, in_functi
   return [state, shadows, global_names]
 end function
 
+/// Validate Modern new-expressions before optimization can discard their source nodes.
+///
+/// Returns the backend state with constructor diagnostics and restored lookup context.
+/// @param state Backend state containing resolved types, namespaces and diagnostics.
+/// @param program Parsed statement array to inspect for Modern constructor markers.
 function validate_modern_constructors(state, program)
   if ml.has_modern_constructors() == false then return state end if
   saved_prefix = state.current_qname_prefix

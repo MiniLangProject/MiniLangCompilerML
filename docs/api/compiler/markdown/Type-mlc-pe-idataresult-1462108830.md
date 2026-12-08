@@ -12,7 +12,7 @@ struct IdataResult
 Serialized import section plus directory and symbol metadata.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L100)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L108)
 
 ## Members
 
@@ -26,7 +26,7 @@ data
 Backing data owned by `IdataResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L102)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L110)
 
 <a id="field-field-mlc-pe-idataresult-iat-symbols-iat-symbols-mlc-pe-ml-528485441"></a>
 ### iat_symbols
@@ -38,7 +38,7 @@ iat_symbols
 Iat symbols associated with `IdataResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L108)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L116)
 
 <a id="field-field-mlc-pe-idataresult-idata-total-size-idata-total-size-mlc-pe-ml-1021061005"></a>
 ### idata_total_size
@@ -50,7 +50,7 @@ idata_total_size
 Idata total size associated with `IdataResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L106)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L114)
 
 <a id="field-field-mlc-pe-idataresult-import-dir-rva-import-dir-rva-mlc-pe-ml-1200908547"></a>
 ### import_dir_rva
@@ -62,4 +62,4 @@ import_dir_rva
 Import dir rva associated with `IdataResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L104)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L112)

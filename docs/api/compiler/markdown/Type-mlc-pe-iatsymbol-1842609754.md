@@ -12,7 +12,7 @@ struct IatSymbol
 Resolved import-address-table RVA for one native symbol.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L90)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L98)
 
 ## Members
 
@@ -26,7 +26,7 @@ dll
 Dll associated with `IatSymbol`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L92)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L100)
 
 <a id="field-field-mlc-pe-iatsymbol-func-func-mlc-pe-ml-1437427421"></a>
 ### func
@@ -38,7 +38,7 @@ func
 Func associated with `IatSymbol`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L94)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L102)
 
 <a id="field-field-mlc-pe-iatsymbol-rva-rva-mlc-pe-ml-20770653"></a>
 ### rva
@@ -50,4 +50,4 @@ rva
 Rva associated with `IatSymbol`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L96)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L104)

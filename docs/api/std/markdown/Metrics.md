@@ -8,19 +8,19 @@ Static metrics are calculated from target-specific preprocessed MiniLang files i
 
 | Metric | Value |
 | --- | ---: |
-| Blank lines | 3578 |
-| Clone groups | 161 |
-| Cognitive complexity | 3654 (maximum per function: 116) |
-| Comment lines | 4750 |
-| Cyclomatic complexity | 4097 (average: 3.65, maximum: 34) |
-| Documentation coverage | 98.11% (2128 of 2169 documentation items) |
-| Duplicated lines | 1014 (8.57%) |
-| Files | 56 |
-| Functions | 1123 |
-| Maintainability index | 8.03 / 100 |
-| Physical lines | 20154 |
-| Source lines | 11829 |
-| Statements | 8352 |
+| Blank lines | 3741 |
+| Clone groups | 183 |
+| Cognitive complexity | 4426 (maximum per function: 277) |
+| Comment lines | 5023 |
+| Cyclomatic complexity | 4536 (average: 3.86, maximum: 113) |
+| Documentation coverage | 97.47% (2230 of 2288 documentation items) |
+| Duplicated lines | 1160 (9.04%) |
+| Files | 57 |
+| Functions | 1174 |
+| Maintainability index | 7.41 / 100 |
+| Physical lines | 21589 |
+| Source lines | 12828 |
+| Statements | 9397 |
 
 ## Documentation coverage
 
@@ -28,19 +28,19 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 
 | Category | Documented | Total | Coverage |
 | --- | ---: | ---: | ---: |
-| API declarations | 855 | 855 | 100% |
-| Constants | 136 | 136 | 100% |
+| API declarations | 895 | 895 | 100% |
+| Constants | 136 | 140 | 97.14% |
 | Enum variants | 22 | 62 | 35.48% |
-| Fields | 218 | 219 | 99.54% |
-| Globals | 1 | 1 | 100% |
-| Overall | 2128 | 2169 | 98.11% |
-| Parameters | 896 | 896 | 100% |
+| Fields | 218 | 232 | 93.97% |
+| Globals | 2 | 2 | 100% |
+| Overall | 2230 | 2288 | 97.47% |
+| Parameters | 957 | 957 | 100% |
 
 ## Halstead metrics
 
 | Distinct operators | Distinct operands | Total operators | Total operands | Vocabulary | Length | Volume | Difficulty | Effort | Estimated defects |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 60 | 3539 | 49238 | 34201 | 3599 | 83439 | 985696.65 | 289.92 | 285774040.63 | 328.57 |
+| 61 | 3726 | 54949 | 38203 | 3787 | 93152 | 1107282.89 | 312.72 | 346268549.16 | 369.09 |
 
 ## Files
 
@@ -84,6 +84,7 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std/fs.ml`](File-std-fs-ml-1285967051.md) | 560 | 26 | 129 / 4.96 / 13 | 125 / 18 | 32 (5.71%) | 25763.05 | 0 |
 | [`std/io/file.ml`](File-std-io-file-ml-2074692665.md) | 358 | 55 | 163 / 2.96 / 11 | 116 / 13 | 9 (2.51%) | 26206.75 | 0 |
 | [`std/math.ml`](File-std-math-ml-790065500.md) | 425 | 50 | 120 / 2.4 / 9 | 77 / 10 | 29 (6.82%) | 16831.11 | 0 |
+| [`std/memory.ml`](File-std-memory-ml-1319876651.md) | 999 | 51 | 439 / 8.61 / 113 | 772 / 277 | 146 (14.61%) | 83015.99 | 0 |
 | [`std/net.ml`](File-std-net-ml-1989130045.md) | 606 | 67 | 203 / 3.03 / 10 | 140 / 12 | 12 (1.98%) | 36589.36 | 0 |
 | [`std/path.ml`](File-std-path-ml-701536411.md) | 77 | 12 | 53 / 4.42 / 14 | 41 / 13 | 0 (0%) | 4599.11 | 26.07 |
 | [`std/platform.ml`](File-std-platform-ml-201801091.md) | 28 | 9 | 9 / 1 / 1 | 0 / 0 | 0 (0%) | 357.23 | 49.35 |
@@ -598,6 +599,44 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.math.toIntExact`](File-std-math-ml-790065500.md#function-function-std-math-tointexact-function-tointexact-x-std-math-ml-2107190060) | `std/math.ml:184` | 16 | 10 | 5 | 4 | 1 | 399.41 | 54.85 |
 | [`std.math.trunc`](File-std-math-ml-790065500.md#function-function-std-math-trunc-function-trunc-x-std-math-ml-1042085096) | `std/math.ml:158` | 9 | 5 | 3 | 2 | 1 | 212.55 | 62.48 |
 | [`std.math.truncInt`](File-std-math-ml-790065500.md#function-function-std-math-truncint-function-truncint-x-std-math-ml-53018684) | `std/math.ml:223` | 7 | 4 | 2 | 1 | 1 | 160.54 | 65.85 |
+| [`std.memory.add`](File-std-memory-ml-1319876651.md#function-function-std-memory-add-synchronized-function-add-space-name-value-std-memory-ml-748761042) | `std/memory.ml:683` | 20 | 21 | 9 | 8 | 1 | 1122.2 | 49.05 |
+| [`std.memory.addBlob`](File-std-memory-ml-1319876651.md#function-function-std-memory-addblob-synchronized-function-addblob-space-name-data-std-memory-ml-493251025) | `std/memory.ml:731` | 10 | 13 | 7 | 6 | 1 | 586.68 | 57.86 |
+| [`std.memory.addBytes`](File-std-memory-ml-1319876651.md#function-function-std-memory-addbytes-function-addbytes-space-name-data-std-memory-ml-720785901) | `std/memory.ml:721` | 4 | 3 | 2 | 1 | 1 | 157.17 | 71.22 |
+| [`std.memory.asset`](File-std-memory-ml-1319876651.md#function-function-std-memory-asset-synchronized-function-asset-space-name-std-memory-ml-1156157725) | `std/memory.ml:355` | 4 | 3 | 3 | 2 | 1 | 146.95 | 71.29 |
+| [`std.memory.Blob.len`](Type-std-memory-blob-1179798916.md#method-method-std-memory-blob-len-function-len-std-memory-ml-1703873344) | `std/memory.ml:167` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
+| [`std.memory.Blob.nativePtr`](Type-std-memory-blob-1179798916.md#method-method-std-memory-blob-nativeptr-function-nativeptr-std-memory-ml-1807817136) | `std/memory.ml:187` | 4 | 3 | 2 | 1 | 1 | 79.95 | 73.27 |
+| [`std.memory.Blob.read`](Type-std-memory-blob-1179798916.md#method-method-std-memory-blob-read-function-read-offset-count-std-memory-ml-220286094) | `std/memory.ml:175` | 3 | 1 | 1 | 0 | 0 | 83.76 | 75.99 |
+| [`std.memory.Blob.toBytes`](Type-std-memory-blob-1179798916.md#method-method-std-memory-blob-tobytes-function-tobytes-std-memory-ml-1633885254) | `std/memory.ml:181` | 3 | 1 | 1 | 0 | 0 | 60.94 | 76.96 |
+| [`std.memory.close`](File-std-memory-ml-1319876651.md#function-function-std-memory-close-synchronized-function-close-space-std-memory-ml-229977188) | `std/memory.ml:871` | 20 | 20 | 7 | 9 | 3 | 818.29 | 50.28 |
+| [`std.memory.create`](File-std-memory-ml-1319876651.md#function-function-std-memory-create-synchronized-function-create-name-std-memory-ml-2029822673) | `std/memory.ml:323` | 3 | 1 | 1 | 0 | 0 | 51.89 | 77.45 |
+| [`std.memory.createWithCapacity`](File-std-memory-ml-1319876651.md#function-function-std-memory-createwithcapacity-synchronized-function-createwithcapacity-name-minimumbytes-std-memory-ml-763986568) | `std/memory.ml:331` | 11 | 13 | 8 | 7 | 1 | 926.43 | 55.43 |
+| [`std.memory.fromFile`](File-std-memory-ml-1319876651.md#function-function-std-memory-fromfile-function-fromfile-path-std-memory-ml-591469877) | `std/memory.ml:960` | 64 | 100 | 31 | 53 | 4 | 5037.78 | 30.51 |
+| [`std.memory.fromGraphFile`](File-std-memory-ml-1319876651.md#function-function-std-memory-fromgraphfile-function-fromgraphfile-path-std-memory-ml-309384309) | `std/memory.ml:1231` | 205 | 287 | 113 | 277 | 7 | 18153.34 | 4.55 |
+| [`std.memory.get`](File-std-memory-ml-1319876651.md#function-function-std-memory-get-synchronized-function-get-name-std-memory-ml-1303123301) | `std/memory.ml:346` | 4 | 3 | 2 | 1 | 1 | 87.57 | 73 |
+| [`std.memory.has`](File-std-memory-ml-1319876651.md#function-function-std-memory-has-synchronized-function-has-space-name-std-memory-ml-575930893) | `std/memory.ml:364` | 4 | 3 | 3 | 2 | 1 | 151.27 | 71.2 |
+| [`std.memory.load`](File-std-memory-ml-1319876651.md#function-function-std-memory-load-function-load-space-name-loader-std-memory-ml-1152452952) | `std/memory.ml:709` | 6 | 6 | 3 | 2 | 1 | 261.34 | 65.7 |
+| [`std.memory.loadBlob`](File-std-memory-ml-1319876651.md#function-function-std-memory-loadblob-synchronized-function-loadblob-space-name-path-std-memory-ml-1949882434) | `std/memory.ml:772` | 33 | 40 | 16 | 15 | 1 | 2100.17 | 41.46 |
+| [`std.memory.loadBytes`](File-std-memory-ml-1319876651.md#function-function-std-memory-loadbytes-synchronized-function-loadbytes-space-name-path-std-memory-ml-1862634004) | `std/memory.ml:811` | 40 | 47 | 15 | 14 | 1 | 2724.74 | 38.98 |
+| [`std.memory.readBlob`](File-std-memory-ml-1319876651.md#function-function-std-memory-readblob-synchronized-function-readblob-blob-offset-count-std-memory-ml-270380377) | `std/memory.ml:389` | 9 | 8 | 9 | 8 | 1 | 548.01 | 58.8 |
+| [`std.memory.remove`](File-std-memory-ml-1319876651.md#function-function-std-memory-remove-synchronized-function-remove-space-name-std-memory-ml-1263367389) | `std/memory.ml:373` | 10 | 10 | 8 | 10 | 3 | 522.16 | 58.08 |
+| [`std.memory.save`](File-std-memory-ml-1319876651.md#function-function-std-memory-save-synchronized-function-save-space-path-std-memory-ml-1774864087) | `std/memory.ml:896` | 60 | 74 | 25 | 45 | 4 | 4215.63 | 32.47 |
+| [`std.memory.saveGraph`](File-std-memory-ml-1319876651.md#function-function-std-memory-savegraph-synchronized-function-savegraph-space-path-std-memory-ml-154317825) | `std/memory.ml:1051` | 176 | 178 | 65 | 185 | 6 | 10919.44 | 14 |
+| [`std.memory.seal`](File-std-memory-ml-1319876651.md#function-function-std-memory-seal-synchronized-function-seal-space-std-memory-ml-1690103094) | `std/memory.ml:855` | 12 | 11 | 7 | 9 | 3 | 552.2 | 56.32 |
+| [`std.memory.Space.add`](Type-std-memory-space-607530231.md#method-method-std-memory-space-add-function-add-name-value-std-memory-ml-1996728331) | `std/memory.ml:248` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.addBlob`](Type-std-memory-space-607530231.md#method-method-std-memory-space-addblob-function-addblob-name-data-std-memory-ml-201204944) | `std/memory.ml:240` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.addBytes`](Type-std-memory-space-607530231.md#method-method-std-memory-space-addbytes-function-addbytes-name-data-std-memory-ml-1560390420) | `std/memory.ml:232` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.close`](Type-std-memory-space-607530231.md#method-method-std-memory-space-close-function-close-std-memory-ml-1100048585) | `std/memory.ml:312` | 3 | 1 | 1 | 0 | 0 | 49.83 | 77.57 |
+| [`std.memory.Space.fromFile`](Type-std-memory-space-607530231.md#static_method-static-method-std-memory-space-fromfile-static-function-fromfile-path-std-memory-ml-1981776637) | `std/memory.ml:224` | 3 | 1 | 1 | 0 | 0 | 58.81 | 77.07 |
+| [`std.memory.Space.get`](Type-std-memory-space-607530231.md#method-method-std-memory-space-get-function-get-name-std-memory-ml-91154356) | `std/memory.ml:279` | 3 | 1 | 1 | 0 | 0 | 66.61 | 76.69 |
+| [`std.memory.Space.has`](Type-std-memory-space-607530231.md#method-method-std-memory-space-has-function-has-name-std-memory-ml-1657117820) | `std/memory.ml:286` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
+| [`std.memory.Space.load`](Type-std-memory-space-607530231.md#method-method-std-memory-space-load-function-load-name-loader-std-memory-ml-363442121) | `std/memory.ml:256` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.loadBlob`](Type-std-memory-space-607530231.md#method-method-std-memory-space-loadblob-function-loadblob-name-path-std-memory-ml-157352441) | `std/memory.ml:272` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.loadBytes`](Type-std-memory-space-607530231.md#method-method-std-memory-space-loadbytes-function-loadbytes-name-path-std-memory-ml-583536599) | `std/memory.ml:264` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.new`](Type-std-memory-space-607530231.md#static_method-static-method-std-memory-space-new-static-function-new-name-std-memory-ml-1369826829) | `std/memory.ml:209` | 3 | 1 | 1 | 0 | 0 | 60.94 | 76.96 |
+| [`std.memory.Space.remove`](Type-std-memory-space-607530231.md#method-method-std-memory-space-remove-function-remove-name-std-memory-ml-76889912) | `std/memory.ml:293` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
+| [`std.memory.Space.save`](Type-std-memory-space-607530231.md#method-method-std-memory-space-save-function-save-path-std-memory-ml-1818119336) | `std/memory.ml:306` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
+| [`std.memory.Space.seal`](Type-std-memory-space-607530231.md#method-method-std-memory-space-seal-function-seal-std-memory-ml-932699377) | `std/memory.ml:299` | 3 | 1 | 1 | 0 | 0 | 49.83 | 77.57 |
+| [`std.memory.Space.withCapacity`](Type-std-memory-space-607530231.md#static_method-static-method-std-memory-space-withcapacity-static-function-withcapacity-name-minimumbytes-std-memory-ml-215438552) | `std/memory.ml:217` | 3 | 1 | 1 | 0 | 0 | 79.95 | 76.13 |
 | [`std.net.cleanup`](File-std-net-ml-1989130045.md#function-function-std-net-cleanup-synchronized-function-cleanup-std-net-ml-1900488416) | `std/net.ml:361` | 11 | 7 | 3 | 2 | 1 | 145.95 | 61.73 |
 | [`std.net.close`](File-std-net-ml-1989130045.md#function-function-std-net-close-function-close-sock-std-net-ml-2027943708) | `std/net.ml:879` | 7 | 4 | 2 | 1 | 1 | 114.45 | 66.88 |
 | [`std.net.init`](File-std-net-ml-1989130045.md#function-function-std-net-init-synchronized-function-init-std-net-ml-1993957128) | `std/net.ml:336` | 13 | 9 | 3 | 2 | 1 | 221.65 | 58.87 |
@@ -907,7 +946,7 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 
 A clone group is an exact sequence of 6 normalized, contiguous code lines found more than once. Comments and formatting whitespace are ignored. Duplicated-line totals count overlapping windows only once.
 
-Found 161 clone group(s). At most 161 groups are shown.
+Found 183 clone group(s). At most 183 groups are shown.
 
 <details>
 <summary>Clone 1 — 3 occurrences</summary>
@@ -3000,7 +3039,343 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 137 — 2 occurrences</summary>
+<summary>Clone 137 — 3 occurrences</summary>
+
+    if kind == 2 or kind == 5 or kind == 14 then
+    fieldCount = ( payload - 8 ) div 8
+    if kind == 2 then fieldCount = _readU32At ( raw + 4 , scratch ) end if
+    if kind == 14 then
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+
+- [`std/memory.ml:1080`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1167`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1358`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 138 — 3 occurrences</summary>
+
+    fieldCount = ( payload - 8 ) div 8
+    if kind == 2 then fieldCount = _readU32At ( raw + 4 , scratch ) end if
+    if kind == 14 then
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+
+- [`std/memory.ml:1081`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1168`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1359`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 139 — 3 occurrences</summary>
+
+    if kind == 2 then fieldCount = _readU32At ( raw + 4 , scratch ) end if
+    if kind == 14 then
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+    end while
+
+- [`std/memory.ml:1082`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1169`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1360`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 140 — 3 occurrences</summary>
+
+    if kind == 14 then
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+    end while
+    end if
+
+- [`std/memory.ml:1083`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1170`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1361`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 141 — 3 occurrences</summary>
+
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+    end while
+    end if
+    if fieldCount > 0 then
+
+- [`std/memory.ml:1084`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1171`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1362`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 142 — 2 occurrences</summary>
+
+    fieldCount = fieldCount + 1
+    end while
+    end if
+    if fieldCount > 0 then
+    for i = 0 to fieldCount - 1
+    fieldOffset = 8 + i * 8
+
+- [`std/memory.ml:1086`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:656`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 143 — 2 occurrences</summary>
+
+    result = try ( file . writeAt ( position , nameBytes , 0 , len ( nameBytes ) ) )
+    if typeof ( result ) == "error" then file . close ( ) ; return result end if
+    position = position + len ( nameBytes )
+    if count > 0 then
+    for i = 0 to count - 1
+    name = space . names . get ( i )
+
+- [`std/memory.ml:1114`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:921`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 144 — 2 occurrences</summary>
+
+    if typeof ( chunk ) == "error" then file . close ( ) ; return chunk end if
+    result = try ( file . writeAt ( position , chunk , 0 , chunkSize ) )
+    if typeof ( result ) == "error" then file . close ( ) ; return result end if
+    position = position + chunkSize
+    offset = offset + chunkSize
+    end while
+
+- [`std/memory.ml:1151`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:944`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 145 — 2 occurrences</summary>
+
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+    end while
+    end if
+    if fieldCount > 0 then
+    for j = 0 to fieldCount - 1
+
+- [`std/memory.ml:1172`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1363`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 146 — 2 occurrences</summary>
+
+    fieldCount = fieldCount + 1
+    end while
+    end if
+    if fieldCount > 0 then
+    for j = 0 to fieldCount - 1
+    fieldOffset = 8 + j * 8
+
+- [`std/memory.ml:1173`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1364`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 147 — 2 occurrences</summary>
+
+    end while
+    end if
+    if fieldCount > 0 then
+    for j = 0 to fieldCount - 1
+    fieldOffset = 8 + j * 8
+    if kind == 14 then fieldOffset = 8 + nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , j ) end if
+
+- [`std/memory.ml:1174`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1365`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 148 — 2 occurrences</summary>
+
+    end for
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then return closed end if
+    return position
+    end function
+
+- [`std/memory.ml:1221`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:950`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 149 — 2 occurrences</summary>
+
+    end if
+    assetNameData = bytes ( assetNameLength , 0 )
+    result = try ( file . readExactAt ( position , assetNameData , 0 , assetNameLength ) )
+    if typeof ( result ) == "error" then file . close ( ) ; space . close ( ) ; return result end if
+    position = position + assetNameLength
+    assetName = try ( by . decodeUtf8OrError ( assetNameData ) )
+
+- [`std/memory.ml:1270`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:997`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 150 — 2 occurrences</summary>
+
+    assetNameData = bytes ( assetNameLength , 0 )
+    result = try ( file . readExactAt ( position , assetNameData , 0 , assetNameLength ) )
+    if typeof ( result ) == "error" then file . close ( ) ; space . close ( ) ; return result end if
+    position = position + assetNameLength
+    assetName = try ( by . decodeUtf8OrError ( assetNameData ) )
+    if typeof ( assetName ) == "error" then file . close ( ) ; space . close ( ) ; return assetName end if
+
+- [`std/memory.ml:1271`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:998`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 151 — 3 occurrences</summary>
+
+    blockCount = space . blocks . len ( )
+    lastUsed = 0
+    if blockCount > 0 then lastUsed = space . blocks . last ( ) . used end if
+    bytesUsed = space . bytesUsed
+    bytesReserved = space . bytesReserved
+    nextBlockBytes = space . nextBlockBytes
+
+- [`std/memory.ml:687`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:781`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:821`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 152 — 2 occurrences</summary>
+
+    if not ( space is Space ) or space . closed then return error ( 1 , "std.memory: space is closed" ) end if
+    if space . sealed then return error ( 1 , "std.memory: space is sealed" ) end if
+    if typeof ( name ) != "string" or len ( name ) == 0 or space . index . has ( name ) then return error ( 1 , "std.memory: invalid or duplicate asset name" ) end if
+    file = fileio . FileHandle . openRead ( path )
+    if typeof ( file ) == "error" then return file end if
+    size = try ( file . size ( ) )
+
+- [`std/memory.ml:773`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:812`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 153 — 2 occurrences</summary>
+
+    if space . sealed then return error ( 1 , "std.memory: space is sealed" ) end if
+    if typeof ( name ) != "string" or len ( name ) == 0 or space . index . has ( name ) then return error ( 1 , "std.memory: invalid or duplicate asset name" ) end if
+    file = fileio . FileHandle . openRead ( path )
+    if typeof ( file ) == "error" then return file end if
+    size = try ( file . size ( ) )
+    if typeof ( size ) == "error" then file . close ( ) ; return size end if
+
+- [`std/memory.ml:774`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:813`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 154 — 2 occurrences</summary>
+
+    if typeof ( result ) == "error" then
+    file . close ( )
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return result
+    end if
+    closed = try ( file . close ( ) )
+
+- [`std/memory.ml:790`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:835`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 155 — 2 occurrences</summary>
+
+    file . close ( )
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return result
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then
+
+- [`std/memory.ml:791`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:836`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 156 — 2 occurrences</summary>
+
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return result
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+
+- [`std/memory.ml:792`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:837`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 157 — 2 occurrences</summary>
+
+    return result
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return closed
+
+- [`std/memory.ml:793`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:838`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 158 — 2 occurrences</summary>
+
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return closed
+    end if
+
+- [`std/memory.ml:794`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:839`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 159 — 2 occurrences</summary>
 
     if i <= j then
     __swap ( arr , i , j )
@@ -3015,7 +3390,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 138 — 5 occurrences</summary>
+<summary>Clone 160 — 5 occurrences</summary>
 
     if typeof ( s ) != "string" then
     return
@@ -3033,7 +3408,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 139 — 2 occurrences</summary>
+<summary>Clone 161 — 2 occurrences</summary>
 
     return
     end if
@@ -3048,7 +3423,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 140 — 2 occurrences</summary>
+<summary>Clone 162 — 2 occurrences</summary>
 
     end if
     if typeof ( needle ) != "string" then
@@ -3063,7 +3438,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 141 — 2 occurrences</summary>
+<summary>Clone 163 — 2 occurrences</summary>
 
     if typeof ( needle ) != "string" then
     return
@@ -3078,7 +3453,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 142 — 2 occurrences</summary>
+<summary>Clone 164 — 2 occurrences</summary>
 
     if typeof ( ch ) != "string" then
     return false
@@ -3093,7 +3468,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 143 — 2 occurrences</summary>
+<summary>Clone 165 — 2 occurrences</summary>
 
     else result . appendString ( ch )
     end if
@@ -3108,7 +3483,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 144 — 3 occurrences</summary>
+<summary>Clone 166 — 3 occurrences</summary>
 
     function close ( )
     if this . closed then return false end if
@@ -3124,7 +3499,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 145 — 3 occurrences</summary>
+<summary>Clone 167 — 3 occurrences</summary>
 
     if this . closed then return false end if
     ok = CloseHandle ( this . handle )
@@ -3140,7 +3515,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 146 — 3 occurrences</summary>
+<summary>Clone 168 — 3 occurrences</summary>
 
     ok = CloseHandle ( this . handle )
     if ok then
@@ -3156,7 +3531,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 147 — 3 occurrences</summary>
+<summary>Clone 169 — 3 occurrences</summary>
 
     if ok then
     this . closed = true
@@ -3172,7 +3547,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 148 — 2 occurrences</summary>
+<summary>Clone 170 — 2 occurrences</summary>
 
     function acquireFor ( milliseconds )
     if this . closed or typeof ( milliseconds ) != "int" or milliseconds < 0 or milliseconds > MAX_PORTABLE_TIMEOUT_MS then
@@ -3187,7 +3562,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 149 — 2 occurrences</summary>
+<summary>Clone 171 — 2 occurrences</summary>
 
     if secBufferType ( buffers , index ) == SECBUFFER_EXTRA then
     extraLength = secBufferLength ( buffers , index )
@@ -3202,7 +3577,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 150 — 2 occurrences</summary>
+<summary>Clone 172 — 2 occurrences</summary>
 
     extraLength = secBufferLength ( buffers , index )
     pointerResult = try ( secBufferPointer ( buffers , index ) )
@@ -3217,7 +3592,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 151 — 2 occurrences</summary>
+<summary>Clone 173 — 2 occurrences</summary>
 
     pointerResult = try ( secBufferPointer ( buffers , index ) )
     if typeof ( pointerResult ) != "error" then extraPointer = pointerResult end if
@@ -3232,7 +3607,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 152 — 2 occurrences</summary>
+<summary>Clone 174 — 2 occurrences</summary>
 
     if typeof ( pointerResult ) != "error" then extraPointer = pointerResult end if
     end if
@@ -3247,7 +3622,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 153 — 2 occurrences</summary>
+<summary>Clone 175 — 2 occurrences</summary>
 
     inbound = try ( appendBytes ( inbound , received ) )
     if typeof ( inbound ) == "error" then closeContext ( context ) ; return inbound end if
@@ -3262,7 +3637,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 154 — 2 occurrences</summary>
+<summary>Clone 176 — 2 occurrences</summary>
 
     sent = try ( network . tcpSendAll ( socketHandle , outputToken ) )
     if typeof ( sent ) == "error" then closeContext ( context ) ; return sent end if
@@ -3277,7 +3652,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 155 — 2 occurrences</summary>
+<summary>Clone 177 — 2 occurrences</summary>
 
     if typeof ( sent ) == "error" then closeContext ( context ) ; return sent end if
     end if
@@ -3292,7 +3667,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 156 — 2 occurrences</summary>
+<summary>Clone 178 — 2 occurrences</summary>
 
     end if
     extra = try ( handshakeExtra ( inbound , input [ 0 ] ) )
@@ -3307,7 +3682,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 157 — 2 occurrences</summary>
+<summary>Clone 179 — 2 occurrences</summary>
 
     extra = try ( handshakeExtra ( inbound , input [ 0 ] ) )
     if typeof ( extra ) == "error" then closeContext ( context ) ; return extra end if
@@ -3322,7 +3697,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 158 — 2 occurrences</summary>
+<summary>Clone 180 — 2 occurrences</summary>
 
     if typeof ( extra ) == "error" then closeContext ( context ) ; return extra end if
     inbound = extra
@@ -3337,7 +3712,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 159 — 2 occurrences</summary>
+<summary>Clone 181 — 2 occurrences</summary>
 
     inbound = extra
     end while
@@ -3352,7 +3727,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 160 — 2 occurrences</summary>
+<summary>Clone 182 — 2 occurrences</summary>
 
     end while
     context . encryptedInput = inbound
@@ -3367,7 +3742,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 161 — 2 occurrences</summary>
+<summary>Clone 183 — 2 occurrences</summary>
 
     writeSecBuffer ( buffers , 1 , SECBUFFER_EMPTY , 0 , 0 )
     writeSecBuffer ( buffers , 2 , SECBUFFER_EMPTY , 0 , 0 )

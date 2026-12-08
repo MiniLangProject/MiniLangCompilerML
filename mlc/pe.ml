@@ -590,10 +590,20 @@ function build_idata(imports, base_rva)
 end function
 
 
+/// Compare two export entries by their bytewise symbol-name ordering.
+/// @param left Export entry whose first element contains its symbol name.
+/// @param right Export entry to compare with the left entry.
+/// @internal
 function _export_name_before(left, right)
   return bytesCompare(bytes(left[0]), bytes(right[0])) < 0
 end function
 
+/// Serialize the PE export directory, address tables, ordinals, and name strings.
+/// @param name DLL filename written to the export directory's name string.
+/// @param exports Name-sorted entries containing symbol names and text-relative offsets.
+/// @param text_rva Relative virtual address of the executable text section.
+/// @param base_rva Relative virtual address of the export directory section.
+/// @internal
 function _exports(name, exports, text_rva, base_rva)
   count = len(exports)
   funcs = 40
@@ -617,6 +627,9 @@ function _exports(name, exports, text_rva, base_rva)
 end function
 
 /// Build a relocatable PE DLL containing position-independent leaf functions.
+/// @param text Position-independent machine-code bytes for the exported functions.
+/// @param name DLL filename recorded in its export directory.
+/// @param exports Entries containing each exported name and text-relative function offset.
 function build_dll(text, name, exports)
   sorted_exports = sort.sortBy(exports, _export_name_before)
   pe = newPEBuilder()

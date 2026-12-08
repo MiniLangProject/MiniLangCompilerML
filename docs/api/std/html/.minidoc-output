@@ -41,6 +41,7 @@ file-std-fs-ml-1285967051.html
 file-std-io-file-ml-2074692665.html
 file-std-linux-fs-ml-2121665983.html
 file-std-math-ml-790065500.html
+file-std-memory-ml-1319876651.html
 file-std-net-ml-1989130045.html
 file-std-path-ml-701536411.html
 file-std-platform-ml-201801091.html
@@ -102,6 +103,7 @@ package-std-fs-176676223.html
 package-std-io-file-759994052.html
 package-std-linux-fs-2121796381.html
 package-std-math-653491218.html
+package-std-memory-416298807.html
 package-std-net-1906042111.html
 package-std-path-1355784099.html
 package-std-platform-538604647.html
@@ -155,6 +157,8 @@ type-std-fs-creation-832674482.html
 type-std-fs-fileattr-1509238666.html
 type-std-fs-share-399483706.html
 type-std-io-file-filehandle-736043342.html
+type-std-memory-blob-1179798916.html
+type-std-memory-space-607530231.html
 type-std-net-tcpconnection-1977985074.html
 type-std-net-tcplistener-75137386.html
 type-std-net-udpsocket-848686759.html

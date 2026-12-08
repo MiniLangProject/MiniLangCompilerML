@@ -1424,10 +1424,15 @@ function tokenize(code)
 end function
 
 /// Tokenize modern spelling directly, preserving every original source offset.
+///
+/// Returns a TokenArena, or a ParseError describing a lexical failure.
+/// @param code Modern source text to scan.
 function tokenize_modern(code)
   return _tokenize_surface(code, true)
 end function
 
+/// Build positioned tokens for the selected Classic or Modern source grammar.
+/// @internal
 function _tokenize_surface(code, modern)
   if typeof(code) != "string" then
     return ParseError("tokenize expects source string, got " + _tok_text_part(code), 0, "")
@@ -1825,8 +1830,14 @@ end function
 _tokens =[]
 /// Current surface grammar; every parse entry resets this state.
 _modern_mode = false
+/// Whether one virtual closing angle bracket remains from a nested type token.
+/// @internal
 _modern_pending_close = false
+/// Token index whose >> spelling is exposed as the remaining virtual >.
+/// @internal
 _modern_split_index = -1
+/// Whether Modern constructor syntax has been encountered for later validation.
+/// @internal
 _modern_constructor_syntax_seen = false
 /// Per-source hygienic names for three-clause for lowering.
 _modern_for_id = 0
@@ -4771,8 +4782,11 @@ function _replaceDotsWithSlash(name)
 end function
 
 /// Returns parse expression.
+///
+/// Returns one expression AST node, or a ParseError for invalid or trailing tokens.
 /// @param source Source value to process.
 /// @param filename Value supplied for `filename`.
+/// @param modern Select Modern spelling when true; otherwise use Classic grammar.
 function parse_expression(source, filename, modern = false)
   global _modern_mode
   toks = _tokenize_surface(source, modern)
@@ -5246,8 +5260,11 @@ function _compile_maybe_has_directive(code)
 end function
 
 /// Evaluate line-oriented directives and retain every original byte offset.
+///
+/// Returns source with directives and inactive lines blanked to preserve offsets, or a ParseError.
 /// @param code Source code to process.
 /// @param filename Value supplied for `filename`.
+/// @param modern Select Modern directive expression and option syntax when true.
 function preprocess_compile_directives(code, filename, modern = false)
   if typeof(code) != "string" then return "" end if
   if _compile_maybe_has_directive(code) == false then return code end if
@@ -7593,6 +7610,8 @@ end function
 
 // Modern surface grammar. These routines create the same AST nodes as the
 // Classic parser; all binding, type, lowering and runtime passes stay shared.
+/// Recognize a contextual word while excluding escaped identifiers.
+/// @internal
 function _modern_word(word)
   tok = _peek()
   if _tok_value(tok) != word then return false end if
@@ -7600,6 +7619,8 @@ function _modern_word(word)
   return pos >= len(_source) or _source[pos] != "@"
 end function
 
+/// Consume a type-closing angle bracket, virtually splitting a nested >> token.
+/// @internal
 function _modern_type_close()
   global _modern_pending_close, _modern_split_index
   if _match_value(TK_OP, ">") then return true end if
@@ -7614,10 +7635,14 @@ function _modern_type_close()
   return false
 end function
 
+/// Require a closing angle bracket and report its source position when missing.
+/// @internal
 function _modern_require_type_close()
   if _modern_type_close() == false then _set_error("Expected '>' after type", _tok_pos(_peek())) end if
 end function
 
+/// Recognize identifier and keyword tokens accepted as Modern type names.
+/// @internal
 function _modern_type_token(tok)
   if _tok_kind_id(tok) == TK_IDENT then return true end if
   if _tok_kind_id(tok) != TK_KW then return false end if
@@ -7625,6 +7650,8 @@ function _modern_type_token(tok)
   return word == "void" or word == "function" or word == "struct" or word == "enum"
 end function
 
+/// Parse a type contract or map dynamic to an unconstrained binding.
+/// @internal
 function _modern_contract()
   if _tok_kind_id(_peek()) == TK_KW and _tok_value(_peek()) == "dynamic" then
     _advance()
@@ -7634,6 +7661,8 @@ function _modern_contract()
 end function
 
 // Pure, non-mutating lookahead. No op_symbol table or speculative AST is needed.
+/// Look ahead to the token after a type without advancing the parser cursor.
+/// @internal
 function _modern_type_end(index)
   kind = _tok_kind_id(index)
   word = _tok_value(index)
@@ -7655,6 +7684,8 @@ function _modern_type_end(index)
   return j
 end function
 
+/// Distinguish typed lambda headers from ordinary parenthesized expressions.
+/// @internal
 function _modern_lambda_ahead()
   j = _peek()
   if _tok_kind_id(j) != TK_LPAREN then
@@ -7674,6 +7705,8 @@ function _modern_lambda_ahead()
   end while
 end function
 
+/// Collect type-first parameters and enforce default and variadic ordering.
+/// @internal
 function _modern_parameters()
   names = []
   types = []
@@ -7717,6 +7750,8 @@ function _modern_parameters()
   return ParameterList(names, types, optionals, defaults, variadic_index)
 end function
 
+/// Build a shared Lambda node from a Modern expression-bodied declaration.
+/// @internal
 function _modern_parse_lambda()
   start = _tok_pos(_peek())
   result = [void, false]
@@ -7737,6 +7772,8 @@ function _modern_parse_lambda()
   return Lambda("Lambda", parsed.names, [Return("Return", value, start, _filename)], parsed.types, parsed.optionals, parsed.defaults, parsed.variadic_index, result[0], result[1], start, _filename)
 end function
 
+/// Mark a qualified constructor call for later static constructor validation.
+/// @internal
 function _modern_parse_new()
   global _modern_constructor_syntax_seen
   _modern_constructor_syntax_seen = true
@@ -7758,10 +7795,14 @@ function _modern_parse_new()
   return call
 end function
 
+/// Require the statement terminator used by the Modern grammar.
+/// @internal
 function _modern_semicolon()
   _expect_kind(TK_SEMI)
 end function
 
+/// Parse an expression enclosed by the required condition parentheses.
+/// @internal
 function _modern_condition()
   _expect_kind(TK_LPAREN)
   if _has_error() then return end if
@@ -7771,6 +7812,8 @@ function _modern_condition()
   return value
 end function
 
+/// Skip an invalid statement to a semicolon or enclosing brace boundary.
+/// @internal
 function _modern_sync()
   depth = 0
   while _tok_kind_id(_peek()) != TK_EOF
@@ -7781,6 +7824,8 @@ function _modern_sync()
   end while
 end function
 
+/// Collect brace-delimited statements, enforcing namespace restrictions and recovery.
+/// @internal
 function _modern_body(namespace_body = false)
   _expect_value(TK_OP, "{")
   if _has_error() then return end if
@@ -7812,6 +7857,8 @@ function _modern_body(namespace_body = false)
   return _chunked_finish(chunks, tail)
 end function
 
+/// Check whether following modifiers establish a lazy iterator declaration.
+/// @internal
 function _modern_lazy_modifier_ahead()
   j = _peek() + 1
   while _tok_kind_id(j) != TK_EOF
@@ -7823,6 +7870,8 @@ function _modern_lazy_modifier_ahead()
   return false
 end function
 
+/// Collect unescaped declaration modifiers and reject duplicate spellings.
+/// @internal
 function _modern_modifiers()
   result = []
   while true
@@ -7836,6 +7885,8 @@ function _modern_modifiers()
   return result
 end function
 
+/// Build function or method declarations with parameter contracts and modifier checks.
+/// @internal
 function _modern_function(start, modifiers, result, name, method = false, signature = false)
   global _func_depth
   is_async = _contains(modifiers, "async")
@@ -7874,6 +7925,8 @@ function _modern_function(start, modifiers, result, name, method = false, signat
   return _new_function_node(name, parsed.names, body, _contains(modifiers, "static"), _contains(modifiers, "inline"), _contains(modifiers, "synchronized"), parsed.types, parsed.optionals, defaults, parsed.variadic_index, result[0], result[1], is_async, is_iterator, start, _filename)
 end function
 
+/// Build an assignment carrying its one-write or persistent type-contract marker.
+/// @internal
 function _modern_binding(start, result, marker, require_semicolon = true)
   global _typed_binding_declarations_seen
   name = _expect_kind(TK_IDENT)
@@ -7891,6 +7944,8 @@ function _modern_binding(start, result, marker, require_semicolon = true)
   return Assign("Assign", _tok_value(name), value, result[0], result[1], start, _filename)
 end function
 
+/// Lower variable-only increment and decrement statements to ordinary assignments.
+/// @internal
 function _modern_increment(start, target, op_symbol)
   if t.ast_kind(target) != "Var" then
     _set_error("Increment and decrement require a variable target", start)
@@ -7903,6 +7958,8 @@ function _modern_increment(start, target, op_symbol)
   return Assign("Assign", t.ast_name(target), value, void, false, start, _filename)
 end function
 
+/// Parse assignments, calls and increments with an optional statement terminator.
+/// @internal
 function _modern_assignment(start, require_semicolon = true)
   if _tok_value(_peek()) == "++" or _tok_value(_peek()) == "--" then
     prefix = _tok_value(_advance())
@@ -7953,6 +8010,8 @@ end function
 
 // Header clauses share ordinary MiniLang assignments/calls; a comma sequences
 // complete statements here, never a new value-producing comma expression.
+/// Read ordered comma-separated assignment, call or increment statements in a loop header.
+/// @internal
 function _modern_for_statements(terminator)
   statements = []
   if _tok_kind_id(_peek()) == terminator then return statements end if
@@ -7970,6 +8029,8 @@ function _modern_for_statements(terminator)
   return statements
 end function
 
+/// Read a loop initializer as shared-contract declarations or ordinary header statements.
+/// @internal
 function _modern_for_initializers()
   statements = []
   if _tok_kind_id(_peek()) == TK_SEMI then return statements end if
@@ -8014,6 +8075,8 @@ end function
 // reaches them once, while break/return/error propagation leave without them.
 // If(cond) preserves MiniLang truthiness (including overloaded ! being inert)
 // and gives the user body its own scope, separate from initializer/update names.
+/// Lower a three-clause loop to scoped If and While nodes with continue-safe updates.
+/// @internal
 function _modern_cfor(start)
   global _modern_for_id
   _modern_for_id = _modern_for_id + 1
@@ -8045,6 +8108,8 @@ function _modern_cfor(start)
   return If("If", t.ast_leaf_new("Bool", true, start, _filename), initializers + [first_init, loop_node], [], [], start, _filename)
 end function
 
+/// Dispatch Modern declarations and control flow into the shared statement AST.
+/// @internal
 function _modern_statement()
   global _func_depth, _ns_depth
   tok = _peek()
@@ -8231,6 +8296,8 @@ function _modern_statement()
   _set_error("Unknown Modern statement: " + _tok_desc(tok), start)
 end function
 
+/// Distinguish a match statement from a call by its following brace-delimited body.
+/// @internal
 function _modern_match_ahead()
   j = _peek() + 1
   depth = 0
@@ -8245,6 +8312,8 @@ function _modern_match_ahead()
   return false
 end function
 
+/// Collect value or inclusive-range cases and a default block into a Switch node.
+/// @internal
 function _modern_switch(start)
   _advance()
   value = _modern_condition()
@@ -8294,6 +8363,8 @@ function _modern_switch(start)
   return Switch("Switch", value, cases, default_body, start, _filename)
 end function
 
+/// Parse inherited interfaces and type-first method signatures at declaration scope.
+/// @internal
 function _modern_interface(start)
   if _func_depth > 0 then _set_error("'interface' is only allowed at declaration scope", start) return end if
   _advance()
@@ -8326,6 +8397,8 @@ function _modern_interface(start)
   return InterfaceDef("InterfaceDef", _tok_value(name), methods, start, _filename, bases)
 end function
 
+/// Collect struct or class members, inheritance, layout and visibility metadata.
+/// @internal
 function _modern_struct(start)
   is_binary = _match_value(TK_KW, "binary")
   class_modifier = ""
@@ -8436,6 +8509,8 @@ function _modern_struct(start)
   return StructDef("StructDef", name, fields, methods, field_types, field_optionals, field_defaults, interfaces, [], start, _filename, base, is_class, overrides, [], class_modifier == "abstract", class_modifier == "final", field_visibility, method_visibility, abstract_methods, final_methods, [], [], "", -1, -1, is_binary)
 end function
 
+/// Validate typed operator signatures and create uniquely named static method nodes.
+/// @internal
 function _modern_operator(start, owner, result, modifiers, methods)
   global _func_depth
   op_tok = _advance()
@@ -8481,6 +8556,8 @@ function _modern_operator(start, owner, result, modifiers, methods)
   return _new_function_node(base_name + "__overload_" + count, parsed.names, body, true, _contains(modifiers, "inline"), false, parsed.types, parsed.optionals, parsed.defaults, -1, result[0], false, false, false, start, _filename)
 end function
 
+/// Preserve enum variant names and explicit value expressions in an EnumDef node.
+/// @internal
 function _modern_enum(start)
   _advance()
   name = _expect_kind(TK_IDENT)
@@ -8515,12 +8592,16 @@ function _modern_enum(start)
   return EnumDef("EnumDef", _tok_value(name), variants, values, start, _filename)
 end function
 
+/// Read an identifier or keyword spelling for a foreign-function ABI type.
+/// @internal
 function _modern_abi_type()
   tok = _advance()
   if _tok_kind_id(tok) != TK_IDENT and _tok_kind_id(tok) != TK_KW then _set_error("Expected ABI type name", _tok_pos(tok)) return end if
   return _tok_value(tok)
 end function
 
+/// Parse foreign function signatures or native struct field layouts.
+/// @internal
 function _modern_extern(start)
   if _func_depth > 0 then _set_error("'extern' is only allowed at top-level / inside namespace", start) return end if
   _advance()
@@ -8586,6 +8667,8 @@ function _modern_extern(start)
   return ExternFunctionDef("ExternFunctionDef", _tok_value(name), params, dll, op_symbol, result, start, _filename)
 end function
 
+/// Collect Modern x64 assembly operands, result contracts and instruction records.
+/// @internal
 function _modern_parse_asm()
   start = _tok_pos(_advance())
   unsafe = false
@@ -8660,6 +8743,8 @@ function _modern_parse_asm()
   return AsmExpr("AsmExpr", args, names, types, optionals, modes, result[0], result[1], instructions, unsafe, start, _filename)
 end function
 
+/// Split a type-first compile option into its name, declared type and default expression.
+/// @internal
 function _modern_option_parts(argument, filename, pos)
   eq = s.indexOf(argument, "=", 0)
   if typeof(eq) != "int" or eq <= 0 or eq + 1 >= len(argument) then return ParseError("#option expects bool|int|string NAME = expression", pos, filename) end if
@@ -8675,6 +8760,14 @@ function _modern_option_parts(argument, filename, pos)
   return [name, ty, value]
 end function
 
+/// Parse positioned Modern tokens into shared program statements with optional recovery.
+///
+/// Returns a statement array or first ParseError, or a ParseKeepResult in recovery mode.
+/// @param source Original source text corresponding to the supplied tokens.
+/// @param filename Source filename attached to AST nodes and diagnostics.
+/// @param tokens TokenArena from the Modern lexer, or its ParseError result.
+/// @param collect_errors Recover after syntax errors and return a ParseKeepResult when true.
+/// @param max_errors Diagnostic limit in recovery mode; invalid or non-positive values use 50.
 function parse_modern_program_tokens(source, filename, tokens, collect_errors = false, max_errors = 50)
   global _modern_mode, _seen_nonpackage_toplevel_stmt, _i
   if typeof(tokens) == "struct" and typeof(try(tokens.message)) == "string" then
@@ -8716,6 +8809,8 @@ function parse_modern_program_tokens(source, filename, tokens, collect_errors = 
 end function
 
 /// Report constructor syntax requiring validation before optimization.
+///
+/// Returns whether Modern new syntax has been encountered by the parser.
 function has_modern_constructors()
   return _modern_constructor_syntax_seen
 end function

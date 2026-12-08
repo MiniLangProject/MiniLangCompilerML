@@ -12,7 +12,7 @@ struct ResolveCand
 Represents resolve cand.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L199)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L202)
 
 ## Members
 
@@ -26,7 +26,7 @@ kind
 Kind associated with `ResolveCand`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L203)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L206)
 
 <a id="field-field-mlc-compiler-resolvecand-path-path-mlc-compiler-ml-1716243715"></a>
 ### path
@@ -38,7 +38,7 @@ path
 Path associated with `ResolveCand`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L201)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L204)
 
 <a id="field-field-mlc-compiler-resolvecand-root-root-mlc-compiler-ml-1654373393"></a>
 ### root
@@ -50,4 +50,4 @@ root
 Root associated with `ResolveCand`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L205)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L208)

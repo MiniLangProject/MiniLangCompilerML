@@ -12,7 +12,7 @@ struct LoadProgramResult
 Represents load program result.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L239)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L242)
 
 ## Members
 
@@ -26,7 +26,7 @@ aliases
 Aliases associated with `LoadProgramResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L247)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L250)
 
 <a id="field-field-mlc-compiler-loadprogramresult-diagnostics-diagnostics-mlc-compiler-ml-1875660354"></a>
 ### diagnostics
@@ -38,7 +38,7 @@ diagnostics
 Diagnostics associated with `LoadProgramResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L241)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L244)
 
 <a id="field-field-mlc-compiler-loadprogramresult-parsed-modules-parsed-modules-mlc-compiler-ml-134726464"></a>
 ### parsed_modules
@@ -50,7 +50,7 @@ parsed_modules
 Parsed modules associated with `LoadProgramResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L253)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L256)
 
 <a id="field-field-mlc-compiler-loadprogramresult-program-program-mlc-compiler-ml-913825290"></a>
 ### program
@@ -62,7 +62,7 @@ program
 Program associated with `LoadProgramResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L245)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L248)
 
 <a id="field-field-mlc-compiler-loadprogramresult-source-source-mlc-compiler-ml-360360924"></a>
 ### source
@@ -74,7 +74,7 @@ source
 Source associated with `LoadProgramResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L243)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L246)
 
 <a id="field-field-mlc-compiler-loadprogramresult-sources-sources-mlc-compiler-ml-1480335474"></a>
 ### sources
@@ -86,7 +86,7 @@ sources
 Sources associated with `LoadProgramResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L249)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L252)
 
 <a id="field-field-mlc-compiler-loadprogramresult-visited-visited-mlc-compiler-ml-2031788130"></a>
 ### visited
@@ -98,4 +98,4 @@ visited
 Visited associated with `LoadProgramResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L251)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L254)

@@ -216,6 +216,8 @@ function normalize_code_for_tokenizer(src)
 end function
 
 /// Select the grammar for one file. An override applies only to this call.
+/// @param path Source filename whose extension selects the grammar in auto mode.
+/// @param syntax Explicit classic/modern grammar or auto; invalid values return empty.
 function source_syntax(path, syntax = "auto")
   if syntax == "classic" or syntax == "modern" then return syntax end if
   if syntax != "auto" then return "" end if
@@ -224,6 +226,8 @@ function source_syntax(path, syntax = "auto")
 end function
 
 /// Read the source used by diagnostics without rewriting Modern offsets.
+/// @param path Source file to read from the filesystem.
+/// @param syntax Grammar selection used to decide whether Classic normalization is needed.
 function read_source(path, syntax = "auto")
   source = fs.readAllText(path)
   if typeof(source) != "string" then return source end if

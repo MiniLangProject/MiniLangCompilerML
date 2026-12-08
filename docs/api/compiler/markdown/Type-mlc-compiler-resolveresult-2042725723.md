@@ -12,7 +12,7 @@ struct ResolveResult
 Represents resolve result.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L209)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L212)
 
 ## Members
 
@@ -26,7 +26,7 @@ matches
 Matches associated with `ResolveResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L215)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L218)
 
 <a id="field-field-mlc-compiler-resolveresult-resolved-resolved-mlc-compiler-ml-346415822"></a>
 ### resolved
@@ -38,7 +38,7 @@ resolved
 Resolved associated with `ResolveResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L211)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L214)
 
 <a id="field-field-mlc-compiler-resolveresult-resolved-kind-resolved-kind-mlc-compiler-ml-604929690"></a>
 ### resolved_kind
@@ -50,7 +50,7 @@ resolved_kind
 Resolved kind associated with `ResolveResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L217)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L220)
 
 <a id="field-field-mlc-compiler-resolveresult-resolved-root-resolved-root-mlc-compiler-ml-232111558"></a>
 ### resolved_root
@@ -62,7 +62,7 @@ resolved_root
 Resolved root associated with `ResolveResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L219)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L222)
 
 <a id="field-field-mlc-compiler-resolveresult-tried-tried-mlc-compiler-ml-1182872530"></a>
 ### tried
@@ -74,4 +74,4 @@ tried
 Tried associated with `ResolveResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L213)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L216)

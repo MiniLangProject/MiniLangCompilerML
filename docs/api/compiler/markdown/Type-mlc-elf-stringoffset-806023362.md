@@ -12,7 +12,7 @@ struct StringOffset
 Represents string offset.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/elf.ml#L54)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/elf.ml#L55)
 
 ## Members
 
@@ -26,7 +26,7 @@ offset
 Offset associated with `StringOffset`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/elf.ml#L58)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/elf.ml#L59)
 
 <a id="field-field-mlc-elf-stringoffset-value-value-mlc-elf-ml-945559801"></a>
 ### value
@@ -38,4 +38,4 @@ value
 Value associated with `StringOffset`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/elf.ml#L56)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/elf.ml#L57)

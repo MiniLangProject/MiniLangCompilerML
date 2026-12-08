@@ -12,7 +12,7 @@ struct NamedInt
 Small name/value record used by deterministic lookup tables.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L74)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L82)
 
 ## Members
 
@@ -26,7 +26,7 @@ name
 Name associated with `NamedInt`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L76)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L84)
 
 <a id="field-field-mlc-pe-namedint-value-value-mlc-pe-ml-693750977"></a>
 ### value
@@ -38,4 +38,4 @@ value
 Value associated with `NamedInt`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L78)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L86)

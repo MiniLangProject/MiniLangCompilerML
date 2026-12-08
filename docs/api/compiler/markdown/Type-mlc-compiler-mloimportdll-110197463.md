@@ -12,7 +12,7 @@ struct MloImportDll
 Represents mlo import dll.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L319)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L322)
 
 ## Members
 
@@ -26,7 +26,7 @@ dll
 Dll associated with `MloImportDll`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L321)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L324)
 
 <a id="field-field-mlc-compiler-mloimportdll-funcs-funcs-mlc-compiler-ml-647666770"></a>
 ### funcs
@@ -38,4 +38,4 @@ funcs
 Funcs associated with `MloImportDll`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L323)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L326)

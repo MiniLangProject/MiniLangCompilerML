@@ -12,7 +12,7 @@ struct ImportDll
 Imported DLL name and its ordered function list.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L82)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L90)
 
 ## Members
 
@@ -26,7 +26,7 @@ dll
 Dll associated with `ImportDll`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L84)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L92)
 
 <a id="field-field-mlc-pe-importdll-funcs-funcs-mlc-pe-ml-573500796"></a>
 ### funcs
@@ -38,4 +38,4 @@ funcs
 Funcs associated with `ImportDll`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L86)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pe.ml#L94)

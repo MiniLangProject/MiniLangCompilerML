@@ -12,7 +12,7 @@ struct InterfaceDef
 Compile-time structural contract with no runtime representation.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L838)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L841)
 
 ## Members
 
@@ -26,7 +26,7 @@ _filename
 Filename associated with `InterfaceDef`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L848)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L851)
 
 <a id="field-field-mlc-minilang-parser-interfacedef-pos-pos-mlc-minilang-parser-ml-526272043"></a>
 ### _pos
@@ -38,7 +38,7 @@ _pos
 Pos associated with `InterfaceDef`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L846)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L849)
 
 <a id="field-field-mlc-minilang-parser-interfacedef-bases-bases-mlc-minilang-parser-ml-1405655397"></a>
 ### bases
@@ -50,7 +50,7 @@ bases
 Qualified interfaces inherited by this contract after resolution.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L850)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L853)
 
 <a id="field-field-mlc-minilang-parser-interfacedef-methods-methods-mlc-minilang-parser-ml-1848589541"></a>
 ### methods
@@ -62,7 +62,7 @@ methods
 Methods associated with `InterfaceDef`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L844)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L847)
 
 <a id="field-field-mlc-minilang-parser-interfacedef-name-name-mlc-minilang-parser-ml-664495019"></a>
 ### name
@@ -74,7 +74,7 @@ name
 Name associated with `InterfaceDef`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L842)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L845)
 
 <a id="field-field-mlc-minilang-parser-interfacedef-node-kind-node-kind-mlc-minilang-parser-ml-649296181"></a>
 ### node_kind
@@ -86,4 +86,4 @@ node_kind
 Node kind associated with `InterfaceDef`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L840)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L843)

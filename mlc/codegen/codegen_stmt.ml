@@ -12354,6 +12354,10 @@ end function
 /// Reserve outgoing slots for signatures and calls hidden inside defaults.
 /// The declaration context is explicit: caller locals and a previous emission
 /// namespace must not affect frame planning before argument expansion.
+/// @param state Backend state containing callable signatures and lookup caches.
+/// @param ex Expression whose nested calls and default arguments are inspected.
+/// @param owner Declaring node or qualified name used to resolve default expressions.
+/// @param seen_defaults Optional shared visited-node map wrapper for recursive defaults.
 function max_calls_expr(state, ex, owner = void, seen_defaults = void)
   if t.ast_is_node(ex) == false then return 0 end if
   nk = _coerce_name(t.ast_kind(ex))
@@ -12470,6 +12474,7 @@ end function
 /// Lower max calls stmts statement behavior to native x64.
 /// @param state Value supplied for `state`.
 /// @param stmts Value supplied for `stmts`.
+/// @param owner Declaring node or qualified name passed to expression frame planning.
 function max_calls_stmts(state, stmts, owner = void)
   if typeof(stmts) != "array" or len(stmts) <= 0 then return 0 end if
   m = 0

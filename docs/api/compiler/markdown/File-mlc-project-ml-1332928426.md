@@ -69,7 +69,7 @@ Atomically publish a disposable fragment without a per-function disk flush. A cr
 | `destination_path` | `dynamic` | — | Persistent slot to replace atomically. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L947)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L950)
 
 <a id="function-function-mlc-project-atomic-replace-function-atomic-replace-source-path-destination-path-mlc-project-ml-2036966507"></a>
 ### _atomic_replace
@@ -86,7 +86,7 @@ Atomically update the cached artifact and its validation metadata.
 | `destination_path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L932)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L935)
 
 <a id="function-function-mlc-project-cache-artifact-path-function-cache-artifact-path-pb-digest-mlc-project-ml-423707984"></a>
 ### _cache_artifact_path
@@ -423,7 +423,7 @@ Resolve object cache dir during project and module loading.
 | `digest` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L874)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L877)
 
 <a id="function-function-mlc-project-parse-string-array-function-parse-string-array-value-mlc-project-ml-804613051"></a>
 ### _parse_string_array
@@ -670,7 +670,7 @@ Create the parent directory required by a configured output path.
 | `output_path` | `dynamic` | — | Value supplied for `output_path`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1056)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1059)
 
 <a id="function-function-mlc-project-expandargs-function-expandargs-args-mlc-project-ml-1114332615"></a>
 ### expandArgs
@@ -789,7 +789,7 @@ Restore only a checksum-validated artifact from the requested generation.
 | `output_path` | `dynamic` | — | Value supplied for `output_path`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L854)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L857)
 
 <a id="function-function-mlc-project-restoreobjects-function-restoreobjects-pb-digest-mlc-project-ml-1176711488"></a>
 ### restoreObjects
@@ -806,7 +806,7 @@ Return a complete immutable MLO set for this exact project fingerprint. Publicat
 | `digest` | `dynamic` | — | Value supplied for `digest`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L881)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L884)
 
 <a id="function-function-mlc-project-store-function-store-pb-digest-output-path-mlc-project-ml-1878511363"></a>
 ### store
@@ -824,7 +824,7 @@ Updates store.
 | `output_path` | `dynamic` | — | Value supplied for `output_path`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L959)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L962)
 
 <a id="function-function-mlc-project-storeobjects-function-storeobjects-pb-digest-source-dir-mlc-project-ml-833177017"></a>
 ### storeObjects
@@ -842,4 +842,4 @@ Populate the flat per-fingerprint object directory and publish its state marker 
 | `source_dir` | `dynamic` | — | Value supplied for `source_dir`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L997)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1000)
