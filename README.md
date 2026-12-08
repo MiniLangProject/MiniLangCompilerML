@@ -8,6 +8,13 @@ This compiler is written in MiniLang and compiles Classic `.ml` and Modern `.ml2
 itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniLangCompilerPy)
 provides the bootstrap implementation and a second code-generation path.
 
+The `feature/macos-arm64` branch implements an **experimental native macOS ARM64
+target with the managed runtime**, typed C FFI/callbacks, pthreads and Darwin
+standard-library providers. Both compiler implementations generate A64 and
+Mach-O directly. See the [macOS guide](docs/MACOS.md) for the language/runtime
+coverage, system-framework limits and native acceptance procedure.
+**A native Mac run and a macOS-hosted self-rebuild have not yet been verified.**
+
 Download the [latest native compiler packages](https://github.com/MiniLangProject/MiniLangCompilerML/releases/latest)
 or read the [binary installation guide](README-BINARY.md). Version 1.3.21
 includes Windows, Linux and MinUX packages with SHA-256 sidecars; see the
@@ -68,14 +75,6 @@ Version 1.3.10 introduced fixed variable types and expanded typed numeric code g
 Native MinUX output, packing and compiler selfhosting arrived in 1.3.9,
 including MinUX standard-library, TLS/crypto, file, terminal and media adapters.
 See the [MinUX guide](docs/MINUX.md) for setup, verified capabilities and limits.
-
-## Experimental macOS ARM64 development target
-
-The `feature/macos-arm64` branch adds direct native ARM64/Mach-O generation with
-an embedded ad-hoc signature, without an external compiler or linker. The first
-implementation supports a scalar language subset; full runtime and standard
-library parity and execution validation on Apple Silicon remain pending.
-See [the macOS guide](docs/MACOS.md) for supported features, commands and limits.
 
 ## Quick start with a release package
 

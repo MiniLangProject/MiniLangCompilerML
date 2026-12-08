@@ -62,6 +62,8 @@ const OBJ_ENV_LOCAL = 12
 const OBJ_ARRAY_IMM = 13
 /// Track obj thread.
 const OBJ_THREAD = 14
+/// Opaque full-width C pointer; u64 payload at +8, never traced by GC.
+const OBJ_NATIVE_PTR = 15
 
 /// Gc header.
 const GC_HEADER_SIZE = 8

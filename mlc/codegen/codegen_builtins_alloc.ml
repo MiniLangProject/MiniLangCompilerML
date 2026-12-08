@@ -835,6 +835,34 @@ end function
 
 /// Lower emit box float function allocation behavior to native x64.
 /// @param state Value supplied for `state`.
+function emit_box_native_pointer_function(state)
+  state.asm = a.mark(state.asm, "fn_box_native_pointer")
+  small = "native_pointer_small_" + state.label_id
+  state.label_id = state.label_id + 1
+  state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+  state.asm = a.shl_r64_imm8(state.asm, "r10", 3)
+  state.asm = a.sar_r64_imm8(state.asm, "r10", 3)
+  state.asm = a.cmp_r64_r64(state.asm, "r10", "rax")
+  state.asm = a.jcc(state.asm, "e", small)
+  // The raw spill belongs to this helper, outside every managed root frame.
+  state.asm = a.sub_rsp_imm8(state.asm, 0x38)
+  state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x20, "rax")
+  state.asm = a.mov_rcx_imm32(state.asm, 16)
+  state.asm = a.call(state.asm, "fn_alloc")
+  state.asm = a.mov_r64_membase_disp(state.asm, "r10", "rsp", 0x20)
+  state.asm = a.mov_membase_disp_imm32(state.asm, "rax", 0, c.OBJ_NATIVE_PTR, false)
+  state.asm = a.mov_membase_disp_imm32(state.asm, "rax", 4, 0, false)
+  state.asm = a.mov_membase_disp_r64(state.asm, "rax", 8, "r10")
+  state.asm = a.add_rsp_imm8(state.asm, 0x38)
+  state.asm = a.ret(state.asm)
+  state.asm = a.mark(state.asm, small)
+  state.asm = a.shl_rax_imm8(state.asm, 3)
+  state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+  state.asm = a.ret(state.asm)
+  return state
+end function
+
+/// Box a double while preserving its raw bits across allocator safepoints.
 function emit_box_float_function(state)
   state = mem.ensure_gc_data(state)
   state.asm = a.mark(state.asm, "fn_box_float")

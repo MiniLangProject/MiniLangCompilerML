@@ -468,6 +468,10 @@ function emit_heap_enter_function(state)
   state.asm = a.mark(state.asm, "fn_heap_enter")
   lid_fast = _new_label_id(state)
   l_locked_fast = "heap_enter_locked_" + lid_fast
+  if mem._heap_cfg_get_bool(state, "darwin_callbacks", false) then
+    // Foreign pthreads can attach at any instant, so always use the monitor.
+    state.asm = a.jmp(state.asm, l_locked_fast)
+  end if
   state.asm = a.mov_rax_rip_qword(state.asm, "managed_thread_count")
   state.asm = a.cmp_r64_imm(state.asm, "rax", 1)
   state.asm = a.jcc(state.asm, "a", l_locked_fast)

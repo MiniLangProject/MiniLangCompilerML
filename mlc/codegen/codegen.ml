@@ -270,7 +270,7 @@ function set_target(cg, target)
   if typeof(cg) != "struct" or typeof(cg.state) != "struct" then return cg end if
   normalized = "" + target
   cg.state.target = normalized
-  cg.state.is_elf_target = ((normalized == "linux-x64" or normalized == "minux-x64") or normalized == "minux-x64")
+  cg.state.is_elf_target = normalized == "linux-x64" or normalized == "minux-x64" or normalized == "macos-arm64"
   return cg
 end function
 

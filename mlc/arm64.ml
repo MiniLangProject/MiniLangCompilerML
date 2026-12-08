@@ -1,9 +1,10 @@
 //! Deterministic native AArch64 instruction encoder, independent of host tools.
 // Instruction definitions follow Arm A64 DDI 0602. ADRP uses 4-KiB instruction
 // pages independently of the Mach-O VM segment size. The Python sibling emits
-// exactly the same bytes. This module has no imports and no inline assembly.
+// exactly the same bytes. No external assembler or inline assembly is used.
 
 package mlc.arm64
+import mlc.tools as t
 
 /// Mutable instruction buffer and unresolved code/absolute-symbol references.
 struct Arm64Builder
@@ -15,6 +16,7 @@ struct Arm64Builder
   patches,
   patch_count,
   error_message,
+  label_map,
 end struct
 
 /// Relocation in a four-byte instruction word.
@@ -27,7 +29,7 @@ end struct
 
 /// Create an encoder. Operations mutate it and also return it for chaining.
 function new()
-  return Arm64Builder(bytes(1024, 0), 0, array(32, void), array(32, 0), 0, array(32, void), 0, "")
+  return Arm64Builder(bytes(1024, 0), 0, array(32, void), array(32, 0), 0, array(32, void), 0, "", t.fastmap_new(256))
 end function
 
 /// Preserve the first validation failure for finish().
@@ -101,12 +103,7 @@ function emit_u32(a, word)
 end function
 
 function _label_index(a, label)
-  i = 0
-  while i < a.label_count
-    if a.label_names[i] == label then return i end if
-    i = i + 1
-  end while
-  return -1
+  return t.fastmap_get(a.label_map, label, -1)
 end function
 
 /// Bind a nonempty label at the current code offset; duplicates are errors.
@@ -124,6 +121,7 @@ function mark(a, label)
   end if
   a.label_names[a.label_count] = label
   a.label_offsets[a.label_count] = a.size
+  a.label_map = t.fastmap_set(a.label_map, label, a.label_count)
   a.label_count = a.label_count + 1
   return a
 end function
@@ -295,6 +293,16 @@ function b(a, label)
   return _fix(a, 0x14000000, "branch26", label, 0)
 end function
 
+/// A fixed three-word branch. The selected scratch GPR may be overwritten.
+/// Finish uses B/NOP/NOP nearby or ADRP/ADD/BR beyond the B displacement range.
+function jump(a, label, scratch = 16)
+  if _reg(a, scratch) == false then return a end if
+  if scratch == 31 then return _fail(a, "Jump scratch must be a GPR") end if
+  _fix(a, 0x90000000 | scratch, "jump", label, 0)
+  nop(a)
+  return nop(a)
+end function
+
 function bl(a, label)
   return _fix(a, 0x94000000, "branch26", label, 0)
 end function
@@ -445,6 +453,192 @@ function fcvtzs(a, rd, vn)
   return emit_u32(a, 0x9E780000 | (vn << 5) | rd)
 end function
 
+function adr(a, rd, label, addend = 0)
+  if _reg(a, rd) == false then return a end if
+  if rd == 31 then return _fail(a, "ADR destination must be a GPR") end if
+  return _fix(a, 0x10000000 | rd, "adr21", label, addend)
+end function
+
+function mrs_nzcv(a, rd)
+  if _reg(a, rd) == false then return a end if
+  return emit_u32(a, 0xD53B4200 | rd)
+end function
+
+function msr_nzcv(a, rn)
+  if _reg(a, rn) == false then return a end if
+  return emit_u32(a, 0xD51B4200 | rn)
+end function
+
+function alu_reg(a, rd, rn, rm, kind, width = 64, set_flags = false)
+  if width != 32 and width != 64 then return _fail(a, "Invalid ARM64 arithmetic width") end if
+  word = 0
+  if kind == "add" then word = 0x8B000000
+  else if kind == "sub" then word = 0xCB000000
+  else if kind == "and" then word = 0x8A000000
+  else if kind == "orr" then word = 0xAA000000
+  else if kind == "eor" then word = 0xCA000000
+  else return _fail(a, "Invalid ARM64 arithmetic operation")
+  end if
+  if set_flags then
+    if kind == "and" then word = word | 0x60000000
+    else if kind == "add" or kind == "sub" then word = word | 0x20000000
+    else return _fail(a, "Only ADD/SUB/AND have flag-setting forms")
+    end if
+  end if
+  if width == 32 then word = word & 0x7FFFFFFF end if
+  return _rrr(a, word, rd, rn, rm)
+end function
+
+function bitfield(a, rd, rn, lsb, count, signed = false, width = 64)
+  if _reg(a, rd) == false or _reg(a, rn) == false then return a end if
+  if (width != 32 and width != 64) or lsb < 0 or count <= 0 or lsb + count > width then return _fail(a, "Invalid ARM64 bitfield") end if
+  word = 0xD3400000
+  if signed then word = 0x93400000 end if
+  if width == 32 then
+    word = 0x53000000
+    if signed then word = 0x13000000 end if
+  end if
+  return emit_u32(a, word | (lsb << 16) | ((lsb + count - 1) << 10) | (rn << 5) | rd)
+end function
+
+function csel(a, rd, rn, rm, condition, width = 64)
+  if width != 32 and width != 64 then return _fail(a, "CSEL width must be 32 or 64") end if
+  word = 0x9A800000
+  if width == 32 then word = 0x1A800000 end if
+  cond = _condition(a, condition)
+  return _rrr(a, word | (cond << 12), rd, rn, rm)
+end function
+
+function umulh(a, rd, rn, rm)
+  return _rrr(a, 0x9BC07C00, rd, rn, rm)
+end function
+
+function smulh(a, rd, rn, rm)
+  return _rrr(a, 0x9B407C00, rd, rn, rm)
+end function
+
+function clz(a, rd, rn, width = 64)
+  if _reg(a, rd) == false or _reg(a, rn) == false then return a end if
+  if width != 32 and width != 64 then return _fail(a, "CLZ width must be 32 or 64") end if
+  word = 0xDAC01000
+  if width == 32 then word = 0x5AC01000 end if
+  return emit_u32(a, word | (rn << 5) | rd)
+end function
+
+function rbit(a, rd, rn, width = 64)
+  if _reg(a, rd) == false or _reg(a, rn) == false then return a end if
+  if width != 32 and width != 64 then return _fail(a, "RBIT width must be 32 or 64") end if
+  word = 0xDAC00000
+  if width == 32 then word = 0x5AC00000 end if
+  return emit_u32(a, word | (rn << 5) | rd)
+end function
+
+function _fp_memory(a, load, vt, rn, offset, width)
+  if _vreg(a, vt) == false or _reg(a, rn) == false then return a end if
+  word = 0
+  if width == 4 then word = 0xBD000000
+  else if width == 8 then word = 0xFD000000
+  else if width == 16 then word = 0x3D800000
+  else return _fail(a, "FP memory size must be 4, 8 or 16")
+  end if
+  if load then word = word | 0x00400000 end if
+  if offset >= 0 and offset % width == 0 and offset div width <= 4095 then
+    word = word | ((offset div width) << 10)
+  else if offset >= -256 and offset <= 255 then
+    word = (word - 0x01000000) | ((offset & 511) << 12)
+  else return _fail(a, "FP memory offset outside immediate range")
+  end if
+  return emit_u32(a, word | (rn << 5) | vt)
+end function
+
+function ldr_fp(a, vt, rn, offset = 0, width = 8)
+  return _fp_memory(a, true, vt, rn, offset, width)
+end function
+
+function str_fp(a, vt, rn, offset = 0, width = 8)
+  return _fp_memory(a, false, vt, rn, offset, width)
+end function
+
+function fmov(a, vd, vn, width = 64)
+  if _vreg(a, vd) == false or _vreg(a, vn) == false then return a end if
+  if width != 32 and width != 64 then return _fail(a, "FMOV width must be 32 or 64") end if
+  word = 0x1E604000
+  if width == 32 then word = 0x1E204000 end if
+  return emit_u32(a, word | (vn << 5) | vd)
+end function
+
+function fmov_s_w(a, vd, rn)
+  if _vreg(a, vd) == false or _reg(a, rn) == false then return a end if
+  return emit_u32(a, 0x1E270000 | (rn << 5) | vd)
+end function
+
+function fmov_w_s(a, rd, vn)
+  if _reg(a, rd) == false or _vreg(a, vn) == false then return a end if
+  return emit_u32(a, 0x1E260000 | (vn << 5) | rd)
+end function
+
+function fcvt_s_d(a, vd, vn)
+  if _vreg(a, vd) == false or _vreg(a, vn) == false then return a end if
+  return emit_u32(a, 0x1E624000 | (vn << 5) | vd)
+end function
+
+function fcvt_d_s(a, vd, vn)
+  if _vreg(a, vd) == false or _vreg(a, vn) == false then return a end if
+  return emit_u32(a, 0x1E22C000 | (vn << 5) | vd)
+end function
+
+function fneg(a, vd, vn)
+  if _vreg(a, vd) == false or _vreg(a, vn) == false then return a end if
+  return emit_u32(a, 0x1E614000 | (vn << 5) | vd)
+end function
+
+function fabs(a, vd, vn)
+  if _vreg(a, vd) == false or _vreg(a, vn) == false then return a end if
+  return emit_u32(a, 0x1E60C000 | (vn << 5) | vd)
+end function
+
+function fsqrt(a, vd, vn)
+  if _vreg(a, vd) == false or _vreg(a, vn) == false then return a end if
+  return emit_u32(a, 0x1E61C000 | (vn << 5) | vd)
+end function
+
+function _atomic_load(a, opcode, rt, rn, width)
+  if _reg(a, rt) == false or _reg(a, rn) == false then return a end if
+  if width != 4 and width != 8 then return _fail(a, "Atomic width must be 4 or 8") end if
+  if width == 4 then opcode = opcode & 0xBFFFFFFF end if
+  return emit_u32(a, opcode | (rn << 5) | rt)
+end function
+
+function ldar(a, rt, rn, width = 8)
+  return _atomic_load(a, 0xC8DFFC00, rt, rn, width)
+end function
+
+function stlr(a, rt, rn, width = 8)
+  return _atomic_load(a, 0xC89FFC00, rt, rn, width)
+end function
+
+function ldaxr(a, rt, rn, width = 8)
+  return _atomic_load(a, 0xC85FFC00, rt, rn, width)
+end function
+
+function stlxr(a, status, rt, rn, width = 8)
+  if _reg(a, status) == false then return a end if
+  if status != 31 and (status == rt or status == rn) then return _fail(a, "STLXR status overlaps data or base") end if
+  return _atomic_load(a, 0xC800FC00 | (status << 16), rt, rn, width)
+end function
+
+function dmb_ish(a)
+  return emit_u32(a, 0xD5033BBF)
+end function
+
+function clrex(a)
+  return emit_u32(a, 0xD5033F5F)
+end function
+
+function yield_hint(a)
+  return emit_u32(a, 0xD503203F)
+end function
+
 function _read_word(data, at)
   return data[at] | (data[at + 1] << 8) | (data[at + 2] << 16) | (data[at + 3] << 24)
 end function
@@ -463,14 +657,13 @@ function finish(a, base, names, values)
   if a.error_message != "" then return error(1, a.error_message) end if
   if base < 0 or (base & 3) != 0 then return error(1, "ARM64 code base must be nonnegative and word-aligned") end if
   if len(names) != len(values) then return error(1, "ARM64 symbol arrays differ in length") end if
+  external_symbols = t.fastmap_new(len(names) * 2 + 16)
   i = 0
   while i < len(names)
+    if typeof(names[i]) != "string" or typeof(values[i]) != "int" then return error(1, "ARM64 external symbols require names and integer addresses") end if
     if _label_index(a, names[i]) >= 0 then return error(1, "ARM64 internal/external label collision") end if
-    j = 0
-    while j < i
-      if names[i] == names[j] then return error(1, "Duplicate ARM64 external symbol") end if
-      j = j + 1
-    end while
+    if t.fastmap_has(external_symbols, names[i]) then return error(1, "Duplicate ARM64 external symbol") end if
+    external_symbols = t.fastmap_set(external_symbols, names[i], values[i])
     i = i + 1
   end while
   output = bytes(a.size, 0)
@@ -485,21 +678,30 @@ function finish(a, base, names, values)
       target = base + a.label_offsets[li] + patch.addend
       found = true
     else
-      j = 0
-      while j < len(names)
-        if names[j] == patch.label then
-          target = values[j] + patch.addend
-          found = true
-          break
-        end if
-        j = j + 1
-      end while
+      if t.fastmap_has(external_symbols, patch.label) then
+        target = t.fastmap_get(external_symbols, patch.label, 0) + patch.addend
+        found = true
+      end if
     end if
     if found == false then return error(1, "Unresolved ARM64 label: " + patch.label) end if
     if target < 0 then return error(1, "ARM64 fixup address must be nonnegative") end if
     pc = base + patch.offset
     word = _read_word(output, patch.offset)
-    if patch.kind == "branch26" or patch.kind == "branch19" then
+    if patch.kind == "jump" then
+      distance = target - pc
+      if (distance & 3) != 0 then return error(1, "ARM64 branch target must be word-aligned") end if
+      if distance >= -134217728 and distance < 134217728 then
+        word = 0x14000000 | ((distance >> 2) & 0x3FFFFFF)
+      else
+        scratch = word & 31
+        pages = (target >> 12) - (pc >> 12)
+        if pages < -1048576 or pages >= 1048576 then return error(1, "ARM64 far jump ADRP displacement outside signed 21-bit range") end if
+        encoded = pages & 0x1FFFFF
+        word = word | ((encoded & 3) << 29) | ((encoded >> 2) << 5)
+        _write_word(output, patch.offset + 4, 0x91000000 | ((target & 4095) << 10) | (scratch << 5) | scratch)
+        _write_word(output, patch.offset + 8, 0xD61F0000 | (scratch << 5))
+      end if
+    else if patch.kind == "branch26" or patch.kind == "branch19" then
       distance = target - pc
       if (distance & 3) != 0 then return error(1, "ARM64 branch target must be word-aligned") end if
       scaled = distance >> 2
@@ -510,6 +712,11 @@ function finish(a, base, names, values)
         if scaled < -262144 or scaled >= 262144 then return error(1, "ARM64 conditional branch displacement outside signed 19-bit range") end if
         word = word | ((scaled & 0x7FFFF) << 5)
       end if
+    else if patch.kind == "adr21" then
+      distance = target - pc
+      if distance < -1048576 or distance >= 1048576 then return error(1, "ARM64 ADR displacement outside signed 21-bit range") end if
+      encoded = distance & 0x1FFFFF
+      word = word | ((encoded & 3) << 29) | ((encoded >> 2) << 5)
     else if patch.kind == "page21" then
       pages = (target >> 12) - (pc >> 12)
       if pages < -1048576 or pages >= 1048576 then return error(1, "ARM64 ADRP displacement outside signed 21-bit range") end if

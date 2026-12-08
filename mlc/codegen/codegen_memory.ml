@@ -72,6 +72,11 @@ const MEMORY_ENABLE_REFCOUNT = false
 
 /// Emit emit mov rax i64 max in the managed-memory runtime.
 /// @internal
+function _heap_page_size(state)
+  if state.target == "macos-arm64" then return 0x4000 end if
+  return MEM_PAGE_SIZE
+end function
+
 function _emit_mov_rax_i64_max(state)
   imax = toNumber("9223372036854775807")
   if typeof(imax) == "int" then
@@ -215,8 +220,7 @@ function emit_gc_pause_clock(state, prefix)
     state.asm = a.mov_r32_imm32(state.asm, "edi", 1)
     state.asm = a.lea_r64_membase_disp(state.asm, "rsi", "rsp", 8)
     state.asm = a.mov_rax_imm64(state.asm, 228)
-    state.asm = a.emit8(state.asm, 15)
-    state.asm = a.emit8(state.asm, 5)
+    state.asm = a.emit(state.asm, fromHex("0f05"))
     state.asm = a.test_r64_r64(state.asm, "rax", "rax")
     state.asm = a.jcc(state.asm, "ne", failed)
     state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", 8)
@@ -407,8 +411,8 @@ function emit_heap_init(state, heap_size)
     shrink_min_bytes = commit_bytes
   end if
   reserve_bytes = t.align_up(reserve_bytes, MEM_RESERVE_GRANULARITY)
-  commit_bytes = t.align_up(commit_bytes, MEM_PAGE_SIZE)
-  shrink_min_bytes = t.align_up(shrink_min_bytes, MEM_PAGE_SIZE)
+  commit_bytes = t.align_up(commit_bytes, _heap_page_size(state))
+  shrink_min_bytes = t.align_up(shrink_min_bytes, _heap_page_size(state))
   if commit_bytes > reserve_bytes then commit_bytes = reserve_bytes end if
   if shrink_min_bytes > commit_bytes then shrink_min_bytes = commit_bytes end if
 
@@ -482,7 +486,7 @@ function emit_heap_init(state, heap_size)
   bitmap_reserve_bytes = _mark_bitmap_bytes_for_heap_bytes(reserve_bytes)
   bitmap_commit_bytes = _mark_bitmap_bytes_for_heap_bytes(commit_bytes)
   bitmap_reserve_bytes = t.align_up(bitmap_reserve_bytes, MEM_RESERVE_GRANULARITY)
-  bitmap_commit_bytes = t.align_up(bitmap_commit_bytes, MEM_PAGE_SIZE)
+  bitmap_commit_bytes = t.align_up(bitmap_commit_bytes, _heap_page_size(state))
 
   // Reserve the GC mark bitmap alongside the heap.
   state.asm = a.xor_ecx_ecx(state.asm)
@@ -747,15 +751,17 @@ function emit_alloc_function(state)
     state.asm = a.lea_r64_membase_disp(state.asm, "r10", "rcx", 15)
     state.asm = a.and_r64_imm(state.asm, "r10", -8)
     state.asm = a.lea_rax_rip(state.asm, "gc_object_requests")
-    if threaded_heap then state.asm = a.emit8(state.asm, 240) end if
-    state.asm = a.emit8(state.asm, 72)
-    state.asm = a.emit8(state.asm, 255)
-    state.asm = a.emit8(state.asm, 0)
+    if threaded_heap then
+      state.asm = a.emit(state.asm, fromHex("f048ff00"))
+    else
+      state.asm = a.emit(state.asm, fromHex("48ff00"))
+    end if
     state.asm = a.lea_rax_rip(state.asm, "gc_object_requested_bytes")
-    if threaded_heap then state.asm = a.emit8(state.asm, 240) end if
-    state.asm = a.emit8(state.asm, 76)
-    state.asm = a.emit8(state.asm, 1)
-    state.asm = a.emit8(state.asm, 16)
+    if threaded_heap then
+      state.asm = a.emit(state.asm, fromHex("f04c0110"))
+    else
+      state.asm = a.emit(state.asm, fromHex("4c0110"))
+    end if
   end if
   // Single-threaded targets do not initialize MiniLang's GS context slot.
   // Avoid interpreting Windows' arbitrary TEB user pointer as a TLAB context.
@@ -2381,6 +2387,13 @@ function emit_gc_collect_function(state)
     state.asm = a.lea_rax_rip(state.asm, "main_thread_context")
     state.asm = a.cmp_r64_r64(state.asm, "rdi", "rax")
     state.asm = a.jcc(state.asm, "e", L_MARK_DONE + "_weak_next")
+    if state.target == "macos-arm64" then
+      // Temporarily attached foreign pthread contexts live outside the managed
+      // heap and are explicitly removed before the C callback returns.
+      state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rdi", 0)
+      state.asm = a.test_r32_r32(state.asm, "eax", "eax")
+      state.asm = a.jcc(state.asm, "e", L_MARK_DONE + "_weak_next")
+    end if
     if concurrent_gc then
       state.asm = a.mov_rax_rip_qword(state.asm, "gc_concurrent_frontier")
       state.asm = a.cmp_r64_r64(state.asm, "rdi", "rax")
@@ -2573,11 +2586,11 @@ function emit_gc_collect_function(state)
   state.asm = a.mark(state.asm, L_MARK_DONE + "_largest_done")
   // Discard full dead payload pages only; headers, links and live edges stay mapped.
   if shrink_enabled then
-    state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rbx", 16 + 4095)
-    state.asm = a.and_r64_imm(state.asm, "rcx", -4096)
+    state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rbx", 16 + _heap_page_size(state) - 1)
+    state.asm = a.and_r64_imm(state.asm, "rcx", -_heap_page_size(state))
     state.asm = a.mov_r64_r64(state.asm, "rdx", "rbx")
     state.asm = a.add_r64_r64(state.asm, "rdx", "r10")
-    state.asm = a.and_r64_imm(state.asm, "rdx", -4096)
+    state.asm = a.and_r64_imm(state.asm, "rdx", -_heap_page_size(state))
     state.asm = a.cmp_r64_r64(state.asm, "rdx", "rcx")
     state.asm = a.jcc(state.asm, "be", L_MARK_DONE + "_purge_done")
     state.asm = a.sub_r64_r64(state.asm, "rdx", "rcx")
@@ -2693,8 +2706,8 @@ function emit_gc_collect_function(state)
     state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
     state.asm = a.mov_rax_rip_qword(state.asm, sweep_frontier_label)
     state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
-    state.asm = a.add_r64_imm(state.asm, "r10", MEM_PAGE_SIZE - 1)
-    state.asm = a.and_r64_imm(state.asm, "r10", -MEM_PAGE_SIZE)
+    state.asm = a.add_r64_imm(state.asm, "r10", _heap_page_size(state) - 1)
+    state.asm = a.and_r64_imm(state.asm, "r10", -_heap_page_size(state))
 
     state.asm = a.mov_rax_rip_qword(state.asm, "heap_min_end")
     state.asm = a.cmp_r64_r64(state.asm, "r10", "rax")
@@ -2729,8 +2742,8 @@ function emit_gc_collect_function(state)
     state.asm = a.sub_r64_r64(state.asm, "rax", "rdx")
     state.asm = a.add_r64_imm(state.asm, "rax", 63)
     state.asm = a.shr_r64_imm8(state.asm, "rax", 6)
-    state.asm = a.add_r64_imm(state.asm, "rax", 4095)
-    state.asm = a.and_r64_imm(state.asm, "rax", -4096)
+    state.asm = a.add_r64_imm(state.asm, "rax", _heap_page_size(state) - 1)
+    state.asm = a.and_r64_imm(state.asm, "rax", -_heap_page_size(state))
     state.asm = a.mov_rdx_rip_qword(state.asm, "gc_mark_bits_base")
     state.asm = a.add_r64_r64(state.asm, "rax", "rdx")
     state.asm = a.mov_r64_r64(state.asm, "r13", "rax")
@@ -3404,7 +3417,7 @@ function emit_heap_grow_function(state)
 
   grow_min = _heap_cfg_get_int(state, "grow_min_bytes", HEAP_GROW_MIN)
   if typeof(grow_min) != "int" or grow_min <= 0 then grow_min = HEAP_GROW_MIN end if
-  grow_min = t.align_up(grow_min, MEM_PAGE_SIZE)
+  grow_min = t.align_up(grow_min, _heap_page_size(state))
 
   state.asm = a.push_rbx(state.asm)
   state.asm = a.push_r12(state.asm)
@@ -3428,8 +3441,8 @@ function emit_heap_grow_function(state)
 
   state.asm = a.mov_r64_r64(state.asm, "rdx", "rcx")
   state.asm = a.sub_r64_r64(state.asm, "rdx", "r11")
-  state.asm = a.add_r64_imm(state.asm, "rdx", 4095)
-  state.asm = a.and_r64_imm(state.asm, "rdx", -4096)
+  state.asm = a.add_r64_imm(state.asm, "rdx", _heap_page_size(state) - 1)
+  state.asm = a.and_r64_imm(state.asm, "rdx", -_heap_page_size(state))
 
   // cmp r64, imm32 sign-extends; large quanta need a full-width operand.
   if grow_min <= 0x7FFFFFFF then
@@ -3462,8 +3475,8 @@ function emit_heap_grow_function(state)
   state.asm = a.sub_r64_r64(state.asm, "r10", "rax")
   state.asm = a.add_r64_imm(state.asm, "r10", 63)
   state.asm = a.shr_r64_imm8(state.asm, "r10", 6)
-  state.asm = a.add_r64_imm(state.asm, "r10", MEM_PAGE_SIZE - 1)
-  state.asm = a.and_r64_imm(state.asm, "r10", -MEM_PAGE_SIZE)
+  state.asm = a.add_r64_imm(state.asm, "r10", _heap_page_size(state) - 1)
+  state.asm = a.and_r64_imm(state.asm, "r10", -_heap_page_size(state))
 
   state.asm = a.mov_rax_rip_qword(state.asm, "gc_mark_bits_base")
   state.asm = a.mov_r64_r64(state.asm, "r12", "rax")

@@ -40,7 +40,9 @@ import mlc.sysv_runtime as sysvrt
 import mlc.packing as packing
 import mlc.library as library
 import mlc.incremental as incremental
-import mlc.macos_arm64 as macos
+import mlc.darwin_runtime as darwinrt
+import mlc.darwin_callbacks as darwincb
+import mlc.darwin_abi as darwinabi
 
 /// Track compiler version.
 const COMPILER_VERSION = "1.3.21"
@@ -98,52 +100,80 @@ extern function _mlo_CloseHandle(handle as ptr) from "kernel32.dll" symbol "Clos
 #else
 /// Perform the host mkdir compiler phase.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _host_mkdir(path as cstr, mode as u32) from "/usr/lib/libSystem.B.dylib" symbol "mkdir" returns i32
+#else
 #if TARGET_OS == "minux"
 extern function _host_mkdir(path as cstr, mode as u32) from "libc.so.1" symbol "mkdir" returns i32
 #else
 extern function _host_mkdir(path as cstr, mode as u32) from "libc.so.6" symbol "mkdir" returns i32
 #endif
+#endif
 /// Perform the host system compiler phase.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _host_system(cmd as cstr) from "/usr/lib/libSystem.B.dylib" symbol "system" returns i32
+#else
 #if TARGET_OS == "minux"
 extern function _host_system(cmd as cstr) from "libc.so.1" symbol "system" returns i32
 #else
 extern function _host_system(cmd as cstr) from "libc.so.6" symbol "system" returns i32
 #endif
+#endif
 /// Perform the host chmod compiler phase.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _host_chmod(path as cstr, mode as u32) from "/usr/lib/libSystem.B.dylib" symbol "chmod" returns i32
+#else
 #if TARGET_OS == "minux"
 extern function _host_chmod(path as cstr, mode as u32) from "libc.so.1" symbol "chmod" returns i32
 #else
 extern function _host_chmod(path as cstr, mode as u32) from "libc.so.6" symbol "chmod" returns i32
 #endif
+#endif
 /// Perform the host stat compiler phase.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _host_stat(path as cstr, info as bytes) from "/usr/lib/libSystem.B.dylib" symbol "stat" returns i32
+#else
 #if TARGET_OS == "minux"
 extern function _host_stat(path as cstr, info as bytes) from "libc.so.1" symbol "stat" returns i32
 #else
 extern function _host_stat(path as cstr, info as bytes) from "libc.so.6" symbol "stat" returns i32
 #endif
+#endif
 /// Perform the mlo open compiler phase.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _mlo_open(path as cstr, flags as int, mode as u32) from "/usr/lib/libSystem.B.dylib" symbol "open" returns i32 variadic 2
+#else
 #if TARGET_OS == "minux"
 extern function _mlo_open(path as cstr, flags as int, mode as u32) from "libc.so.1" symbol "open" returns i32
 #else
 extern function _mlo_open(path as cstr, flags as int, mode as u32) from "libc.so.6" symbol "open" returns i32
 #endif
+#endif
 /// Perform the mlo write compiler phase.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _mlo_write(fd as int, input as bytes, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "write" returns i64
+#else
 #if TARGET_OS == "minux"
 extern function _mlo_write(fd as int, input as bytes, count as u64) from "libc.so.1" symbol "write" returns i64
 #else
 extern function _mlo_write(fd as int, input as bytes, count as u64) from "libc.so.6" symbol "write" returns i64
 #endif
+#endif
 /// Perform the mlo close compiler phase.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _mlo_close(fd as int) from "/usr/lib/libSystem.B.dylib" symbol "close" returns i32
+#else
 #if TARGET_OS == "minux"
 extern function _mlo_close(fd as int) from "libc.so.1" symbol "close" returns i32
 #else
 extern function _mlo_close(fd as int) from "libc.so.6" symbol "close" returns i32
+#endif
 #endif
 #endif
 
@@ -299,6 +329,8 @@ struct ExternSig
   params,
   /// Ret ty associated with `ExternSig`.
   ret_ty,
+  /// Fixed C argument count, or -1.
+  variadic_fixed,
 end struct
 
 /// Serializable object-pipeline records consumed by the fresh linker process.
@@ -836,7 +868,7 @@ end function
 /// @internal
 function _path_canon(p)
   if typeof(p) != "string" then return "" end if
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
   if p == "" then return "." end if
   absolute = _startsWith(p, "/")
   parts = s.split(p, "/")
@@ -925,7 +957,7 @@ end function
 /// Perform the path norm compiler phase.
 /// @internal
 function _path_norm(p)
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
   return _path_canon(p)
 #else
   return s.toLowerAscii(_path_canon(p))
@@ -936,7 +968,7 @@ end function
 /// @internal
 function _path_abspath(p)
   if typeof(p) != "string" or p == "" then return "" end if
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
   if _is_abs_path(p) then return _path_canon(p) end if
   cwd = process.currentDirectory()
   if typeof(cwd) != "string" or cwd == "" then return _path_canon(p) end if
@@ -965,7 +997,7 @@ end function
 /// @internal
 function _cmd_quote_arg(x)
   if typeof(x) != "string" then return "\"\"" end if
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
   // POSIX shells do not interpret characters inside single quotes. Encode an
   // embedded quote as the standard close/escaped-quote/reopen sequence.
   return "'" + s.replaceAll(x, "'", "'\\''") + "'"
@@ -1025,7 +1057,7 @@ function _run_child_process(executable, args)
       cmd = cmd + " " + _cmd_quote_arg(args[i])
     end for
   end if
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
   return _host_system(cmd)
 #else
   startup = bytes(104, 0)
@@ -1045,21 +1077,25 @@ function _run_child_process(executable, args)
 #endif
 end function
 
-/// Native Linux filesystems require execute permission in addition to valid ELF contents. Windows cross-builds cannot represent this bit and intentionally leave deployment-time chmod behavior unchanged.
+/// POSIX hosts require execute permission in addition to a valid native image.
 /// @internal
 function _make_linux_output_executable(path)
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
   attr = bytes(144, 0)
-  if _host_stat(path, attr) != 0 then return error(1, "stat failed for Linux executable") end if
+  if _host_stat(path, attr) != 0 then return error(1, "stat failed for native executable") end if
+#if TARGET_OS == "macos"
+  current_mode = (attr[4] | (attr[5] << 8)) & 4095
+#else
 #if TARGET_OS == "minux"
   current_mode = _u32le_at(attr, 8) & 4095
 #else
   current_mode = _u32le_at(attr, 24) & 4095
 #endif
+#endif
   // Add execute only where the umask left a corresponding read permission.
   // A private 0600 output becomes 0700; a normal 0644 output becomes 0755.
   executable_mode = current_mode | ((current_mode & 292) >> 2)
-  if _host_chmod(path, executable_mode) != 0 then return error(1, "chmod failed for Linux executable") end if
+  if _host_chmod(path, executable_mode) != 0 then return error(1, "chmod failed for native executable") end if
 #endif
   return true
 end function
@@ -1134,7 +1170,7 @@ function inline _path_join(a, b)
   if last == "\\" or last == "/" then
     return a + b
   end if
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
   return a + "/" + b
 #else
   return a + "\\" + b
@@ -1210,7 +1246,7 @@ function _ensure_dir_recursive(path)
     if _ensure_dir_recursive(parent) == false then return false end if
   end if
 
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
   ok = _host_mkdir(path, 493) == 0
 #else
   ok = CreateDirectoryW(path, 0)
@@ -1860,7 +1896,7 @@ end function
 function _resolve_import_cache_key(requested, base_dir)
   req = requested
   if typeof(req) != "string" then req = "" + req end if
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
   return _path_norm_cached(base_dir) + "|" + req
 #else
   return _path_norm_cached(base_dir) + "|" + s.toLowerAscii(req)
@@ -4196,7 +4232,11 @@ function _mlo_write_segments_file(path, segments)
   handle = _mlo_CreateFileW(path, 0x40000000, 5, 0, 2, 0x80, 0)
   if handle == -1 then return error(1, "CreateFileW failed") end if
 #else
+#if TARGET_OS == "macos"
+  handle = _mlo_open(path, 1537, 0x1B6)
+#else
   handle = _mlo_open(path, 577, 0x1B6)
+#endif
   if handle < 0 then return error(1, "open failed during paged MLO write") end if
 #endif
   scratch = _mlo_write_scratch_buffer()
@@ -5802,14 +5842,14 @@ end function
 /// @internal
 function _abi_param_type_supported(ty)
   t0 = s.toLowerAscii(s.trim(ty))
-  return t0 == "int" or t0 == "i64" or t0 == "u64" or t0 == "i32" or t0 == "u32" or t0 == "i16" or t0 == "u16" or t0 == "i8" or t0 == "u8" or t0 == "double" or t0 == "bool" or t0 == "ptr" or t0 == "pointer" or t0 == "cstr" or t0 == "cstring" or t0 == "wstr" or t0 == "wstring" or t0 == "void" or t0 == "none" or t0 == "bytes" or t0 == "buffer" or t0 == "bytebuffer"
+  return t0 == "int" or t0 == "i64" or t0 == "u64" or t0 == "i32" or t0 == "u32" or t0 == "i16" or t0 == "u16" or t0 == "i8" or t0 == "u8" or t0 == "double" or t0 == "f32" or t0 == "bool" or t0 == "ptr" or t0 == "pointer" or t0 == "cstr" or t0 == "cstring" or t0 == "wstr" or t0 == "wstring" or t0 == "void" or t0 == "none" or t0 == "bytes" or t0 == "buffer" or t0 == "bytebuffer"
 end function
 
 /// Perform the abi return type supported compiler phase.
 /// @internal
 function _abi_return_type_supported(ty)
   t0 = s.toLowerAscii(s.trim(ty))
-  return t0 == "void" or t0 == "none" or t0 == "bool" or t0 == "int" or t0 == "i64" or t0 == "u64" or t0 == "i32" or t0 == "u32" or t0 == "i16" or t0 == "u16" or t0 == "i8" or t0 == "u8" or t0 == "double" or t0 == "ptr" or t0 == "pointer" or t0 == "cstr" or t0 == "wstr"
+  return t0 == "void" or t0 == "none" or t0 == "bool" or t0 == "int" or t0 == "i64" or t0 == "u64" or t0 == "i32" or t0 == "u32" or t0 == "i16" or t0 == "u16" or t0 == "i8" or t0 == "u8" or t0 == "double" or t0 == "f32" or t0 == "ptr" or t0 == "pointer" or t0 == "cstr" or t0 == "wstr"
 end function
 
 /// Perform the extern struct field type supported compiler phase.
@@ -6006,8 +6046,14 @@ function _extern_physical_abi_class(ty, is_out)
     if typeof(ty) == "string" then normalized = s.toLowerAscii(s.trim(ty)) end if
     if normalized == "void" or normalized == "none" then
       result = "void"
-    else if normalized == "double" then
+    else if normalized == "double" or normalized == "f32" then
       result = "xmm"
+    else if _compile_target == "macos-arm64" then
+      // Darwin's fixed stack arguments are packed at natural widths, and
+      // signed/unsigned narrow values require distinct extension operations.
+      if normalized == "i8" or normalized == "u8" or normalized == "i16" or normalized == "u16" or normalized == "i32" or normalized == "u32" or normalized == "bool" then
+        result = normalized
+      end if
     end if
   end if
   return result
@@ -6031,7 +6077,7 @@ function validate_extern_sigs(extern_sigs, extern_struct_names)
     if typeof(sig.dll) != "string" or s.trim(sig.dll) == "" then
       return "extern function " + sig.qname + " missing DLL name"
     end if
-    if (_compile_target == "linux-x64" or _compile_target == "minux-x64") and s.endsWith(s.toLowerAscii(s.trim(sig.dll)), ".dll") then
+    if (_compile_target == "linux-x64" or _compile_target == "minux-x64" or _compile_target == "macos-arm64") and s.endsWith(s.toLowerAscii(s.trim(sig.dll)), ".dll") then
       return "extern function " + sig.qname + ": Windows DLL '" + sig.dll + "' cannot be imported by the " + _compile_target + " target; guard the declaration with TARGET_OS or use a target-native shared library"
     end if
     seen_out = false
@@ -6042,6 +6088,9 @@ function validate_extern_sigs(extern_sigs, extern_struct_names)
         ty = ""
         if typeof(p.ty) == "string" then ty = p.ty end if
         if s.trim(ty) == "" then return "extern function " + sig.qname + ": missing ABI type for parameter #" + (pi + 1) end if
+        if s.toLowerAscii(s.trim(ty)) == "f32" and _compile_target != "macos-arm64" then
+          return "extern f32 currently requires macos-arm64; use double on this target"
+        end if
         is_out = typeof(p.is_out) == "bool" and p.is_out
         if is_out then
           seen_out = true
@@ -6068,14 +6117,24 @@ function validate_extern_sigs(extern_sigs, extern_struct_names)
       candidate_ret_ty = sig.ret_ty
       if s.trim(candidate_ret_ty) != "" then ret_ty = candidate_ret_ty end if
     end if
+    if s.toLowerAscii(s.trim(ret_ty)) == "f32" and _compile_target != "macos-arm64" then
+      return "extern f32 currently requires macos-arm64; use double on this target"
+    end if
     if _abi_return_type_supported(ret_ty) == false then
       return "extern function " + sig.qname + ": unsupported return type '" + ret_ty + "'"
+    end if
+    fixed = try(sig.variadic_fixed)
+    param_count = 0
+    if typeof(sig.params) == "array" then param_count = len(sig.params) end if
+    if typeof(fixed) != "int" or fixed < -1 or fixed > param_count then
+      return "extern function " + sig.qname + ": invalid variadic fixed-argument count"
     end if
     symbol_name = "" + try(sig.symbol_name)
     if symbol_name == "" then symbol_name = "" + try(sig.name) end if
     library_name = sig.dll
-    if (_compile_target != "linux-x64" and _compile_target != "minux-x64") then library_name = s.toLowerAscii(s.trim(library_name)) end if
+    if (_compile_target != "linux-x64" and _compile_target != "minux-x64" and _compile_target != "macos-arm64") then library_name = s.toLowerAscii(s.trim(library_name)) end if
     physical_key = len(library_name) + ":" + library_name + symbol_name
+    if _compile_target == "macos-arm64" then physical_key = physical_key + ":" + darwinabi.signature_key(sig) end if
     physical_abi = ""
     if typeof(sig.params) == "array" and len(sig.params) > 0 then
       for ai = 0 to len(sig.params) - 1
@@ -6096,7 +6155,7 @@ function validate_extern_sigs(extern_sigs, extern_struct_names)
       end for
     end if
     return_abi = _extern_physical_abi_class(ret_ty, false)
-    physical_abi = physical_abi + "->" + return_abi
+    physical_abi = physical_abi + ";variadic=" + fixed + "->" + return_abi
     if len(physical_keys) > 0 then
       for ki = 0 to len(physical_keys) - 1
         if physical_keys[ki] == physical_key then
@@ -6200,7 +6259,7 @@ function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, a
       end if
       ps = t.arr_chunked_finish(ps_chunks, ps_tail)
 
-      acc = t.arr_chunk_push(acc, ExternSig(qn, _extern_symbol_default(qn), dll, sym, ps, rt))
+      acc = t.arr_chunk_push(acc, ExternSig(qn, _extern_symbol_default(qn), dll, sym, ps, rt, st.variadic_fixed))
       continue
     end if
   end for
@@ -7140,11 +7199,11 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   // The monolithic/default path needs the same synthetic callStat metadata as
   // the object pipeline before member access is planned.
   cg = codegen.enable_call_profile_metadata(cg)
-  if (_compile_target == "linux-x64" or _compile_target == "minux-x64") then cg.state = _target_emit_startup(cg.state) end if
+  if _compile_target == "linux-x64" or _compile_target == "minux-x64" or _compile_target == "macos-arm64" then cg.state = _target_emit_startup(cg.state) end if
   _compile_codegen_keepalive = [load, cg]
   _compiler_profile_phase("emitting program")
   cg = codegen.emit_program(cg, load.program)
-  if (_compile_target == "linux-x64" or _compile_target == "minux-x64") then cg.state = _target_emit_runtime(cg.state) end if
+  if _compile_target == "linux-x64" or _compile_target == "minux-x64" or _compile_target == "macos-arm64" then cg.state = _target_emit_runtime(cg.state) end if
   _heap_probe("compile:codegen_done")
   st = cg.state
   elf_dynamic_imports = []
@@ -7178,6 +7237,7 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
     end for
     return 2
   end if
+  if _compile_target == "macos-arm64" then return _write_macos_image(st, output_exe) end if
   asm_labels = []
   asm_label_count = 0
   use_direct_section_lookup = false
@@ -8255,34 +8315,15 @@ end function
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
 function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
-  if _compile_target == "macos-arm64" then
-    return compile_to_macos_arm64(input_ml, output_exe, include_dirs, keep_going, max_errors, syntax)
-  end if
   if _object_pipeline_enabled then
     return compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
   end if
   return compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
 end function
 
-/// Compile the experimental scalar macOS target using the shared source loader.
-/// The backend returns a complete image before the output file is touched.
-function compile_to_macos_arm64(input_ml, output_exe, include_dirs, keep_going, max_errors, syntax = "auto")
-  global _compile_codegen_keepalive
-  input_abs = _path_abspath(input_ml)
-  if input_abs == "" then input_abs = input_ml end if
-  load = _load_program_for_codegen(input_abs, include_dirs, keep_going, max_errors, syntax)
-  _compile_codegen_keepalive = load
-  if len(load.diagnostics) > 0 then
-    for i = 0 to len(load.diagnostics) - 1 _print_diag(load.diagnostics[i], input_abs, syntax) end for
-    return 2
-  end if
-  prepared = try(parser.prepare_language_features(load.program))
-  if typeof(prepared) == "error" then
-    print "CompileError: " + prepared.message
-    return 2
-  end if
-  load.program = prepared
-  image = try(macos.compile_program(load.program, load.aliases, input_abs))
+/// Build the complete image before publishing the requested output file.
+function _write_macos_image(state, output_exe)
+  image = try(darwinrt.build_image(state))
   if typeof(image) == "error" then
     print "CompileError: " + image.message
     return 2
@@ -8297,8 +8338,18 @@ function compile_to_macos_arm64(input_ml, output_exe, include_dirs, keep_going, 
     print "CompileError: " + executable_result.message
     return 2
   end if
-  print "OK: wrote " + output_exe + " (native ARM64 Mach-O, experimental macOS target, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+  print "OK: wrote " + output_exe + " (native ARM64 Mach-O, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
   return 0
+end function
+
+/// Preserve the public convenience entry while using the shared full compiler.
+function compile_to_macos_arm64(input_ml, output_exe, include_dirs, keep_going, max_errors, syntax = "auto")
+  global _compile_target
+  previous_target = _compile_target
+  _compile_target = "macos-arm64"
+  result = compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, [], false, false, 3, syntax)
+  _compile_target = previous_target
+  return result
 end function
 
 /// Compile with default include, diagnostic, runtime and subsystem options.
@@ -8468,7 +8519,7 @@ function run_cli(args)
       print "CompileOptionError: macos-arm64 supports --emit program only"
       return 2
     end if
-    unsupported_flags = ["--object-pipeline", "--object-emit-only", "--link-obj-dir", "--debug-info", "--pdb", "--pdb-reference", "--asm", "--asm-out", "--dump-labels", "--profile-calls", "--trace-calls", "--pgo-profile", "--incremental-cache", "--pack", "--gc-concurrent", "--gc-lock-profile", "--no-gc-periodic"]
+    unsupported_flags = ["--object-pipeline", "--object-emit-only", "--link-obj-dir", "--debug-info", "--pdb", "--pdb-reference", "--asm", "--asm-out", "--dump-labels", "--incremental-cache", "--pack"]
     for ui = 0 to len(args) - 1
       argument = args[ui]
       for uf = 0 to len(unsupported_flags) - 1
@@ -8480,10 +8531,6 @@ function run_cli(args)
       end for
       if _startsWith(argument, "--asm-") then
         print "CompileOptionError: macos-arm64 does not support assembly listings yet: " + argument
-        return 2
-      end if
-      if _startsWith(argument, "--heap-") or _startsWith(argument, "--gc-") then
-        print "CompileOptionError: macos-arm64 scalar output has no managed heap yet: " + argument
         return 2
       end if
     end for
@@ -8778,12 +8825,17 @@ end function
 /// Select the configured target startup emitter.
 /// @internal
 function _target_emit_startup(state)
+  if _compile_target == "macos-arm64" then return darwinrt.emit_startup(state) end if
   if _compile_target == "minux-x64" then return minuxrt.emit_startup(state) end if
   return linuxrt.emit_startup(state)
 end function
 /// Select the configured target runtime emitter.
 /// @internal
 function _target_emit_runtime(state)
+  if _compile_target == "macos-arm64" then
+    state = darwinrt.emit_runtime(state)
+    return darwincb.emit_attachment_runtime(state)
+  end if
   if _compile_target == "minux-x64" then return minuxrt.emit_runtime(state) end if
   return linuxrt.emit_runtime(state)
 end function

@@ -536,6 +536,7 @@ function _seed_rdata(cg)
   cg.rdata = d.rdata_add_obj_string(cg.rdata, "obj_type_struct", "struct")
   cg.rdata = d.rdata_add_obj_string(cg.rdata, "obj_type_error", "error")
   cg.rdata = d.rdata_add_obj_string(cg.rdata, "obj_type_thread", "thread")
+  cg.rdata = d.rdata_add_obj_string(cg.rdata, "obj_type_pointer", "pointer")
   cg.rdata = d.rdata_add_obj_string(cg.rdata, "obj_type_unknown", "unknown")
 
   cg.rdata = d.rdata_add_bytes(cg.rdata, "hex_tbl", bytes("0123456789abcdef"))
@@ -629,6 +630,8 @@ function cg_core_new(source, filename, import_aliases, extern_sigs, extern_struc
       base_imports[0].values = base_imports[0].values + ["QueryPerformanceFrequency"]
     end if
   end if
+  code_asm = a.newCodegenAsmBuilder()
+  if target == "macos-arm64" then code_asm = a.new_arm64() end if
   cg = CgState(
   source,
   filename,
@@ -641,7 +644,7 @@ function cg_core_new(source, filename, import_aliases, extern_sigs, extern_struc
   false,
   false,
   base_imports,
-  a.newCodegenAsmBuilder(),
+  code_asm,
   d.newDataBuilder(),
   d.newBssBuilder(),
   d.newRDataBuilder(),
@@ -748,7 +751,7 @@ function cg_core_new(source, filename, import_aliases, extern_sigs, extern_struc
   true,
   [],
   target,
-  (target == "linux-x64" or target == "minux-x64"),
+  (target == "linux-x64" or target == "minux-x64" or target == "macos-arm64"),
   false,
   t.fastmap_new(64),
   void,
@@ -1959,6 +1962,7 @@ function _helper_supported(lbl)
   if lbl == "fn_fill_bytes" then return true end if
   if lbl == "fn_fill_qwords" then return true end if
   if lbl == "fn_box_float" then return true end if
+  if lbl == "fn_box_native_pointer" then return true end if
   if lbl == "fn_value_to_string" then return true end if
   if lbl == "fn_str_eq" then return true end if
   if lbl == "fn_string_slice" then return true end if
@@ -2099,6 +2103,7 @@ function _emit_helper_by_label_group3(state, lbl)
   if lbl == "fn_string_join" then return bal.emit_string_join_function(state) end if
   if lbl == "fn_bytes_eq" then return bal.emit_bytes_eq_function(state) end if
   if lbl == "fn_box_float" then return bal.emit_box_float_function(state) end if
+  if lbl == "fn_box_native_pointer" then return bal.emit_box_native_pointer_function(state) end if
   if lbl == "fn_value_to_string" then return bal.emit_value_to_string_function(state) end if
   if lbl == "fn_add_string" then return bal.emit_string_add_function(state) end if
   if lbl == "fn_add_array" then return bal.emit_array_add_function(state) end if
@@ -2202,10 +2207,10 @@ function _emit_helper_by_label(state, lbl)
   if rank < 48 then return _emit_helper_by_label_group0(state, lbl) end if
   if rank < 58 then return _emit_helper_by_label_group1(state, lbl) end if
   if rank < 68 then return _emit_helper_by_label_group2(state, lbl) end if
-  if rank < 78 then return _emit_helper_by_label_group3(state, lbl) end if
+  if rank < 79 then return _emit_helper_by_label_group3(state, lbl) end if
   // Group boundaries follow the canonical table, including fn_move_bytes.
-  if rank < 89 then return _emit_helper_by_label_group4(state, lbl) end if
-  if rank < 101 then return _emit_helper_by_label_group5(state, lbl) end if
+  if rank < 90 then return _emit_helper_by_label_group4(state, lbl) end if
+  if rank < 102 then return _emit_helper_by_label_group5(state, lbl) end if
   if rank < 1048576 then return _emit_helper_by_label_group6(state, lbl) end if
   return _emit_helper_by_label_other(state, lbl)
 end function
@@ -2232,7 +2237,7 @@ function _helper_rank(lbl)
     "fn_string_endswith", "fn_string_repeat", "fn_string_ltrim_ascii", "fn_string_rtrim_ascii",
     "fn_string_trim_ascii", "fn_string_is_blank_ascii", "fn_string_reverse", "fn_string_to_lower_ascii",
     "fn_string_to_upper_ascii", "fn_string_eq_ignore_case_ascii", "fn_string_join", "fn_bytes_eq",
-    "fn_add_string", "fn_add_array", "fn_add_bytes", "fn_value_to_string", "fn_box_float", "fn_toNumber",
+    "fn_add_string", "fn_add_array", "fn_add_bytes", "fn_value_to_string", "fn_box_float", "fn_box_native_pointer", "fn_toNumber",
     "fn_toFloat",
     "fn_typeof", "fn_typeName", "fn_int_to_dec", "fn_strlen", "fn_decode", "fn_decode_slice", "fn_decodeZ", "fn_decode16Z", "fn_hex", "fn_fromHex",
     "fn_slice", "fn_builtin_len", "fn_builtin_input", "fn_builtin_copyBytes", "fn_builtin_copyArray", "fn_typed_array_element", "fn_builtin_copyStringBytes", "fn_builtin_fillBytes",
@@ -2284,6 +2289,15 @@ end function
 /// @param state Value supplied for `state`.
 function emit_used_helpers(state)
   if typeof(state.emitted_helpers) != "array" then state.emitted_helpers = [] end if
+
+  // First-class callable objects reference helper entry points through data,
+  // without a direct CALL. Treat these relocations as roots just as the object
+  // linker does, independently of temporary call-discovery/analysis lists.
+  for each patches in [d.rdata_get_patches(state.rdata), d.data_get_patches(state.data)]
+    for each patch in patches
+      if patch.kind == "abs64" then state = _track_call_label(state, patch.target) end if
+    end for
+  end for
 
   // Helper discovery is iterative because emitting one helper can reference
   // another. Keep membership and stable-rank lookups indexed: rescanning the

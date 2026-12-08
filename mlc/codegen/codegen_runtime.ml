@@ -2661,6 +2661,7 @@ function emit_typeof_function(state)
   l_bytes = "tof_bytes_" + lid
   l_fun = "tof_fun_" + lid
   l_thread = "tof_thread_" + lid
+  l_nativeptr = "tof_nativeptr_" + lid
   l_sti = "tof_sti_" + lid
   l_stt = "tof_stt_" + lid
   l_unk = "tof_unk_" + lid
@@ -2724,6 +2725,8 @@ function emit_typeof_function(state)
   state.asm = a.jcc(state.asm, "e", l_fun)
   state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_THREAD)
   state.asm = a.jcc(state.asm, "e", l_thread)
+  state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_NATIVE_PTR)
+  state.asm = a.jcc(state.asm, "e", l_nativeptr)
   state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRUCT)
   state.asm = a.jcc(state.asm, "e", l_sti)
   state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRUCTTYPE)
@@ -2752,6 +2755,10 @@ function emit_typeof_function(state)
 
   state.asm = a.mark(state.asm, l_thread)
   state.asm = a.lea_rax_rip(state.asm, "obj_type_thread")
+  state.asm = a.ret(state.asm)
+
+  state.asm = a.mark(state.asm, l_nativeptr)
+  state.asm = a.lea_rax_rip(state.asm, "obj_type_pointer")
   state.asm = a.ret(state.asm)
 
   state.asm = a.mark(state.asm, l_sti)
@@ -2794,6 +2801,7 @@ function emit_typeName_function(state)
   l_bytes = "tna_bytes_" + lid
   l_fun = "tna_fun_" + lid
   l_thread = "tna_thread_" + lid
+  l_nativeptr = "tna_nativeptr_" + lid
   l_sti = "tna_sti_" + lid
   l_stt = "tna_stt_" + lid
   l_unk = "tna_unk_" + lid
@@ -2882,6 +2890,8 @@ function emit_typeName_function(state)
   state.asm = a.jcc(state.asm, "e", l_fun)
   state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_THREAD)
   state.asm = a.jcc(state.asm, "e", l_thread)
+  state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_NATIVE_PTR)
+  state.asm = a.jcc(state.asm, "e", l_nativeptr)
   state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRUCT)
   state.asm = a.jcc(state.asm, "e", l_sti)
   state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRUCTTYPE)
@@ -2910,6 +2920,10 @@ function emit_typeName_function(state)
 
   state.asm = a.mark(state.asm, l_thread)
   state.asm = a.lea_rax_rip(state.asm, "obj_type_thread")
+  state.asm = a.ret(state.asm)
+
+  state.asm = a.mark(state.asm, l_nativeptr)
+  state.asm = a.lea_rax_rip(state.asm, "obj_type_pointer")
   state.asm = a.ret(state.asm)
 
   state.asm = a.mark(state.asm, l_sti)
@@ -2978,6 +2992,8 @@ end function
 /// @param state Value supplied for `state`.
 function emit_strlen_function(state)
   state.asm = a.mark(state.asm, "fn_strlen")
+  // Float printing retains the original buffer in R11 across this helper.
+  state.asm = a.push_reg(state.asm, "r11")
   // A native C string may end immediately before an unmapped guard page.
   loop_label = "strlen_loop_" + state.label_id
   state.label_id = state.label_id + 1
@@ -2991,6 +3007,7 @@ function emit_strlen_function(state)
   state.asm = a.inc_r32(state.asm, "edx")
   state.asm = a.jmp(state.asm, loop_label)
   state.asm = a.mark(state.asm, done)
+  state.asm = a.pop_reg(state.asm, "r11")
   state.asm = a.ret(state.asm)
   return state
 end function
@@ -3368,8 +3385,14 @@ function emit_value_eq_function(state)
   state.asm = a.jcc(state.asm, "ne", l_false)
   state.asm = a.jmp(state.asm, l_loop)
 
-  // unknown ptr types -> false (identity already handled)
+  // Opaque pointers compare all native bits, never their wrapper addresses.
   state.asm = a.mark(state.asm, l_is_other)
+  state.asm = a.cmp_r32_imm(state.asm, "eax", c.OBJ_NATIVE_PTR)
+  state.asm = a.jcc(state.asm, "ne", l_type_mismatch)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "r10", 8)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "r11", 8)
+  state.asm = a.cmp_r64_r64(state.asm, "rax", "rdx")
+  state.asm = a.jcc(state.asm, "e", l_loop)
   state.asm = a.mark(state.asm, l_type_mismatch)
   state.asm = a.jmp(state.asm, l_false)
 

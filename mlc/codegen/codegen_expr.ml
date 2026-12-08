@@ -29,6 +29,8 @@ import mlc.codegen.codegen_opt as opt
 import mlc.codegen.codegen_core as core
 import mlc.codegen.codegen_memory as mem
 import mlc.codegen.codegen_threads as th
+import mlc.darwin_callbacks as darwincb
+import mlc.darwin_abi as darwinabi
 
 /// Explicit success/value envelope for compile-time expression evaluation.
 struct ConstEvalResult
@@ -1075,7 +1077,8 @@ function _qualify_identifier(state, name)
   if typeof(state.current_qname_prefix) == "string" then fn_pref = state.current_qname_prefix end if
   pkg_pref = ""
   if typeof(state.current_file_prefix) == "string" then pkg_pref = state.current_file_prefix end if
-  if pkg_pref == "" then pkg_pref = fn_pref end if
+  package_fallback = pkg_pref == ""
+  if package_fallback then pkg_pref = fn_pref end if
 
   cands_b = t.arr_chunk_new(8)
   // Already-qualified names keep their explicit target. Bare names search
@@ -1095,6 +1098,10 @@ function _qualify_identifier(state, name)
         owner_dot = s.lastIndexOf(owner, ".")
         owner_candidate = n1
         if owner_dot >= 0 then owner_candidate = s.substr(owner, 0, owner_dot + 1) + n1 end if
+        if package_fallback then
+          pkg_pref = ""
+          if owner_dot >= 0 then pkg_pref = s.substr(owner, 0, owner_dot + 1) end if
+        end if
         owner_cands = t.arr_chunk_finish(cands_b)
         if _arr_has_str(owner_cands, owner_candidate) == false then cands_b = t.arr_chunk_push(cands_b, owner_candidate) end if
       end if
@@ -2191,6 +2198,7 @@ end function
 /// Lower a typed symbolic x64 block into the shared native instruction emitter.
 /// @internal
 function _emit_expr_inline_asm(state, expr)
+  if state.target == "macos-arm64" then return _ia_error(state, "macos-arm64 cannot execute an asm x64 block; select a portable TARGET_ARCH branch") end if
   names = expr.names
   n = len(names)
   if n > 24 or n != len(expr.types) or n != len(expr.modes) or n != len(expr.optional) or n != len(expr.args) then
@@ -5386,7 +5394,7 @@ function _typeof_fold_literal(expr)
   if t.ast_kind(expr) != "Str" then return "" end if
   lit = t.ast_value(expr)
   if typeof(lit) != "string" then return "" end if
-  if lit == "int" or lit == "bool" or lit == "float" or lit == "string" or lit == "array" or lit == "bytes" or lit == "function" or lit == "thread" or lit == "struct" or lit == "enum" or lit == "void" then return lit end if
+  if lit == "int" or lit == "bool" or lit == "float" or lit == "string" or lit == "array" or lit == "bytes" or lit == "function" or lit == "thread" or lit == "pointer" or lit == "struct" or lit == "enum" or lit == "void" then return lit end if
   return ""
 end function
 
@@ -5514,6 +5522,11 @@ function _emit_typeof_literal_check(state, arg, lit)
       state.asm = a.jmp(state.asm, l_done)
     else if lit == "bytes" then
       state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_BYTES)
+      state.asm = a.setcc_al(state.asm, "e")
+      state.asm = a.movzx_eax_al(state.asm)
+      state.asm = a.jmp(state.asm, l_done)
+    else if lit == "pointer" then
+      state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_NATIVE_PTR)
       state.asm = a.setcc_al(state.asm, "e")
       state.asm = a.movzx_eax_al(state.asm)
       state.asm = a.jmp(state.asm, l_done)
@@ -7992,6 +8005,58 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
     return [state, true]
   end if
 
+  if callee == "nativePointerRead" or callee == "nativePointerWrite" or raw_name == "nativePointerRead" or raw_name == "nativePointerWrite" then
+    native_name = raw_name
+    if native_name == "" then native_name = callee end if
+    write = native_name == "nativePointerWrite"
+    expected = 1
+    temp_size = 8
+    if write then
+      expected = 2
+      temp_size = 16
+    end if
+    if state.target != "macos-arm64" then
+      state.diagnostics = state.diagnostics + [native_name + "() requires the macos-arm64 target"]
+      state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+      return [state, true]
+    end if
+    if nargs != expected then
+      state.diagnostics = state.diagnostics + [native_name + "() expects " + expected + " arguments"]
+      state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+      return [state, true]
+    end if
+    lid = _next_lid(state)
+    fail = "ptr_access_fail_" + lid
+    done = "ptr_access_done_" + lid
+    slots = core.alloc_expr_temps(state, temp_size)
+    state = cg_emit_expr(state, call_args[0])
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", slots, "rax")
+    if write then
+      state = cg_emit_expr(state, call_args[1])
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", slots + 8, "rax")
+    end if
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", slots)
+    state = _emit_native_pointer_value(state, fail)
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", fail)
+    if write then
+      state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
+      state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", slots + 8)
+      state = _emit_native_pointer_value(state, fail)
+      state.asm = a.mov_membase_disp_r64(state.asm, "r11", 0, "rax")
+      state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+    else
+      state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rax", 0)
+      state.asm = a.call(state.asm, "fn_box_native_pointer")
+    end if
+    state.asm = a.jmp(state.asm, done)
+    state.asm = a.mark(state.asm, fail)
+    state = _emit_make_error_const(state, c.ERR_EXTERN_CONVERSION, native_name + ": expected native pointers and a non-null address")
+    state.asm = a.mark(state.asm, done)
+    state = core.free_expr_temps(state, temp_size)
+    return [state, true]
+  end if
+
   // Builtin nativeBytesPtr(bytes) -> native pointer to the bytes payload.
   if (callee == "nativeBytesPtr" or raw_name == "nativeBytesPtr") then
     if nargs != 1 then
@@ -8076,7 +8141,12 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
     if typeof(mode_cv) == "struct" and mode_cv.ok and typeof(mode_cv.value) == "string" then
       mode = s.toLowerAscii(mode_cv.value)
     end if
-    if mode == "wndproc" or mode == "wndProc" then
+    if state.target == "macos-arm64" and s.startsWith(mode, "c:") then
+      callback_fn = _user_function_get(state, fn_qn)
+      state = darwincb.emit_callback(state, fn_qn, mode, call_args[0], callback_fn, _emit_extern_ret_from_native, _emit_extern_arg_to_native)
+      return [state, true]
+    end if
+    if state.target == "windows-x64" and (mode == "wndproc" or mode == "wndProc") then
       state = _emit_native_callback_wndproc(state, fn_qn)
       return [state, true]
     end if
@@ -10239,7 +10309,7 @@ function _emit_expr_call_generic(state, cal, callee, raw_name, call_args, nargs,
         if special_qn == "nativeRawValue" then is_special = true end if
         if special_qn == "nativeValueFromRaw" then is_special = true end if
         if special_qn == "nativeHeapBase" or special_qn == "nativeHeapFrontier" then is_special = true end if
-        if special_qn == "nativeCallback" then is_special = true end if
+        if special_qn == "nativeCallback" or special_qn == "nativePointerRead" or special_qn == "nativePointerWrite" then is_special = true end if
         if special_qn == "gc_collect" or special_qn == "gc_collect_async" or special_qn == "gc_frame_step" or special_qn == "gc_set_limit" or special_qn == "gc_stat" or special_qn == "gc_lock_stat" or special_qn == "callStats" then is_special = true end if
         if special_qn == "heap_count" or special_qn == "heap_bytes_used" or special_qn == "heap_free_bytes" or special_qn == "heap_free_blocks" then is_special = true end if
         if special_qn == "heap_bytes_committed" or special_qn == "heap_bytes_reserved" then is_special = true end if
@@ -11811,12 +11881,14 @@ function _abi_param_is_double(abi_ty)
   if typeof(abi_ty) == "struct" and typeof(try(abi_ty.is_out)) == "bool" and abi_ty.is_out then
     return false
   end if
-  return s.toLowerAscii(s.trim(_abi_ty_to_str(abi_ty))) == "double"
+  ty = s.toLowerAscii(s.trim(_abi_ty_to_str(abi_ty)))
+  return ty == "double" or ty == "f32"
 end function
 
 /// Lower extern iat label expression behavior to native x64.
 /// @internal
-function _extern_iat_label(dll, sym, is_linux)
+function _extern_iat_label(dll, sym, is_linux, signature = void, target = "")
+  if target == "macos-arm64" and typeof(signature) == "struct" then return darwinabi.iat_label(dll, sym, signature) end if
   return "iat_" + _extern_dll_base(dll, is_linux) + "_" + sym
 end function
 
@@ -11909,12 +11981,20 @@ function _emit_extern_arg_to_native(state, abi_ty, fail_label, pos, wbuf_label)
   state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
   state.asm = a.and_r64_imm(state.asm, "r10", 7)
 
-  if ty == "int" or ty == "i64" or ty == "u64" or ty == "i32" or ty == "u32" then
+  if ty == "int" or ty == "i64" or ty == "u64" or ty == "i32" or ty == "u32" or ty == "i16" or ty == "u16" or ty == "i8" or ty == "u8" then
     state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_INT)
     state.asm = a.jcc(state.asm, "ne", fail_label)
     state.asm = a.sar_r64_imm8(state.asm, "rax", 3)
-    if ty == "u32" then
-      state.asm = a.and_r64_imm(state.asm, "rax", 0xFFFFFFFF)
+    if ty == "i8" or ty == "u8" or ty == "i16" or ty == "u16" or ty == "i32" or ty == "u32" then
+      shift = 32
+      if ty == "i16" or ty == "u16" then shift = 48 end if
+      if ty == "i8" or ty == "u8" then shift = 56 end if
+      state.asm = a.shl_rax_imm8(state.asm, shift)
+      if s.startsWith(ty, "i") then
+        state.asm = a.sar_r64_imm8(state.asm, "rax", shift)
+      else
+        state.asm = a.shr_r64_imm8(state.asm, "rax", shift)
+      end if
     end if
     return state
   end if
@@ -11952,6 +12032,14 @@ function _emit_extern_arg_to_native(state, abi_ty, fail_label, pos, wbuf_label)
     state.asm = a.sar_r64_imm8(state.asm, "rax", 3)
     state.asm = a.jmp(state.asm, l_ok)
     state.asm = a.mark(state.asm, l_ptr)
+    if state.target == "macos-arm64" then
+      state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+      state.asm = a.jcc(state.asm, "e", l_ok)
+      state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "rax", 0)
+      state.asm = a.cmp_r32_imm(state.asm, "r10d", c.OBJ_NATIVE_PTR)
+      state.asm = a.jcc(state.asm, "ne", l_ok)
+      state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rax", 8)
+    end if
     state.asm = a.jmp(state.asm, l_ok)
     state.asm = a.mark(state.asm, l_void)
     state.asm = a.xor_eax_eax(state.asm)
@@ -12047,6 +12135,64 @@ end function
 
 /// Lower emit extern ret from native expression behavior to native x64.
 /// @internal
+function _emit_extern_pointer_register(state, reg)
+  lid = _next_lid(state)
+  integer = "ptr_reg_int_" + lid
+  done = "ptr_reg_done_" + lid
+  nonvoid = "ptr_reg_nonvoid_" + lid
+  state.asm = a.mov_r64_r64(state.asm, "r10", reg)
+  state.asm = a.and_r64_imm(state.asm, "r10", 7)
+  state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_INT)
+  state.asm = a.jcc(state.asm, "e", integer)
+  state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_VOID)
+  state.asm = a.jcc(state.asm, "ne", nonvoid)
+  state.asm = a.mov_r64_imm64(state.asm, reg, 0)
+  state.asm = a.jmp(state.asm, done)
+  state.asm = a.mark(state.asm, nonvoid)
+  state.asm = a.test_r64_r64(state.asm, reg, reg)
+  state.asm = a.jcc(state.asm, "e", done)
+  state.asm = a.mov_r32_membase_disp(state.asm, "r10d", reg, 0)
+  state.asm = a.cmp_r32_imm(state.asm, "r10d", c.OBJ_NATIVE_PTR)
+  state.asm = a.jcc(state.asm, "ne", done)
+  state.asm = a.mov_r64_membase_disp(state.asm, reg, reg, 8)
+  state.asm = a.jmp(state.asm, done)
+  state.asm = a.mark(state.asm, integer)
+  state.asm = a.sar_r64_imm8(state.asm, reg, 3)
+  state.asm = a.mark(state.asm, done)
+  return state
+end function
+
+/// Decode a pointer/int/void without calls or touching another ABI register.
+function _emit_native_pointer_value(state, fail)
+  lid = _next_lid(state)
+  integer = "ptr_value_int_" + lid
+  done = "ptr_value_done_" + lid
+  null = "ptr_value_null_" + lid
+  state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+  state.asm = a.and_r64_imm(state.asm, "r10", 7)
+  state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_INT)
+  state.asm = a.jcc(state.asm, "e", integer)
+  state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_VOID)
+  state.asm = a.jcc(state.asm, "e", null)
+  state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_PTR)
+  state.asm = a.jcc(state.asm, "ne", fail)
+  state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+  state.asm = a.jcc(state.asm, "e", fail)
+  state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "rax", 0)
+  state.asm = a.cmp_r32_imm(state.asm, "r10d", c.OBJ_NATIVE_PTR)
+  state.asm = a.jcc(state.asm, "ne", fail)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rax", 8)
+  state.asm = a.jmp(state.asm, done)
+  state.asm = a.mark(state.asm, integer)
+  state.asm = a.sar_r64_imm8(state.asm, "rax", 3)
+  state.asm = a.jmp(state.asm, done)
+  state.asm = a.mark(state.asm, null)
+  state.asm = a.mov_r64_imm64(state.asm, "rax", 0)
+  state.asm = a.mark(state.asm, done)
+  return state
+end function
+
+/// Convert private native return values into tagged MiniLang values.
 function _emit_extern_ret_from_native(state, abi_ty, fail_label, pos)
   ty = s.toLowerAscii(s.trim(_abi_ty_to_str(abi_ty)))
   if ty == "" or ty == "void" or ty == "none" then
@@ -12054,7 +12200,7 @@ function _emit_extern_ret_from_native(state, abi_ty, fail_label, pos)
     return state
   end if
 
-  if ty == "double" then
+  if ty == "double" or ty == "f32" then
     state = core.emit_force_xmm0_to_float_value(state)
     return state
   end if
@@ -12068,18 +12214,23 @@ function _emit_extern_ret_from_native(state, abi_ty, fail_label, pos)
     return state
   end if
 
-  if ty == "u32" then
-    state.asm = a.and_r64_imm(state.asm, "rax", 0xFFFFFFFF)
+  if ty == "i8" or ty == "u8" or ty == "i16" or ty == "u16" or ty == "i32" or ty == "u32" then
+    shift = 32
+    if ty == "i16" or ty == "u16" then shift = 48 end if
+    if ty == "i8" or ty == "u8" then shift = 56 end if
+    state.asm = a.shl_rax_imm8(state.asm, shift)
+    if s.startsWith(ty, "i") then
+      state.asm = a.sar_r64_imm8(state.asm, "rax", shift)
+    else
+      state.asm = a.shr_r64_imm8(state.asm, "rax", shift)
+    end if
     state.asm = a.shl_rax_imm8(state.asm, 3)
     state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
     return state
   end if
 
-  if ty == "i32" then
-    state.asm = a.shl_rax_imm8(state.asm, 32)
-    state.asm = a.sar_r64_imm8(state.asm, "rax", 32)
-    state.asm = a.shl_rax_imm8(state.asm, 3)
-    state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+  if (ty == "ptr" or ty == "pointer") and state.target == "macos-arm64" then
+    state.asm = a.call(state.asm, "fn_box_native_pointer")
     return state
   end if
 
@@ -12308,11 +12459,16 @@ function _emit_extern_out_from_stack(state, abi_ty, stack_off, pos)
     return state
   end if
 
+  if ty == "f32" then
+    state.asm = a.movss_xmm_membase_disp(state.asm, "xmm0", "rsp", stack_off)
+    state.asm = a.cvtss2sd_xmm_xmm(state.asm, "xmm0", "xmm0")
+    return core.emit_force_xmm0_to_float_value(state)
+  end if
   if ty == "double" then
     state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm0", "rsp", stack_off)
     return core.emit_force_xmm0_to_float_value(state)
   end if
-  if ty == "i32" or ty == "u32" or ty == "bool" then
+  if ty == "i8" or ty == "u8" or ty == "i16" or ty == "u16" or ty == "i32" or ty == "u32" or ty == "bool" then
     state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", stack_off)
   else
     state.asm = a.mov_rax_rsp_disp32(state.asm, stack_off)
@@ -12443,7 +12599,12 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
     if aty_l == "wstr" or aty_l == "wstring" then
       wbuf = wpool[i % len(wpool)]
     end if
-    if param_is_out then
+    preserve_pointer = state.target == "macos-arm64" and (param_is_out or aty_l == "ptr" or aty_l == "pointer")
+    if preserve_pointer then
+      state = _emit_extern_arg_to_native(state, "ptr", l_fail, pos, "")
+      state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", root_base + i * 8)
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", state.call_temp_base + i * 8, "rax")
+    else if param_is_out then
       // Explicit out arguments are tagged native addresses; omitted calls
       // synthesize the same representation below.
       state.asm = a.mov_membase_disp_r64(state.asm, "rsp", state.call_temp_base + i * 8, "rax")
@@ -12486,7 +12647,13 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
       state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm0", "rsp", state.call_temp_base + 0 * 8)
     else
       state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", state.call_temp_base + 0 * 8)
-      state.asm = a.sar_r64_imm8(state.asm, "rcx", 3)
+      marshal_out = typeof(ps[0]) == "struct" and typeof(try(ps[0].is_out)) == "bool" and ps[0].is_out
+      marshal_ty = s.toLowerAscii(s.trim(aty0))
+      if state.target == "macos-arm64" and (marshal_out or marshal_ty == "ptr" or marshal_ty == "pointer") then
+        state = _emit_extern_pointer_register(state, "rcx")
+      else
+        state.asm = a.sar_r64_imm8(state.asm, "rcx", 3)
+      end if
     end if
   end if
   if native_nargs >= 2 then
@@ -12500,7 +12667,13 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
       state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm1", "rsp", state.call_temp_base + 1 * 8)
     else
       state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", state.call_temp_base + 1 * 8)
-      state.asm = a.sar_r64_imm8(state.asm, "rdx", 3)
+      marshal_out = typeof(ps[1]) == "struct" and typeof(try(ps[1].is_out)) == "bool" and ps[1].is_out
+      marshal_ty = s.toLowerAscii(s.trim(aty1))
+      if state.target == "macos-arm64" and (marshal_out or marshal_ty == "ptr" or marshal_ty == "pointer") then
+        state = _emit_extern_pointer_register(state, "rdx")
+      else
+        state.asm = a.sar_r64_imm8(state.asm, "rdx", 3)
+      end if
     end if
   end if
   if native_nargs >= 3 then
@@ -12514,7 +12687,13 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
       state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm2", "rsp", state.call_temp_base + 2 * 8)
     else
       state.asm = a.mov_r64_membase_disp(state.asm, "r8", "rsp", state.call_temp_base + 2 * 8)
-      state.asm = a.sar_r64_imm8(state.asm, "r8", 3)
+      marshal_out = typeof(ps[2]) == "struct" and typeof(try(ps[2].is_out)) == "bool" and ps[2].is_out
+      marshal_ty = s.toLowerAscii(s.trim(aty2))
+      if state.target == "macos-arm64" and (marshal_out or marshal_ty == "ptr" or marshal_ty == "pointer") then
+        state = _emit_extern_pointer_register(state, "r8")
+      else
+        state.asm = a.sar_r64_imm8(state.asm, "r8", 3)
+      end if
     end if
   end if
   if native_nargs >= 4 then
@@ -12528,7 +12707,13 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
       state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm3", "rsp", state.call_temp_base + 3 * 8)
     else
       state.asm = a.mov_r64_membase_disp(state.asm, "r9", "rsp", state.call_temp_base + 3 * 8)
-      state.asm = a.sar_r64_imm8(state.asm, "r9", 3)
+      marshal_out = typeof(ps[3]) == "struct" and typeof(try(ps[3].is_out)) == "bool" and ps[3].is_out
+      marshal_ty = s.toLowerAscii(s.trim(aty3))
+      if state.target == "macos-arm64" and (marshal_out or marshal_ty == "ptr" or marshal_ty == "pointer") then
+        state = _emit_extern_pointer_register(state, "r9")
+      else
+        state.asm = a.sar_r64_imm8(state.asm, "r9", 3)
+      end if
     end if
   end if
   ext_stack_save_off = 0
@@ -12560,7 +12745,11 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
         if sty == "" then sty = _coerce_name(ps[si].type) end if
         if sty == "" then sty = _coerce_name(ps[si].abi_ty) end if
       end if
-      if _abi_param_is_double(ps[si]) == false then
+      marshal_out = typeof(ps[si]) == "struct" and typeof(try(ps[si].is_out)) == "bool" and ps[si].is_out
+      marshal_ty = s.toLowerAscii(s.trim(sty))
+      if state.target == "macos-arm64" and (marshal_out or marshal_ty == "ptr" or marshal_ty == "pointer") then
+        state = _emit_extern_pointer_register(state, "rax")
+      else if _abi_param_is_double(ps[si]) == false then
         state.asm = a.sar_r64_imm8(state.asm, "rax", 3)
       end if
       state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x20 + (si - 4) * 8, "rax")
@@ -12568,7 +12757,7 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
     end while
   end if
 
-  state.asm = a.call_rip_qword(state.asm, _extern_iat_label(dll, sym, state.is_elf_target))
+  state.asm = a.call_rip_qword(state.asm, _extern_iat_label(dll, sym, state.is_elf_target, sig, state.target))
   if state.is_elf_target then
     extern_resolved = "L_extern_resolved_" + _next_lid(state)
     state.asm = a.jcc(state.asm, "ae", extern_resolved)
@@ -13409,9 +13598,13 @@ function emit_extern_stubs(state)
           wbuf = wpool[ai2 % len(wpool)]
         end if
         if param_is_out then
-          state.asm = a.sar_rax_imm8(state.asm, 3)
+          if state.target == "macos-arm64" then
+            state = _emit_extern_arg_to_native(state, "ptr", l_fail, pos, "")
+          else
+            state.asm = a.sar_rax_imm8(state.asm, 3)
+          end if
           state.asm = a.mov_membase_disp_r64(state.asm, "rsp", native_off + ai2 * 8, "rax")
-        else if aty_l == "double" then
+        else if aty_l == "double" or aty_l == "f32" then
           state = core.emit_to_double_xmm(state, 0, l_fail)
           state.asm = a.movsd_membase_disp_xmm(state.asm, "rsp", native_off + ai2 * 8, "xmm0")
         else
@@ -13452,7 +13645,7 @@ function emit_extern_stubs(state)
       end for
     end if
 
-    state.asm = a.call_rip_qword(state.asm, _extern_iat_label(dll, sym, state.is_elf_target))
+    state.asm = a.call_rip_qword(state.asm, _extern_iat_label(dll, sym, state.is_elf_target, sig, state.target))
     if state.is_elf_target then
       extern_resolved = "lbl_extern_stub_resolved_" + _next_lid(state)
       state.asm = a.jcc(state.asm, "ae", extern_resolved)

@@ -29,10 +29,14 @@ extern function _parse_strtod(text as cstr, endptr as ptr) from "msvcrt.dll" sym
 #else
 /// Returns parse strtod.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _parse_strtod(text as cstr, endptr as ptr) from "/usr/lib/libSystem.B.dylib" symbol "strtod" returns double
+#else
 #if TARGET_OS == "minux"
 extern function _parse_strtod(text as cstr, endptr as ptr) from "libc.so.1" symbol "strtod" returns double
 #else
 extern function _parse_strtod(text as cstr, endptr as ptr) from "libc.so.6" symbol "strtod" returns double
+#endif
 #endif
 #endif
 
@@ -917,6 +921,8 @@ struct ExternFunctionDef
   symbol_name,
   /// Ret ty associated with `ExternFunctionDef`.
   ret_ty,
+  /// Fixed C argument count, or -1 for a non-variadic declaration.
+  variadic_fixed,
   /// Pos associated with `ExternFunctionDef`.
   _pos,
   /// Filename associated with `ExternFunctionDef`.
@@ -1331,9 +1337,13 @@ end function
 /// @internal
 function inline _token_u32_read(buf, index)
   off = index << 2
+#if TARGET_ARCH == "x64"
   return asm unsafe x64(in buf as bytes, in off as int) returns int
     mov result, dword [buf.data + off]
   end asm
+#else
+  return buf[off] | (buf[off + 1] << 8) | (buf[off + 2] << 16) | (buf[off + 3] << 24)
+#endif
 end function
 
 /// Converts token pos write.
@@ -3852,7 +3862,22 @@ function _parse_stmt_extern(start_pos, t)
     ret_ty = _tok_value(_advance())
   end if
 
-  return ExternFunctionDef("ExternFunctionDef", _tok_value(nm), params, dll, sym_name, ret_ty, start_pos, _filename)
+  variadic_fixed = -1
+  if _tok_value(_peek()) == "variadic" then
+    _advance()
+    count_tok = _expect_kind(TK_NUMBER)
+    if _has_error() then return end if
+    if _match_number_has_dot(_tok_value(count_tok)) then
+      _set_error("variadic expects an integer fixed-argument count", _tok_pos(count_tok))
+      return
+    end if
+    variadic_fixed = _parse_int_literal(_tok_value(count_tok))
+    if typeof(variadic_fixed) != "int" or variadic_fixed < 0 or variadic_fixed > len(params) then
+      _set_error("variadic fixed-argument count exceeds the declared parameters", _tok_pos(count_tok))
+      return
+    end if
+  end if
+  return ExternFunctionDef("ExternFunctionDef", _tok_value(nm), params, dll, sym_name, ret_ty, variadic_fixed, start_pos, _filename)
 end function
 
 /// Returns parse stmt interface.
@@ -8592,9 +8617,24 @@ function _modern_extern(start)
     op_symbol = _decode_string_token(symbol_tok)
     if _has_error() then return end if
   end if
+  variadic_fixed = -1
+  if _tok_value(_peek()) == "variadic" then
+    _advance()
+    count_tok = _expect_kind(TK_NUMBER)
+    if _has_error() then return end if
+    if _match_number_has_dot(_tok_value(count_tok)) then
+      _set_error("variadic expects an integer fixed-argument count", _tok_pos(count_tok))
+      return
+    end if
+    variadic_fixed = _parse_int_literal(_tok_value(count_tok))
+    if typeof(variadic_fixed) != "int" or variadic_fixed < 0 or variadic_fixed > len(params) then
+      _set_error("variadic fixed-argument count exceeds the declared parameters", _tok_pos(count_tok))
+      return
+    end if
+  end if
   _modern_semicolon()
   if _has_error() then return end if
-  return ExternFunctionDef("ExternFunctionDef", _tok_value(name), params, dll, op_symbol, result, start, _filename)
+  return ExternFunctionDef("ExternFunctionDef", _tok_value(name), params, dll, op_symbol, result, variadic_fixed, start, _filename)
 end function
 
 function _modern_parse_asm()

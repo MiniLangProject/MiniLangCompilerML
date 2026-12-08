@@ -20,6 +20,7 @@ limitations under the License.
 package mlc.linux_runtime
 import mlc.asm as a
 import mlc.sysv_runtime as sysv
+import mlc.darwin_abi as darwinabi
 import mlc.data as d
 import mlc.tools as t
 import std.string as s
@@ -79,6 +80,7 @@ function prepare_dynamic_imports(state)
     if sym == "" then sym = "" + try(sig.name) end if
     if library == "" or sym == "" then continue end if
     label = "iat_" + _extern_dll_base(library) + "_" + sym
+    if state.target == "macos-arm64" then label = darwinabi.iat_label(library, sym, sig) end if
     if d.data_has_label(state.data, label) == false then
       state.data = d.data_pad_align(state.data, 8)
       patch_offset = state.data.used

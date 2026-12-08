@@ -91,7 +91,7 @@ function emit_extern_thunks(state, eager)
     stack_count = 0
     if len(params) > 0 then
       for i = 0 to len(params) - 1
-        is_double = _extern_param_type(params[i]) == "double"
+        is_double = _extern_param_type(params[i]) == "double" or _extern_param_type(params[i]) == "f32"
         if is_double and xmm_index < len(sysv_xregs) then
           destinations = destinations + [ThunkDestination("xmm", sysv_xregs[xmm_index])]
           xmm_index = xmm_index + 1
@@ -127,7 +127,7 @@ function emit_extern_thunks(state, eager)
       for i = 0 to len(params) - 1
         destination = native_base + i * 8
         if i < 4 then
-          if _extern_param_type(params[i]) == "double" then
+          if _extern_param_type(params[i]) == "double" or _extern_param_type(params[i]) == "f32" then
             fragment = a.movsd_membase_disp_xmm(fragment, "rsp", destination, "xmm" + i)
           else
             fragment = a.mov_membase_disp_r64(fragment, "rsp", destination, win_regs[i])

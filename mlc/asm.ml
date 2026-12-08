@@ -19,6 +19,7 @@ limitations under the License.
 
 package mlc.asm
 import mlc.tools as t
+import mlc.arm64_compat as ac
 
 /// Deferred rel32 relocation from an instruction field to a named label.
 struct AsmPatch
@@ -97,6 +98,10 @@ struct AsmBuilder
   debug_locations,
   debug_functions,
   debug_next_id,
+  /// Native instruction target and state; x64 retains the established pages.
+  arch,
+  native,
+  arm64_serial,
 end struct
 
 /// Encoded general-purpose-register number, width and REX requirement.
@@ -161,7 +166,7 @@ end function
 function newAsmBuilder()
   cs = 65536
   first_chunk = bytes(cs, 0)
-  asm = AsmBuilder(bytes(0), 0, [], [], [], [], [], [], [], [], [], [], [first_chunk], cs, false, [], [], t.fastmap_new(256), [], [], true, t.fastmap_new(256), first_chunk, 0, 0, [], false, t.arr_chunk_new(256), t.arr_chunk_new(64), 0)
+  asm = AsmBuilder(bytes(0), 0, [], [], [], [], [], [], [], [], [], [], [first_chunk], cs, false, [], [], t.fastmap_new(256), [], [], true, t.fastmap_new(256), first_chunk, 0, 0, [], false, t.arr_chunk_new(256), t.arr_chunk_new(64), 0, "x64", 0, 0)
   return asm
 end function
 
@@ -175,6 +180,7 @@ end function
 /// Materialize unresolved and active patch chunks in deterministic order.
 /// @param asm Value supplied for `asm`.
 function get_patches(asm)
+  if asm.arch == "arm64" then return ac.get_patches(asm) end if
   patch_out = t.arr_chunk_new(1024)
   deferred_count = t.arr_chunked_count(asm.deferred_patches_chunks, asm.deferred_patches_tail, 256)
   if deferred_count > 0 then
@@ -232,6 +238,7 @@ end function
 /// Encode or manage materialize and fold local patches in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function materialize_and_fold_local_patches(asm)
+  if asm.arch == "arm64" then return [ac.materialize(asm), ac.get_patches(asm)] end if
   asm.forward_branch = []
   asm = _materialize_buffer(asm)
   out_b = t.arr_chunk_new(64)
@@ -286,6 +293,7 @@ end function
 /// Encode or manage resolve defined patches in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function resolve_defined_patches(asm)
+  if asm.arch == "arm64" then return asm end if
   asm.forward_branch = []
   // Resolve only patches emitted since the previous phase. Forward targets
   // move to a deferred generation instead of being scanned again after every
@@ -303,6 +311,7 @@ end function
 /// Encode or manage resolve all defined patches in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function resolve_all_defined_patches(asm)
+  if asm.arch == "arm64" then return asm end if
   asm.forward_branch = []
   // Once helper labels have been emitted, revisit deferred forward references
   // exactly once. Only PE-section/data/IAT relocations remain pending.
@@ -743,6 +752,7 @@ end function
 /// Encode or manage materialize buffer in the native x64 assembler.
 /// @internal
 function _materialize_buffer(asm)
+  if asm.arch == "arm64" then return ac.materialize(asm) end if
   /// Current materialize keepalive used by this routine.
   /// @internal
   global _materialize_keepalive
@@ -794,6 +804,7 @@ end function
 /// Encode or manage emit in the native x64 assembler.
 /// @internal
 function _emit(asm, b)
+  if asm.arch == "arm64" then return ac.emit(asm, b) end if
   if typeof(b) != "bytes" or len(b) <= 0 then return asm end if
   need = asm.size + len(b)
   asm = _ensure_capacity(asm, need)
@@ -825,6 +836,10 @@ end function
 /// @param asm Assembler whose next instruction begins a counted loop.
 /// @param stream_base Canonical byte origin of this fragment in the final code stream.
 function align_loop(asm, stream_base)
+  if asm.arch == "arm64" then
+    ac.align_loop(asm, stream_base)
+    return ac.sync(asm)
+  end if
   asm.forward_branch = []
   padding = (16 - ((pos(asm) + stream_base) % 16)) % 16
   if padding > 0 then asm = _emit(asm, bytes(padding, 144)) end if
@@ -834,6 +849,7 @@ end function
 /// Encode or manage emit8 in the native x64 assembler.
 /// @internal
 function _emit8(asm, x)
+  if asm.arch == "arm64" then return ac._fail(asm, "Raw x64 emission is not an ARM64 macro operation") end if
   dst = asm.size
   need = dst + 1
   if asm.buf_valid or (dst & 0xFFFF) == 0 then
@@ -857,12 +873,14 @@ end function
 /// Encode or manage materialize in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function materialize(asm)
+  if asm.arch == "arm64" then return ac.materialize(asm) end if
   return _materialize_buffer(asm)
 end function
 
 /// Encode or manage emit32 in the native x64 assembler.
 /// @internal
 function _emit32(asm, x)
+  if asm.arch == "arm64" then return ac._fail(asm, "Raw x64 emission is not an ARM64 macro operation") end if
   dst = asm.size
   need = dst + 4
   asm = _ensure_capacity(asm, need)
@@ -870,9 +888,16 @@ function _emit32(asm, x)
   off = dst & 0xFFFF
   if off <= 0xFFFC then
     ch = _chunk_get(asm, ci)
+#if TARGET_ARCH == "x64"
     asm unsafe x64(inout ch as bytes, in off as int, in x as int)
       mov dword [ch.data + off], x
     end asm
+#else
+    ch[off] = x & 0xFF
+    ch[off + 1] = (x >> 8) & 0xFF
+    ch[off + 2] = (x >> 16) & 0xFF
+    ch[off + 3] = (x >> 24) & 0xFF
+#endif
     asm = _chunk_set(asm, ci, ch)
     asm.size = need
     asm.buf_valid = false
@@ -896,6 +921,7 @@ end function
 /// Encode or manage emit64 in the native x64 assembler.
 /// @internal
 function _emit64(asm, x)
+  if asm.arch == "arm64" then return ac._fail(asm, "Raw x64 emission is not an ARM64 macro operation") end if
   dst = asm.size
   need = dst + 8
   asm = _ensure_capacity(asm, need)
@@ -1167,6 +1193,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param b Second input value.
 function emit(asm, b)
+  if asm.arch == "arm64" then
+    ac.emit(asm, b)
+    return ac.sync(asm)
+  end if
   return _emit(asm, b)
 end function
 
@@ -1194,6 +1224,10 @@ end function
 /// Encode or manage mov rax gs qword 28 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function mov_rax_gs_qword_28(asm)
+  if asm.arch == "arm64" then
+    ac.mov_rax_gs_qword_28(asm)
+    return ac.sync(asm)
+  end if
   vals = [0x65, 0x48, 0x8B, 0x04, 0x25, 0x28, 0, 0, 0]
   for i = 0 to len(vals) - 1 asm = _emit8(asm, vals[i]) end for
   return asm
@@ -1202,6 +1236,10 @@ end function
 /// Encode or manage mov r11 gs qword 28 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function mov_r11_gs_qword_28(asm)
+  if asm.arch == "arm64" then
+    ac.mov_r11_gs_qword_28(asm)
+    return ac.sync(asm)
+  end if
   vals = [0x65, 0x4C, 0x8B, 0x1C, 0x25, 0x28, 0, 0, 0]
   for i = 0 to len(vals) - 1 asm = _emit8(asm, vals[i]) end for
   return asm
@@ -1210,6 +1248,10 @@ end function
 /// Encode or manage mov r10 gs qword 28 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function mov_r10_gs_qword_28(asm)
+  if asm.arch == "arm64" then
+    ac.mov_r10_gs_qword_28(asm)
+    return ac.sync(asm)
+  end if
   vals = [0x65, 0x4C, 0x8B, 0x14, 0x25, 0x28, 0, 0, 0]
   for i = 0 to len(vals) - 1 asm = _emit8(asm, vals[i]) end for
   return asm
@@ -1218,6 +1260,10 @@ end function
 /// Encode or manage mov gs qword 28 rax in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function mov_gs_qword_28_rax(asm)
+  if asm.arch == "arm64" then
+    ac.mov_gs_qword_28_rax(asm)
+    return ac.sync(asm)
+  end if
   vals = [0x65, 0x48, 0x89, 0x04, 0x25, 0x28, 0, 0, 0]
   for i = 0 to len(vals) - 1 asm = _emit8(asm, vals[i]) end for
   return asm
@@ -1306,6 +1352,10 @@ end function
 /// @param asm Assembler whose current position defines the label.
 /// @param name Control-flow label to publish after any permitted relaxation.
 function mark(asm, name)
+  if asm.arch == "arm64" then
+    ac.mark(asm, name)
+    return ac.sync(asm)
+  end if
   here = pos(asm)
   // Never fold stack operations across a control-flow boundary.
   asm.peephole_last_push = []
@@ -1368,6 +1418,7 @@ end function
 /// Encode or manage finalize in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function finalize(asm)
+  if asm.arch == "arm64" then return ac.finish(asm, 0, [], []) end if
   labels = get_labels(asm)
   if typeof(labels) != "array" then labels = [] end if
   asm.labels = labels
@@ -1408,6 +1459,10 @@ end function
 /// Encode or manage nop in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function nop(asm)
+  if asm.arch == "arm64" then
+    ac.nop(asm)
+    return ac.sync(asm)
+  end if
   return _emit8(asm, 0x90)
 end function
 
@@ -1415,6 +1470,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function jmp(asm, label)
+  if asm.arch == "arm64" then
+    ac.jmp(asm, label)
+    return ac.sync(asm)
+  end if
   asm.forward_branch = []
   target = -1
   if typeof(asm.label_pos_map) == "struct" then
@@ -1458,6 +1517,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg Value supplied for `reg`.
 function jmp_r64(asm, reg)
+  if asm.arch == "arm64" then
+    ac.jmp_r64(asm, reg)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 0, 0, 0, (r >> 3) & 1, false)
@@ -1471,6 +1534,10 @@ end function
 /// @param cc Value supplied for `cc`.
 /// @param label Value supplied for `label`.
 function jcc(asm, cc, label)
+  if asm.arch == "arm64" then
+    ac.jcc(asm, cc, label)
+    return ac.sync(asm)
+  end if
   asm.forward_branch = []
   op = -1
   if cc == "e" or cc == "z" then op = 0x84 end if
@@ -1520,56 +1587,120 @@ end function
 /// Encode or manage je in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function je(asm, label) return jcc(asm, "e", label) end function
+function je(asm, label)
+  if asm.arch == "arm64" then
+    ac.je(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "e", label) end function
 /// Encode or manage jz in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jz(asm, label) return jcc(asm, "z", label) end function
+function jz(asm, label)
+  if asm.arch == "arm64" then
+    ac.jz(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "z", label) end function
 /// Encode or manage jne in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jne(asm, label) return jcc(asm, "ne", label) end function
+function jne(asm, label)
+  if asm.arch == "arm64" then
+    ac.jne(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "ne", label) end function
 /// Encode or manage jnz in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jnz(asm, label) return jcc(asm, "nz", label) end function
+function jnz(asm, label)
+  if asm.arch == "arm64" then
+    ac.jnz(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "nz", label) end function
 /// Encode or manage jl in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jl(asm, label) return jcc(asm, "l", label) end function
+function jl(asm, label)
+  if asm.arch == "arm64" then
+    ac.jl(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "l", label) end function
 /// Encode or manage jle in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jle(asm, label) return jcc(asm, "le", label) end function
+function jle(asm, label)
+  if asm.arch == "arm64" then
+    ac.jle(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "le", label) end function
 /// Encode or manage jg in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jg(asm, label) return jcc(asm, "g", label) end function
+function jg(asm, label)
+  if asm.arch == "arm64" then
+    ac.jg(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "g", label) end function
 /// Encode or manage jge in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jge(asm, label) return jcc(asm, "ge", label) end function
+function jge(asm, label)
+  if asm.arch == "arm64" then
+    ac.jge(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "ge", label) end function
 /// Encode or manage jb in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jb(asm, label) return jcc(asm, "b", label) end function
+function jb(asm, label)
+  if asm.arch == "arm64" then
+    ac.jb(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "b", label) end function
 /// Encode or manage jbe in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jbe(asm, label) return jcc(asm, "be", label) end function
+function jbe(asm, label)
+  if asm.arch == "arm64" then
+    ac.jbe(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "be", label) end function
 /// Encode or manage ja in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function ja(asm, label) return jcc(asm, "a", label) end function
+function ja(asm, label)
+  if asm.arch == "arm64" then
+    ac.ja(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "a", label) end function
 /// Encode or manage jae in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
-function jae(asm, label) return jcc(asm, "ae", label) end function
+function jae(asm, label)
+  if asm.arch == "arm64" then
+    ac.jae(asm, label)
+    return ac.sync(asm)
+  end if
+ return jcc(asm, "ae", label) end function
 
 /// Encode or manage call in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function call(asm, label)
+  if asm.arch == "arm64" then
+    ac.call(asm, label)
+    return ac.sync(asm)
+  end if
   asm = _spill_before_call(asm)
   asm = _emit8(asm, 0xE8)
   p = pos(asm)
@@ -1585,6 +1716,10 @@ end function
 /// Encode or manage call rax in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function call_rax(asm)
+  if asm.arch == "arm64" then
+    ac.call_rax(asm)
+    return ac.sync(asm)
+  end if
   asm = _spill_before_call(asm)
   asm = _emit8(asm, 0xFF)
   asm = _emit8(asm, 0xD0)
@@ -1596,6 +1731,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function call_membase_disp(asm, base, disp)
+  if asm.arch == "arm64" then
+    ac.call_membase_disp(asm, base, disp)
+    return ac.sync(asm)
+  end if
   asm = _spill_before_call(asm)
   b = _rid_any(base)
   if b < 0 then return asm end if
@@ -1609,6 +1748,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function call_rip_qword(asm, label)
+  if asm.arch == "arm64" then
+    ac.call_rip_qword(asm, label)
+    return ac.sync(asm)
+  end if
   asm = _spill_before_call(asm)
   asm = _emit8(asm, 0xFF)
   asm = _emit8(asm, 0x15)
@@ -1621,12 +1764,20 @@ end function
 /// Encode or manage ret in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function ret(asm)
+  if asm.arch == "arm64" then
+    ac.ret(asm)
+    return ac.sync(asm)
+  end if
   return _emit8(asm, 0xC3)
 end function
 
 /// Encode or manage leave in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function leave(asm)
+  if asm.arch == "arm64" then
+    ac.leave(asm)
+    return ac.sync(asm)
+  end if
   return _emit8(asm, 0xC9)
 end function
 
@@ -1635,6 +1786,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param label Value supplied for `label`.
 function lea_r64_rip(asm, dst, label)
+  if asm.arch == "arm64" then
+    ac.lea_r64_rip(asm, dst, label)
+    return ac.sync(asm)
+  end if
   rd = _rid_any(dst)
   if rd < 0 then return asm end if
   // LEA r64,[RIP+disp32]: destination is encoded in ModRM.reg => REX.R
@@ -1652,6 +1807,10 @@ end function
 /// @param label Value supplied for `label`.
 /// @returns The resulting `struct` value.
 function lea_rax_rip(asm as struct, label as string) returns struct
+  if asm.arch == "arm64" then
+    ac.lea_rax_rip(asm, label)
+    return ac.sync(asm)
+  end if
   return lea_r64_rip(asm, "rax", label)
 end function
 
@@ -1659,6 +1818,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function lea_rdx_rip(asm, label)
+  if asm.arch == "arm64" then
+    ac.lea_rdx_rip(asm, label)
+    return ac.sync(asm)
+  end if
   return lea_r64_rip(asm, "rdx", label)
 end function
 
@@ -1666,6 +1829,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function lea_r8_rip(asm, label)
+  if asm.arch == "arm64" then
+    ac.lea_r8_rip(asm, label)
+    return ac.sync(asm)
+  end if
   return lea_r64_rip(asm, "r8", label)
 end function
 
@@ -1673,6 +1840,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function lea_r9_rip(asm, label)
+  if asm.arch == "arm64" then
+    ac.lea_r9_rip(asm, label)
+    return ac.sync(asm)
+  end if
   return lea_r64_rip(asm, "r9", label)
 end function
 
@@ -1680,6 +1851,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function lea_r11_rip(asm, label)
+  if asm.arch == "arm64" then
+    ac.lea_r11_rip(asm, label)
+    return ac.sync(asm)
+  end if
   return lea_r64_rip(asm, "r11", label)
 end function
 
@@ -1687,6 +1862,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg Value supplied for `reg`.
 function push_reg(asm, reg)
+  if asm.arch == "arm64" then
+    ac.push_reg(asm, reg)
+    return ac.sync(asm)
+  end if
   rid = _rid_any(reg)
   if rid < 0 then return asm end if
   push_len = 1
@@ -1703,6 +1882,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg Value supplied for `reg`.
 function pop_reg(asm, reg)
+  if asm.arch == "arm64" then
+    ac.pop_reg(asm, reg)
+    return ac.sync(asm)
+  end if
   rid = _rid_any(reg)
   if rid < 0 then return asm end if
   push_len = 1
@@ -1727,44 +1910,108 @@ end function
 
 /// Updates push rbx.
 /// @param asm Value supplied for `asm`.
-function push_rbx(asm) return push_reg(asm, "rbx") end function
+function push_rbx(asm)
+  if asm.arch == "arm64" then
+    ac.push_rbx(asm)
+    return ac.sync(asm)
+  end if
+ return push_reg(asm, "rbx") end function
 /// Encode or manage pop rbx in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function pop_rbx(asm) return pop_reg(asm, "rbx") end function
+function pop_rbx(asm)
+  if asm.arch == "arm64" then
+    ac.pop_rbx(asm)
+    return ac.sync(asm)
+  end if
+ return pop_reg(asm, "rbx") end function
 /// Updates push r12.
 /// @param asm Value supplied for `asm`.
-function push_r12(asm) return push_reg(asm, "r12") end function
+function push_r12(asm)
+  if asm.arch == "arm64" then
+    ac.push_r12(asm)
+    return ac.sync(asm)
+  end if
+ return push_reg(asm, "r12") end function
 /// Encode or manage pop r12 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function pop_r12(asm) return pop_reg(asm, "r12") end function
+function pop_r12(asm)
+  if asm.arch == "arm64" then
+    ac.pop_r12(asm)
+    return ac.sync(asm)
+  end if
+ return pop_reg(asm, "r12") end function
 /// Updates push r13.
 /// @param asm Value supplied for `asm`.
-function push_r13(asm) return push_reg(asm, "r13") end function
+function push_r13(asm)
+  if asm.arch == "arm64" then
+    ac.push_r13(asm)
+    return ac.sync(asm)
+  end if
+ return push_reg(asm, "r13") end function
 /// Encode or manage pop r13 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function pop_r13(asm) return pop_reg(asm, "r13") end function
+function pop_r13(asm)
+  if asm.arch == "arm64" then
+    ac.pop_r13(asm)
+    return ac.sync(asm)
+  end if
+ return pop_reg(asm, "r13") end function
 /// Updates push r14.
 /// @param asm Value supplied for `asm`.
-function push_r14(asm) return push_reg(asm, "r14") end function
+function push_r14(asm)
+  if asm.arch == "arm64" then
+    ac.push_r14(asm)
+    return ac.sync(asm)
+  end if
+ return push_reg(asm, "r14") end function
 /// Encode or manage pop r14 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function pop_r14(asm) return pop_reg(asm, "r14") end function
+function pop_r14(asm)
+  if asm.arch == "arm64" then
+    ac.pop_r14(asm)
+    return ac.sync(asm)
+  end if
+ return pop_reg(asm, "r14") end function
 /// Updates push r15.
 /// @param asm Value supplied for `asm`.
-function push_r15(asm) return push_reg(asm, "r15") end function
+function push_r15(asm)
+  if asm.arch == "arm64" then
+    ac.push_r15(asm)
+    return ac.sync(asm)
+  end if
+ return push_reg(asm, "r15") end function
 /// Encode or manage pop r15 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function pop_r15(asm) return pop_reg(asm, "r15") end function
+function pop_r15(asm)
+  if asm.arch == "arm64" then
+    ac.pop_r15(asm)
+    return ac.sync(asm)
+  end if
+ return pop_reg(asm, "r15") end function
 /// Updates push rbp.
 /// @param asm Value supplied for `asm`.
-function push_rbp(asm) return push_reg(asm, "rbp") end function
+function push_rbp(asm)
+  if asm.arch == "arm64" then
+    ac.push_rbp(asm)
+    return ac.sync(asm)
+  end if
+ return push_reg(asm, "rbp") end function
 /// Encode or manage pop rbp in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function pop_rbp(asm) return pop_reg(asm, "rbp") end function
+function pop_rbp(asm)
+  if asm.arch == "arm64" then
+    ac.pop_rbp(asm)
+    return ac.sync(asm)
+  end if
+ return pop_reg(asm, "rbp") end function
 
 /// Encode or manage mov rbp rsp in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function mov_rbp_rsp(asm)
+  if asm.arch == "arm64" then
+    ac.mov_rbp_rsp(asm)
+    return ac.sync(asm)
+  end if
   return mov_r64_r64(asm, "rbp", "rsp")
 end function
 
@@ -1773,6 +2020,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param imm Value supplied for `imm`.
 function mov_r64_imm64(asm, dst, imm)
+  if asm.arch == "arm64" then
+    ac.mov_r64_imm64(asm, dst, imm)
+    return ac.sync(asm)
+  end if
   rd = _rid_any(dst)
   if rd < 0 then return asm end if
   rex_b = (rd >> 3) & 1
@@ -1802,6 +2053,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param imm Value supplied for `imm`.
 function mov_r32_imm32(asm, dst, imm)
+  if asm.arch == "arm64" then
+    ac.mov_r32_imm32(asm, dst, imm)
+    return ac.sync(asm)
+  end if
   rd = _rid_any(dst)
   if rd < 0 then return asm end if
   if rd >= 8 then
@@ -1817,6 +2072,10 @@ end function
 /// @param imm Value supplied for `imm`.
 /// @returns The resulting `struct` value.
 function mov_rax_imm64(asm as struct, imm as int) returns struct
+  if asm.arch == "arm64" then
+    ac.mov_rax_imm64(asm, imm)
+    return ac.sync(asm)
+  end if
   return mov_r64_imm64(asm, "rax", imm)
 end function
 
@@ -1825,6 +2084,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param value Value to process.
 function mov_r64_tagged_int(asm, dst, value)
+  if asm.arch == "arm64" then
+    ac.mov_r64_tagged_int(asm, dst, value)
+    return ac.sync(asm)
+  end if
   // Shifting a compiler-host integer is only exact while the tagged result
   // still fits MiniLang's own signed-61 payload. Split wider results into
   // two u32 halves so minimum/maximum target integers keep every raw bit.
@@ -1850,6 +2113,10 @@ end function
 /// @param hi32 Value supplied for `hi32`.
 /// @param lo32 Value supplied for `lo32`.
 function mov_r64_u64_hi_lo_exact(asm, dst, hi32, lo32)
+  if asm.arch == "arm64" then
+    ac.mov_r64_u64_hi_lo_exact(asm, dst, hi32, lo32)
+    return ac.sync(asm)
+  end if
   rd = _rid_any(dst)
   if rd < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (rd >> 3) & 1, false)
@@ -1872,6 +2139,10 @@ end function
 /// @param imm Value supplied for `imm`.
 /// @returns The resulting `struct` value.
 function mov_rcx_imm32(asm as struct, imm as int) returns struct
+  if asm.arch == "arm64" then
+    ac.mov_rcx_imm32(asm, imm)
+    return ac.sync(asm)
+  end if
   return mov_r32_imm32(asm, "ecx", imm)
 end function
 
@@ -1879,6 +2150,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
 function mov_r8d_imm32(asm, imm)
+  if asm.arch == "arm64" then
+    ac.mov_r8d_imm32(asm, imm)
+    return ac.sync(asm)
+  end if
   return mov_r32_imm32(asm, "r8d", imm)
 end function
 
@@ -1887,6 +2162,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function mov_r64_r64(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.mov_r64_r64(asm, dst, src)
+    return ac.sync(asm)
+  end if
   if dst == src then return asm end if
   rd = _rid_any(dst)
   rs = _rid_any(src)
@@ -1902,6 +2181,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function mov_r32_r32(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.mov_r32_r32(asm, dst, src)
+    return ac.sync(asm)
+  end if
   if dst == src then return asm end if
   rd = _rid_any(dst)
   rs = _rid_any(src)
@@ -1917,6 +2200,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function mov_r8_r8(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.mov_r8_r8(asm, dst, src)
+    return ac.sync(asm)
+  end if
   if dst == src then return asm end if
   rd = _rid_any(dst)
   rs = _rid_any(src)
@@ -1981,32 +2268,61 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function add_r64_imm(asm, reg_name, imm) return _grp1_imm(asm, 64, 0, reg_name, imm) end function
+function add_r64_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.add_r64_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 64, 0, reg_name, imm) end function
 /// Encode or manage sub r64 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function sub_r64_imm(asm, reg_name, imm) return _grp1_imm(asm, 64, 5, reg_name, imm) end function
+function sub_r64_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.sub_r64_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 64, 5, reg_name, imm) end function
 /// Encode or manage and r64 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function and_r64_imm(asm, reg_name, imm) return _grp1_imm(asm, 64, 4, reg_name, imm) end function
+function and_r64_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.and_r64_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 64, 4, reg_name, imm) end function
 /// Encode or manage or r64 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function or_r64_imm(asm, reg_name, imm) return _grp1_imm(asm, 64, 1, reg_name, imm) end function
+function or_r64_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.or_r64_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 64, 1, reg_name, imm) end function
 /// Encode or manage xor r64 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function xor_r64_imm(asm, reg_name, imm) return _grp1_imm(asm, 64, 6, reg_name, imm) end function
+function xor_r64_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.xor_r64_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 64, 6, reg_name, imm) end function
 /// Encode or manage cmp r64 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
 function cmp_r64_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.cmp_r64_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
   if imm == 0 then
     return test_r64_r64(asm, reg_name, reg_name)
   end if
@@ -2018,6 +2334,10 @@ end function
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
 function add_r64_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.add_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
   // Be permissive here: large selfhosted builds occasionally route wider
   // immediates through the compact helper path. Fall back to the generic
   // encoder instead of poisoning the asm builder with an error object.
@@ -2028,6 +2348,10 @@ end function
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
 function sub_r64_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.sub_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
   return sub_r64_imm(asm, reg_name, imm)
 end function
 /// Encode or manage and r64 imm8 in the native x64 assembler.
@@ -2036,6 +2360,10 @@ end function
 /// @param imm Value supplied for `imm`.
 /// @returns The resulting `struct` value.
 function and_r64_imm8(asm as struct, reg_name as string, imm as int) returns struct
+  if asm.arch == "arm64" then
+    ac.and_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
   return and_r64_imm(asm, reg_name, imm)
 end function
 /// Encode or manage or r64 imm8 in the native x64 assembler.
@@ -2044,6 +2372,10 @@ end function
 /// @param imm Value supplied for `imm`.
 /// @returns The resulting `struct` value.
 function or_r64_imm8(asm as struct, reg_name as string, imm as int) returns struct
+  if asm.arch == "arm64" then
+    ac.or_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
   return or_r64_imm(asm, reg_name, imm)
 end function
 /// Encode or manage xor r64 imm8 in the native x64 assembler.
@@ -2051,6 +2383,10 @@ end function
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
 function xor_r64_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.xor_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
   return xor_r64_imm(asm, reg_name, imm)
 end function
 /// Encode or manage cmp r64 imm8 in the native x64 assembler.
@@ -2059,6 +2395,10 @@ end function
 /// @param imm Value supplied for `imm`.
 /// @returns The resulting `struct` value.
 function cmp_r64_imm8(asm as struct, reg_name as string, imm as int) returns struct
+  if asm.arch == "arm64" then
+    ac.cmp_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
   return cmp_r64_imm(asm, reg_name, imm)
 end function
 
@@ -2066,32 +2406,61 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function add_r32_imm(asm, reg_name, imm) return _grp1_imm(asm, 32, 0, reg_name, imm) end function
+function add_r32_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.add_r32_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 32, 0, reg_name, imm) end function
 /// Encode or manage sub r32 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function sub_r32_imm(asm, reg_name, imm) return _grp1_imm(asm, 32, 5, reg_name, imm) end function
+function sub_r32_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.sub_r32_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 32, 5, reg_name, imm) end function
 /// Encode or manage and r32 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function and_r32_imm(asm, reg_name, imm) return _grp1_imm(asm, 32, 4, reg_name, imm) end function
+function and_r32_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.and_r32_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 32, 4, reg_name, imm) end function
 /// Encode or manage or r32 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function or_r32_imm(asm, reg_name, imm) return _grp1_imm(asm, 32, 1, reg_name, imm) end function
+function or_r32_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.or_r32_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 32, 1, reg_name, imm) end function
 /// Encode or manage xor r32 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function xor_r32_imm(asm, reg_name, imm) return _grp1_imm(asm, 32, 6, reg_name, imm) end function
+function xor_r32_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.xor_r32_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_imm(asm, 32, 6, reg_name, imm) end function
 /// Encode or manage cmp r32 imm in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
 function cmp_r32_imm(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.cmp_r32_imm(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
   if imm == 0 then
     return test_r32_r32(asm, reg_name, reg_name)
   end if
@@ -2101,12 +2470,22 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function cmp_r32_imm32(asm, reg_name, imm) return cmp_r32_imm(asm, reg_name, imm) end function
+function cmp_r32_imm32(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.cmp_r32_imm32(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return cmp_r32_imm(asm, reg_name, imm) end function
 /// Encode or manage cmp r64 imm32 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function cmp_r64_imm32(asm, reg_name, imm) return cmp_r64_imm(asm, reg_name, imm) end function
+function cmp_r64_imm32(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.cmp_r64_imm32(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return cmp_r64_imm(asm, reg_name, imm) end function
 
 /// Encode or manage emit bin rr in the native x64 assembler.
 /// @internal
@@ -2124,78 +2503,153 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function add_r64_r64(asm, dst, src) return _emit_bin_rr(asm, 0x03, dst, src, 1) end function
+function add_r64_r64(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.add_r64_r64(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x03, dst, src, 1) end function
 /// Encode or manage sub r64 r64 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function sub_r64_r64(asm, dst, src) return _emit_bin_rr(asm, 0x2B, dst, src, 1) end function
+function sub_r64_r64(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.sub_r64_r64(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x2B, dst, src, 1) end function
 /// Updates add r32 r32.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function add_r32_r32(asm, dst, src) return _emit_bin_rr(asm, 0x03, dst, src, 0) end function
+function add_r32_r32(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.add_r32_r32(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x03, dst, src, 0) end function
 /// Encode or manage sub r32 r32 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function sub_r32_r32(asm, dst, src) return _emit_bin_rr(asm, 0x2B, dst, src, 0) end function
+function sub_r32_r32(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.sub_r32_r32(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x2B, dst, src, 0) end function
 /// Encode or manage xor r64 r64 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function xor_r64_r64(asm, dst, src) return _emit_bin_rr(asm, 0x33, dst, src, 1) end function
+function xor_r64_r64(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.xor_r64_r64(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x33, dst, src, 1) end function
 /// Encode or manage xor r32 r32 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function xor_r32_r32(asm, dst, src) return _emit_bin_rr(asm, 0x33, dst, src, 0) end function
+function xor_r32_r32(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.xor_r32_r32(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x33, dst, src, 0) end function
 /// Encode or manage and r64 r64 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function and_r64_r64(asm, dst, src) return _emit_bin_rr(asm, 0x23, dst, src, 1) end function
+function and_r64_r64(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.and_r64_r64(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x23, dst, src, 1) end function
 /// Encode or manage and r32 r32 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function and_r32_r32(asm, dst, src) return _emit_bin_rr(asm, 0x23, dst, src, 0) end function
+function and_r32_r32(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.and_r32_r32(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x23, dst, src, 0) end function
 /// Encode or manage or r64 r64 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function or_r64_r64(asm, dst, src) return _emit_bin_rr(asm, 0x0B, dst, src, 1) end function
+function or_r64_r64(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.or_r64_r64(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x0B, dst, src, 1) end function
 /// Encode or manage or r32 r32 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function or_r32_r32(asm, dst, src) return _emit_bin_rr(asm, 0x0B, dst, src, 0) end function
+function or_r32_r32(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.or_r32_r32(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x0B, dst, src, 0) end function
 /// Encode or manage and r8 r8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function and_r8_r8(asm, dst, src) return _emit_bin_rr(asm, 0x22, dst, src, 0) end function
+function and_r8_r8(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.and_r8_r8(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x22, dst, src, 0) end function
 /// Encode or manage or r8 r8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
-function or_r8_r8(asm, dst, src) return _emit_bin_rr(asm, 0x0A, dst, src, 0) end function
+function or_r8_r8(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.or_r8_r8(asm, dst, src)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x0A, dst, src, 0) end function
 
 /// Encode or manage cmp r64 r64 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param left Left input value.
 /// @param right Right input value.
-function cmp_r64_r64(asm, left, right) return _emit_bin_rr(asm, 0x3B, left, right, 1) end function
+function cmp_r64_r64(asm, left, right)
+  if asm.arch == "arm64" then
+    ac.cmp_r64_r64(asm, left, right)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x3B, left, right, 1) end function
 /// Encode or manage cmp r32 r32 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param left Left input value.
 /// @param right Right input value.
-function cmp_r32_r32(asm, left, right) return _emit_bin_rr(asm, 0x3B, left, right, 0) end function
+function cmp_r32_r32(asm, left, right)
+  if asm.arch == "arm64" then
+    ac.cmp_r32_r32(asm, left, right)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x3B, left, right, 0) end function
 /// Encode or manage test r64 r64 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param left Left input value.
 /// @param right Right input value.
-function test_r64_r64(asm, left, right) return _emit_bin_rr(asm, 0x85, left, right, 1) end function
+function test_r64_r64(asm, left, right)
+  if asm.arch == "arm64" then
+    ac.test_r64_r64(asm, left, right)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x85, left, right, 1) end function
 
 /// Emit a conditional move used by typed symbolic inline asm.
 /// @param asm Native assembler state.
@@ -2203,6 +2657,10 @@ function test_r64_r64(asm, left, right) return _emit_bin_rr(asm, 0x85, left, rig
 /// @param dst Destination 64-bit register.
 /// @param src Source 64-bit register.
 function cmovcc_r64_r64(asm, cc, dst, src)
+  if asm.arch == "arm64" then
+    ac.cmovcc_r64_r64(asm, cc, dst, src)
+    return ac.sync(asm)
+  end if
   opcode = -1
   if cc == "e" then opcode = 0x44 end if
   if cc == "ne" then opcode = 0x45 end if
@@ -2221,13 +2679,22 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param left Left input value.
 /// @param right Right input value.
-function test_r32_r32(asm, left, right) return _emit_bin_rr(asm, 0x85, left, right, 0) end function
+function test_r32_r32(asm, left, right)
+  if asm.arch == "arm64" then
+    ac.test_r32_r32(asm, left, right)
+    return ac.sync(asm)
+  end if
+ return _emit_bin_rr(asm, 0x85, left, right, 0) end function
 
 /// Encode or manage test r8 r8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param left Left input value.
 /// @param right Right input value.
 function test_r8_r8(asm, left, right)
+  if asm.arch == "arm64" then
+    ac.test_r8_r8(asm, left, right)
+    return ac.sync(asm)
+  end if
   if _is_r8_name(left) == false or _is_r8_name(right) == false then return error(1, "test_r8_r8 requires 8-bit regs") end if
   aa = _rid_any(left)
   bb = _rid_any(right)
@@ -2243,6 +2710,10 @@ end function
 /// @param cc Value supplied for `cc`.
 /// @param dst8 Value supplied for `dst8`.
 function setcc_r8(asm, cc, dst8)
+  if asm.arch == "arm64" then
+    ac.setcc_r8(asm, dst8, cc)
+    return ac.sync(asm)
+  end if
   op = -1
   if cc == "e" or cc == "z" then op = 0x94 end if
   if cc == "ne" or cc == "nz" then op = 0x95 end if
@@ -2276,6 +2747,10 @@ end function
 /// @param cc Value supplied for `cc`.
 /// @returns The resulting `struct` value.
 function setcc_al(asm as struct, cc as string) returns struct
+  if asm.arch == "arm64" then
+    ac.setcc_al(asm, cc)
+    return ac.sync(asm)
+  end if
   return setcc_r8(asm, cc, "al")
 end function
 
@@ -2284,6 +2759,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src8 Value supplied for `src8`.
 function movzx_r32_r8(asm, dst, src8)
+  if asm.arch == "arm64" then
+    ac.movzx_r32_r8(asm, dst, src8)
+    return ac.sync(asm)
+  end if
   if _is_r32_name(dst) == false or _is_r8_name(src8) == false then return error(1, "movzx_r32_r8 requires (r32, r8)") end if
   rd = _rid_any(dst)
   rs = _rid_any(src8)
@@ -2299,53 +2778,122 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @returns The resulting `struct` value.
 function movzx_eax_al(asm as struct) returns struct
+  if asm.arch == "arm64" then
+    ac.movzx_eax_al(asm)
+    return ac.sync(asm)
+  end if
   return movzx_r32_r8(asm, "eax", "al")
 end function
 
 /// Encode or manage mov rbx rax in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function mov_rbx_rax(asm) return mov_r64_r64(asm, "rbx", "rax") end function
+function mov_rbx_rax(asm)
+  if asm.arch == "arm64" then
+    ac.mov_rbx_rax(asm)
+    return ac.sync(asm)
+  end if
+ return mov_r64_r64(asm, "rbx", "rax") end function
 /// Encode or manage mov rcx rbx in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function mov_rcx_rbx(asm) return mov_r64_r64(asm, "rcx", "rbx") end function
+function mov_rcx_rbx(asm)
+  if asm.arch == "arm64" then
+    ac.mov_rcx_rbx(asm)
+    return ac.sync(asm)
+  end if
+ return mov_r64_r64(asm, "rcx", "rbx") end function
 /// Encode or manage mov rdx rax in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function mov_rdx_rax(asm) return mov_r64_r64(asm, "rdx", "rax") end function
+function mov_rdx_rax(asm)
+  if asm.arch == "arm64" then
+    ac.mov_rdx_rax(asm)
+    return ac.sync(asm)
+  end if
+ return mov_r64_r64(asm, "rdx", "rax") end function
 /// Encode or manage mov r10 rax in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function mov_r10_rax(asm) return mov_r64_r64(asm, "r10", "rax") end function
+function mov_r10_rax(asm)
+  if asm.arch == "arm64" then
+    ac.mov_r10_rax(asm)
+    return ac.sync(asm)
+  end if
+ return mov_r64_r64(asm, "r10", "rax") end function
 /// Encode or manage mov r11 rax in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function mov_r11_rax(asm) return mov_r64_r64(asm, "r11", "rax") end function
+function mov_r11_rax(asm)
+  if asm.arch == "arm64" then
+    ac.mov_r11_rax(asm)
+    return ac.sync(asm)
+  end if
+ return mov_r64_r64(asm, "r11", "rax") end function
 /// Encode or manage mov rax r10 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function mov_rax_r10(asm) return mov_r64_r64(asm, "rax", "r10") end function
+function mov_rax_r10(asm)
+  if asm.arch == "arm64" then
+    ac.mov_rax_r10(asm)
+    return ac.sync(asm)
+  end if
+ return mov_r64_r64(asm, "rax", "r10") end function
 /// Encode or manage mov rax r11 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function mov_rax_r11(asm) return mov_r64_r64(asm, "rax", "r11") end function
+function mov_rax_r11(asm)
+  if asm.arch == "arm64" then
+    ac.mov_rax_r11(asm)
+    return ac.sync(asm)
+  end if
+ return mov_r64_r64(asm, "rax", "r11") end function
 
 /// Updates add rax r10.
 /// @param asm Value supplied for `asm`.
-function add_rax_r10(asm) return add_r64_r64(asm, "rax", "r10") end function
+function add_rax_r10(asm)
+  if asm.arch == "arm64" then
+    ac.add_rax_r10(asm)
+    return ac.sync(asm)
+  end if
+ return add_r64_r64(asm, "rax", "r10") end function
 /// Encode or manage sub rax r11 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
-function sub_rax_r11(asm) return sub_r64_r64(asm, "rax", "r11") end function
+function sub_rax_r11(asm)
+  if asm.arch == "arm64" then
+    ac.sub_rax_r11(asm)
+    return ac.sync(asm)
+  end if
+ return sub_r64_r64(asm, "rax", "r11") end function
 /// Updates add rax imm8.
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
-function add_rax_imm8(asm, imm) return add_r64_imm8(asm, "rax", imm) end function
+function add_rax_imm8(asm, imm)
+  if asm.arch == "arm64" then
+    ac.add_rax_imm8(asm, imm)
+    return ac.sync(asm)
+  end if
+ return add_r64_imm8(asm, "rax", imm) end function
 /// Encode or manage sub rax imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
-function sub_rax_imm8(asm, imm) return sub_r64_imm8(asm, "rax", imm) end function
+function sub_rax_imm8(asm, imm)
+  if asm.arch == "arm64" then
+    ac.sub_rax_imm8(asm, imm)
+    return ac.sync(asm)
+  end if
+ return sub_r64_imm8(asm, "rax", imm) end function
 /// Encode or manage and rax imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
-function and_rax_imm8(asm, imm) return and_r64_imm8(asm, "rax", imm) end function
+function and_rax_imm8(asm, imm)
+  if asm.arch == "arm64" then
+    ac.and_rax_imm8(asm, imm)
+    return ac.sync(asm)
+  end if
+ return and_r64_imm8(asm, "rax", imm) end function
 /// Encode or manage or rax imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
-function or_rax_imm8(asm, imm) return or_r64_imm8(asm, "rax", imm) end function
+function or_rax_imm8(asm, imm)
+  if asm.arch == "arm64" then
+    ac.or_rax_imm8(asm, imm)
+    return ac.sync(asm)
+  end if
+ return or_r64_imm8(asm, "rax", imm) end function
 
 /// Encode or manage emit shift imm8 in the native x64 assembler.
 /// @internal
@@ -2369,58 +2917,112 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function shl_r64_imm8(asm, reg_name, imm) return _emit_shift_imm8(asm, 4, reg_name, imm, 1) end function
+function shl_r64_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.shl_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _emit_shift_imm8(asm, 4, reg_name, imm, 1) end function
 
 /// Rotate a 64-bit register left by an immediate count.
 /// @param asm Native assembler state.
 /// @param reg_name Register to rotate.
 /// @param imm Immediate rotation count.
-function rol_r64_imm8(asm, reg_name, imm) return _emit_shift_imm8(asm, 0, reg_name, imm, 1) end function
+function rol_r64_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.rol_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _emit_shift_imm8(asm, 0, reg_name, imm, 1) end function
 
 /// Rotate a 64-bit register right by an immediate count.
 /// @param asm Native assembler state.
 /// @param reg_name Register to rotate.
 /// @param imm Immediate rotation count.
-function ror_r64_imm8(asm, reg_name, imm) return _emit_shift_imm8(asm, 1, reg_name, imm, 1) end function
+function ror_r64_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.ror_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _emit_shift_imm8(asm, 1, reg_name, imm, 1) end function
 /// Encode or manage shr r64 imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function shr_r64_imm8(asm, reg_name, imm) return _emit_shift_imm8(asm, 5, reg_name, imm, 1) end function
+function shr_r64_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.shr_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _emit_shift_imm8(asm, 5, reg_name, imm, 1) end function
 /// Encode or manage sar r64 imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function sar_r64_imm8(asm, reg_name, imm) return _emit_shift_imm8(asm, 7, reg_name, imm, 1) end function
+function sar_r64_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.sar_r64_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _emit_shift_imm8(asm, 7, reg_name, imm, 1) end function
 /// Encode or manage shl r32 imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function shl_r32_imm8(asm, reg_name, imm) return _emit_shift_imm8(asm, 4, reg_name, imm, 0) end function
+function shl_r32_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.shl_r32_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _emit_shift_imm8(asm, 4, reg_name, imm, 0) end function
 /// Encode or manage sar r32 imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function sar_r32_imm8(asm, reg_name, imm) return _emit_shift_imm8(asm, 7, reg_name, imm, 0) end function
+function sar_r32_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.sar_r32_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _emit_shift_imm8(asm, 7, reg_name, imm, 0) end function
 /// Encode or manage shr r32 imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
-function shr_r32_imm8(asm, reg_name, imm) return _emit_shift_imm8(asm, 5, reg_name, imm, 0) end function
+function shr_r32_imm8(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.shr_r32_imm8(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
+ return _emit_shift_imm8(asm, 5, reg_name, imm, 0) end function
 
 /// Encode or manage sar rax imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
-function sar_rax_imm8(asm, imm) return sar_r64_imm8(asm, "rax", imm) end function
+function sar_rax_imm8(asm, imm)
+  if asm.arch == "arm64" then
+    ac.sar_rax_imm8(asm, imm)
+    return ac.sync(asm)
+  end if
+ return sar_r64_imm8(asm, "rax", imm) end function
 /// Encode or manage shl rax imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
-function shl_rax_imm8(asm, imm) return shl_r64_imm8(asm, "rax", imm) end function
+function shl_rax_imm8(asm, imm)
+  if asm.arch == "arm64" then
+    ac.shl_rax_imm8(asm, imm)
+    return ac.sync(asm)
+  end if
+ return shl_r64_imm8(asm, "rax", imm) end function
 
 /// Encode or manage neg r64 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function neg_r64(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.neg_r64(asm, reg_name)
+    return ac.sync(asm)
+  end if
   rd = _rid_any(reg_name)
   if rd < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (rd >> 3) & 1, false)
@@ -2432,12 +3034,20 @@ end function
 /// Encode or manage neg rax in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function neg_rax(asm)
+  if asm.arch == "arm64" then
+    ac.neg_rax(asm)
+    return ac.sync(asm)
+  end if
   return neg_r64(asm, "rax")
 end function
 
 /// Encode or manage cmp rax r10 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function cmp_rax_r10(asm)
+  if asm.arch == "arm64" then
+    ac.cmp_rax_r10(asm)
+    return ac.sync(asm)
+  end if
   return cmp_r64_r64(asm, "rax", "r10")
 end function
 
@@ -2446,6 +3056,10 @@ end function
 /// @param imm Value supplied for `imm`.
 /// @returns The resulting `struct` value.
 function cmp_rax_imm8(asm as struct, imm as int) returns struct
+  if asm.arch == "arm64" then
+    ac.cmp_rax_imm8(asm, imm)
+    return ac.sync(asm)
+  end if
   return cmp_r64_imm8(asm, "rax", imm)
 end function
 
@@ -2453,6 +3067,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
 function cmp_rax_imm32(asm, imm)
+  if asm.arch == "arm64" then
+    ac.cmp_rax_imm32(asm, imm)
+    return ac.sync(asm)
+  end if
   return cmp_r64_imm(asm, "rax", imm)
 end function
 
@@ -2460,6 +3078,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
 function test_rax_imm32(asm, imm)
+  if asm.arch == "arm64" then
+    ac.test_rax_imm32(asm, imm)
+    return ac.sync(asm)
+  end if
   // Keep the compatibility alias on the same canonical encoding path.
   return test_r64_imm32(asm, "rax", imm)
 end function
@@ -2467,12 +3089,20 @@ end function
 /// Encode or manage xor ecx ecx in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function xor_ecx_ecx(asm)
+  if asm.arch == "arm64" then
+    ac.xor_ecx_ecx(asm)
+    return ac.sync(asm)
+  end if
   return xor_r32_r32(asm, "ecx", "ecx")
 end function
 
 /// Encode or manage xor eax eax in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function xor_eax_eax(asm)
+  if asm.arch == "arm64" then
+    ac.xor_eax_eax(asm)
+    return ac.sync(asm)
+  end if
   return xor_r32_r32(asm, "eax", "eax")
 end function
 
@@ -2480,6 +3110,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
 function add_rcx_imm8(asm, imm)
+  if asm.arch == "arm64" then
+    ac.add_rcx_imm8(asm, imm)
+    return ac.sync(asm)
+  end if
   return add_r64_imm8(asm, "rcx", imm)
 end function
 
@@ -2487,6 +3121,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
 function add_rcx_imm32(asm, imm)
+  if asm.arch == "arm64" then
+    ac.add_rcx_imm32(asm, imm)
+    return ac.sync(asm)
+  end if
   return add_r64_imm(asm, "rcx", imm)
 end function
 
@@ -2526,6 +3164,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function mov_r64_membase_disp(asm, dst, base, disp)
+  if asm.arch == "arm64" then
+    ac.mov_r64_membase_disp(asm, dst, base, disp)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   b = _rid_any(base)
   if d < 0 or b < 0 then return asm end if
@@ -2543,6 +3185,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src Value supplied for `src`.
 function mov_membase_disp_r64(asm, base, disp, src)
+  if asm.arch == "arm64" then
+    ac.mov_membase_disp_r64(asm, base, disp, src)
+    return ac.sync(asm)
+  end if
   sreg = _rid_any(src)
   b = _rid_any(base)
   if sreg < 0 or b < 0 then return asm end if
@@ -2560,6 +3206,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function mov_r32_membase_disp(asm, dst, base, disp)
+  if asm.arch == "arm64" then
+    ac.mov_r32_membase_disp(asm, dst, base, disp)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   b = _rid_any(base)
   if d < 0 or b < 0 then return asm end if
@@ -2577,6 +3227,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src Value supplied for `src`.
 function mov_membase_disp_r32(asm, base, disp, src)
+  if asm.arch == "arm64" then
+    ac.mov_membase_disp_r32(asm, base, disp, src)
+    return ac.sync(asm)
+  end if
   sreg = _rid_any(src)
   b = _rid_any(base)
   if sreg < 0 or b < 0 then return asm end if
@@ -2589,6 +3243,10 @@ function mov_membase_disp_r32(asm, base, disp, src)
 end function
 
 function mov_r16_membase_disp(asm, dst, base, disp)
+  if asm.arch == "arm64" then
+    ac.mov_r16_membase_disp(asm, dst, base, disp)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   b = _rid_any(base)
   if d < 0 or b < 0 then return asm end if
@@ -2599,6 +3257,10 @@ function mov_r16_membase_disp(asm, dst, base, disp)
 end function
 
 function mov_membase_disp_r16(asm, base, disp, src)
+  if asm.arch == "arm64" then
+    ac.mov_membase_disp_r16(asm, base, disp, src)
+    return ac.sync(asm)
+  end if
   sreg = _rid_any(src)
   b = _rid_any(base)
   if sreg < 0 or b < 0 then return asm end if
@@ -2614,6 +3276,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src Value supplied for `src`.
 function lock_cmpxchg_membase_disp_r32(asm, base, disp, src)
+  if asm.arch == "arm64" then
+    ac.lock_cmpxchg_membase_disp_r32(asm, base, disp, src)
+    return ac.sync(asm)
+  end if
   sreg = _rid_any(src)
   b = _rid_any(base)
   if sreg < 0 or b < 0 then return asm end if
@@ -2633,6 +3299,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src Value supplied for `src`.
 function lock_cmpxchg_membase_disp_r64(asm, base, disp, src)
+  if asm.arch == "arm64" then
+    ac.lock_cmpxchg_membase_disp_r64(asm, base, disp, src)
+    return ac.sync(asm)
+  end if
   // CMPXCHG implicitly compares RAX with the qword destination and returns the
   // observed destination in RAX when the exchange does not occur.
   sreg = _rid_any(src)
@@ -2654,6 +3324,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function mov_r8_membase_disp(asm, dst, base, disp)
+  if asm.arch == "arm64" then
+    ac.mov_r8_membase_disp(asm, dst, base, disp)
+    return ac.sync(asm)
+  end if
   if _is_r8_name(dst) == false then return error(1, "mov_r8_membase_disp requires an 8-bit dst register") end if
   d = _rid_any(dst)
   b = _rid_any(base)
@@ -2673,6 +3347,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src Value supplied for `src`.
 function mov_membase_disp_r8(asm, base, disp, src)
+  if asm.arch == "arm64" then
+    ac.mov_membase_disp_r8(asm, base, disp, src)
+    return ac.sync(asm)
+  end if
   if _is_r8_name(src) == false then return error(1, "mov_membase_disp_r8 requires an 8-bit src register") end if
   sreg = _rid_any(src)
   b = _rid_any(base)
@@ -2693,6 +3371,10 @@ end function
 /// @param imm Value supplied for `imm`.
 /// @param qword Value supplied for `qword`.
 function mov_membase_disp_imm32(asm, base, disp, imm, qword)
+  if asm.arch == "arm64" then
+    ac.mov_membase_disp_imm32(asm, base, disp, imm, qword)
+    return ac.sync(asm)
+  end if
   b = _rid_any(base)
   if b < 0 then return asm end if
   w = 0
@@ -2710,6 +3392,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param imm Value supplied for `imm`.
 function mov_membase_disp_imm8(asm, base, disp, imm)
+  if asm.arch == "arm64" then
+    ac.mov_membase_disp_imm8(asm, base, disp, imm)
+    return ac.sync(asm)
+  end if
   b = _rid_any(base)
   if b < 0 then return asm end if
   asm = _emit_rex(asm, 0, 0, 0, (b >> 3) & 1, false)
@@ -2725,6 +3411,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function lea_r64_membase_disp(asm, dst, base, disp)
+  if asm.arch == "arm64" then
+    ac.lea_r64_membase_disp(asm, dst, base, disp)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   b = _rid_any(base)
   if d < 0 or b < 0 then return asm end if
@@ -2740,6 +3430,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param disp Value supplied for `disp`.
 function mov_rax_rsp_disp8(asm, disp)
+  if asm.arch == "arm64" then
+    ac.mov_rax_rsp_disp8(asm, disp)
+    return ac.sync(asm)
+  end if
   return mov_r64_membase_disp(asm, "rax", "rsp", disp)
 end function
 
@@ -2747,6 +3441,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param disp Value supplied for `disp`.
 function mov_rsp_disp8_rax(asm, disp)
+  if asm.arch == "arm64" then
+    ac.mov_rsp_disp8_rax(asm, disp)
+    return ac.sync(asm)
+  end if
   return mov_membase_disp_r64(asm, "rsp", disp, "rax")
 end function
 
@@ -2755,6 +3453,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @returns The resulting `struct` value.
 function mov_rax_rsp_disp32(asm as struct, disp as int) returns struct
+  if asm.arch == "arm64" then
+    ac.mov_rax_rsp_disp32(asm, disp)
+    return ac.sync(asm)
+  end if
   return mov_r64_membase_disp(asm, "rax", "rsp", disp)
 end function
 
@@ -2763,6 +3465,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @returns The resulting `struct` value.
 function mov_rsp_disp32_rax(asm as struct, disp as int) returns struct
+  if asm.arch == "arm64" then
+    ac.mov_rsp_disp32_rax(asm, disp)
+    return ac.sync(asm)
+  end if
   return mov_membase_disp_r64(asm, "rsp", disp, "rax")
 end function
 
@@ -2788,33 +3494,62 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg8 Value supplied for `reg8`.
 /// @param imm Value supplied for `imm`.
-function and_r8_imm8(asm, reg8, imm) return _grp1_r8_imm8(asm, 4, reg8, imm) end function
+function and_r8_imm8(asm, reg8, imm)
+  if asm.arch == "arm64" then
+    ac.and_r8_imm8(asm, reg8, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_r8_imm8(asm, 4, reg8, imm) end function
 /// Encode or manage or r8 imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg8 Value supplied for `reg8`.
 /// @param imm Value supplied for `imm`.
-function or_r8_imm8(asm, reg8, imm) return _grp1_r8_imm8(asm, 1, reg8, imm) end function
+function or_r8_imm8(asm, reg8, imm)
+  if asm.arch == "arm64" then
+    ac.or_r8_imm8(asm, reg8, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_r8_imm8(asm, 1, reg8, imm) end function
 /// Encode or manage xor r8 imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg8 Value supplied for `reg8`.
 /// @param imm Value supplied for `imm`.
-function xor_r8_imm8(asm, reg8, imm) return _grp1_r8_imm8(asm, 6, reg8, imm) end function
+function xor_r8_imm8(asm, reg8, imm)
+  if asm.arch == "arm64" then
+    ac.xor_r8_imm8(asm, reg8, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_r8_imm8(asm, 6, reg8, imm) end function
 /// Updates add r8 imm8.
 /// @param asm Value supplied for `asm`.
 /// @param reg8 Value supplied for `reg8`.
 /// @param imm Value supplied for `imm`.
-function add_r8_imm8(asm, reg8, imm) return _grp1_r8_imm8(asm, 0, reg8, imm) end function
+function add_r8_imm8(asm, reg8, imm)
+  if asm.arch == "arm64" then
+    ac.add_r8_imm8(asm, reg8, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_r8_imm8(asm, 0, reg8, imm) end function
 /// Encode or manage sub r8 imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg8 Value supplied for `reg8`.
 /// @param imm Value supplied for `imm`.
-function sub_r8_imm8(asm, reg8, imm) return _grp1_r8_imm8(asm, 5, reg8, imm) end function
+function sub_r8_imm8(asm, reg8, imm)
+  if asm.arch == "arm64" then
+    ac.sub_r8_imm8(asm, reg8, imm)
+    return ac.sync(asm)
+  end if
+ return _grp1_r8_imm8(asm, 5, reg8, imm) end function
 
 /// Encode or manage cmp r8 imm8 in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param reg8 Value supplied for `reg8`.
 /// @param imm Value supplied for `imm`.
 function cmp_r8_imm8(asm, reg8, imm)
+  if asm.arch == "arm64" then
+    ac.cmp_r8_imm8(asm, reg8, imm)
+    return ac.sync(asm)
+  end if
   if imm == 0 then
     return test_r8_r8(asm, reg8, reg8)
   end if
@@ -2826,6 +3561,10 @@ end function
 /// @param reg_name Value supplied for `reg_name`.
 /// @param imm Value supplied for `imm`.
 function test_r64_imm32(asm, reg_name, imm)
+  if asm.arch == "arm64" then
+    ac.test_r64_imm32(asm, reg_name, imm)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (r >> 3) & 1, false)
@@ -2846,6 +3585,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function cmp_r8_membase_disp(asm, reg8, base, disp)
+  if asm.arch == "arm64" then
+    ac.cmp_r8_membase_disp(asm, reg8, base, disp)
+    return ac.sync(asm)
+  end if
   if _is_r8_name(reg8) == false then return error(1, "cmp_r8_membase_disp requires an 8-bit reg") end if
   r = _rid_any(reg8)
   b = _rid_any(base)
@@ -2865,6 +3608,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param imm Value supplied for `imm`.
 function cmp_membase_disp_imm8(asm, base, disp, imm)
+  if asm.arch == "arm64" then
+    ac.cmp_membase_disp_imm8(asm, base, disp, imm)
+    return ac.sync(asm)
+  end if
   b = _rid_any(base)
   if b < 0 then return asm end if
   asm = _emit_rex(asm, 0, 0, 0, (b >> 3) & 1, false)
@@ -2880,6 +3627,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function movzx_r32_membase_disp(asm, dst32, base, disp)
+  if asm.arch == "arm64" then
+    ac.movzx_r32_membase_disp(asm, dst32, base, disp)
+    return ac.sync(asm)
+  end if
   if _is_r32_name(dst32) == false then return error(1, "movzx_r32_membase_disp requires 32-bit dst") end if
   d = _rid_any(dst32)
   b = _rid_any(base)
@@ -2898,6 +3649,10 @@ end function
 /// @param dst32 Value supplied for `dst32`.
 /// @param src32 Value supplied for `src32`.
 function bsf_r32_r32(asm, dst32, src32)
+  if asm.arch == "arm64" then
+    ac.bsf_r32_r32(asm, dst32, src32)
+    return ac.sync(asm)
+  end if
   if _is_r32_name(dst32) == false or _is_r32_name(src32) == false then return error(1, "bsf_r32_r32 requires (r32, r32)") end if
   d = _rid_any(dst32)
   s = _rid_any(src32)
@@ -2917,6 +3672,10 @@ end function
 /// @param dst32 Value supplied for `dst32`.
 /// @param src32 Value supplied for `src32`.
 function bsr_r32_r32(asm, dst32, src32)
+  if asm.arch == "arm64" then
+    ac.bsr_r32_r32(asm, dst32, src32)
+    return ac.sync(asm)
+  end if
   if _is_r32_name(dst32) == false or _is_r32_name(src32) == false then return error(1, "bsr_r32_r32 requires (r32, r32)") end if
   d = _rid_any(dst32)
   s = _rid_any(src32)
@@ -2936,6 +3695,10 @@ end function
 /// @param dst Destination 64-bit register.
 /// @param src Nonzero source 64-bit register.
 function bsf_r64_r64(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.bsf_r64_r64(asm, dst, src)
+    return ac.sync(asm)
+  end if
   if _is_r64_name(dst) == false or _is_r64_name(src) == false then return error(1, "bsf_r64_r64 requires (r64, r64)") end if
   d = _rid_any(dst)
   s = _rid_any(src)
@@ -2951,6 +3714,10 @@ end function
 /// @param dst Destination 64-bit register.
 /// @param src Nonzero source 64-bit register.
 function bsr_r64_r64(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.bsr_r64_r64(asm, dst, src)
+    return ac.sync(asm)
+  end if
   if _is_r64_name(dst) == false or _is_r64_name(src) == false then return error(1, "bsr_r64_r64 requires (r64, r64)") end if
   d = _rid_any(dst)
   s = _rid_any(src)
@@ -2967,6 +3734,10 @@ end function
 /// @param src XMM second source.
 /// @param imm Qword selector (bits 0 and 4), an unsigned byte.
 function pclmulqdq_xmm_xmm_imm8(asm, dst, src, imm)
+  if asm.arch == "arm64" then
+    ac.pclmulqdq_xmm_xmm_imm8(asm, dst, src, imm)
+    return ac.sync(asm)
+  end if
   if imm < 0 or imm > 255 then return error(1, "PCLMULQDQ selector must fit imm8") end if
   d = _xmm_id(dst)
   s = _xmm_id(src)
@@ -2986,6 +3757,10 @@ end function
 /// @param dst XMM destination and first source.
 /// @param src XMM second source.
 function pand_xmm_xmm(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.pand_xmm_xmm(asm, dst, src)
+    return ac.sync(asm)
+  end if
   d = _xmm_id(dst)
   s = _xmm_id(src)
   if d < 0 or s < 0 then return error(1, "PAND requires XMM registers") end if
@@ -3002,6 +3777,10 @@ end function
 /// @param dst XMM register to shift.
 /// @param imm Unsigned byte count (16 or more clears the vector).
 function psrldq_xmm_imm8(asm, dst, imm)
+  if asm.arch == "arm64" then
+    ac.psrldq_xmm_imm8(asm, dst, imm)
+    return ac.sync(asm)
+  end if
   if imm < 0 or imm > 255 then return error(1, "psrldq count must fit imm8") end if
   d = _xmm_id(dst)
   if d < 0 then return error(1, "psrldq requires an XMM register") end if
@@ -3019,6 +3798,10 @@ end function
 /// @param dst XMM register to shift.
 /// @param imm Unsigned byte count (16 or more clears the vector).
 function pslldq_xmm_imm8(asm, dst, imm)
+  if asm.arch == "arm64" then
+    ac.pslldq_xmm_imm8(asm, dst, imm)
+    return ac.sync(asm)
+  end if
   if imm < 0 or imm > 255 then return error(1, "pslldq count must fit imm8") end if
   d = _xmm_id(dst)
   if d < 0 then return error(1, "pslldq requires an XMM register") end if
@@ -3037,6 +3820,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function crc32_r64_membase_disp(asm, dst64, base, disp)
+  if asm.arch == "arm64" then
+    ac.crc32_r64_membase_disp(asm, dst64, base, disp)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst64)
   b = _rid_any(base)
   if d < 0 or b < 0 then return asm end if
@@ -3055,6 +3842,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function crc32_r32_membase_disp8(asm, dst32, base, disp)
+  if asm.arch == "arm64" then
+    ac.crc32_r32_membase_disp8(asm, dst32, base, disp)
+    return ac.sync(asm)
+  end if
   if _is_r32_name(dst32) == false then return error(1, "crc32_r32_membase_disp8 requires a 32-bit destination") end if
   d = _rid_any(dst32)
   b = _rid_any(base)
@@ -3072,6 +3863,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function inc_r64(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.inc_r64(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (r >> 3) & 1, false)
@@ -3084,6 +3879,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function dec_r64(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.dec_r64(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (r >> 3) & 1, false)
@@ -3096,6 +3895,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function inc_r32(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.inc_r32(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 0, 0, 0, (r >> 3) & 1, false)
@@ -3108,6 +3911,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function dec_r32(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.dec_r32(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 0, 0, 0, (r >> 3) & 1, false)
@@ -3121,6 +3928,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function inc_membase_disp_qword(asm, base, disp)
+  if asm.arch == "arm64" then
+    ac.inc_membase_disp_qword(asm, base, disp)
+    return ac.sync(asm)
+  end if
   b = _rid_any(base)
   if b < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (b >> 3) & 1, false)
@@ -3134,6 +3945,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function dec_membase_disp_qword(asm, base, disp)
+  if asm.arch == "arm64" then
+    ac.dec_membase_disp_qword(asm, base, disp)
+    return ac.sync(asm)
+  end if
   b = _rid_any(base)
   if b < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (b >> 3) & 1, false)
@@ -3146,18 +3961,30 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param imm Value supplied for `imm`.
 function mov_r9d_imm32(asm, imm)
+  if asm.arch == "arm64" then
+    ac.mov_r9d_imm32(asm, imm)
+    return ac.sync(asm)
+  end if
   return mov_r32_imm32(asm, "r9d", imm)
 end function
 
 /// Encode or manage mov r8d edx in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function mov_r8d_edx(asm)
+  if asm.arch == "arm64" then
+    ac.mov_r8d_edx(asm)
+    return ac.sync(asm)
+  end if
   return mov_r32_r32(asm, "r8d", "edx")
 end function
 
 /// Encode or manage mov qword ptr rsp20 rax zero in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function mov_qword_ptr_rsp20_rax_zero(asm)
+  if asm.arch == "arm64" then
+    ac.mov_qword_ptr_rsp20_rax_zero(asm)
+    return ac.sync(asm)
+  end if
   asm = xor_r32_r32(asm, "eax", "eax")
   asm = mov_membase_disp_r64(asm, "rsp", 0x20, "rax")
   return asm
@@ -3167,6 +3994,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function mov_eax_rip_dword(asm, label)
+  if asm.arch == "arm64" then
+    ac.mov_eax_rip_dword(asm, label)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0x8B)
   asm = _emit8(asm, 0x05)
   p = pos(asm)
@@ -3179,6 +4010,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function mov_rip_dword_eax(asm, label)
+  if asm.arch == "arm64" then
+    ac.mov_rip_dword_eax(asm, label)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0x89)
   asm = _emit8(asm, 0x05)
   p = pos(asm)
@@ -3191,6 +4026,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function mov_rax_rip_qword(asm, label)
+  if asm.arch == "arm64" then
+    ac.mov_rax_rip_qword(asm, label)
+    return ac.sync(asm)
+  end if
   tmp_off = _gc_tmp_context_offset(label)
   if tmp_off >= 0 then
     asm = push_reg(asm, "r10")
@@ -3212,6 +4051,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function mov_rdx_rip_qword(asm, label)
+  if asm.arch == "arm64" then
+    ac.mov_rdx_rip_qword(asm, label)
+    return ac.sync(asm)
+  end if
   tmp_off = _gc_tmp_context_offset(label)
   if tmp_off >= 0 then
     asm = push_reg(asm, "r10")
@@ -3233,6 +4076,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function mov_rip_qword_rax(asm, label)
+  if asm.arch == "arm64" then
+    ac.mov_rip_qword_rax(asm, label)
+    return ac.sync(asm)
+  end if
   tmp_off = _gc_tmp_context_offset(label)
   if tmp_off >= 0 then
     asm = push_reg(asm, "r10")
@@ -3254,6 +4101,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function mov_rip_qword_rdx(asm, label)
+  if asm.arch == "arm64" then
+    ac.mov_rip_qword_rdx(asm, label)
+    return ac.sync(asm)
+  end if
   tmp_off = _gc_tmp_context_offset(label)
   if tmp_off >= 0 then
     asm = push_reg(asm, "r10")
@@ -3275,6 +4126,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function mov_rip_qword_r11(asm, label)
+  if asm.arch == "arm64" then
+    ac.mov_rip_qword_r11(asm, label)
+    return ac.sync(asm)
+  end if
   tmp_off = _gc_tmp_context_offset(label)
   if tmp_off >= 0 then
     asm = push_reg(asm, "r10")
@@ -3296,6 +4151,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function mov_rip_qword_r8(asm, label)
+  if asm.arch == "arm64" then
+    ac.mov_rip_qword_r8(asm, label)
+    return ac.sync(asm)
+  end if
   tmp_off = _gc_tmp_context_offset(label)
   if tmp_off >= 0 then
     asm = push_reg(asm, "r10")
@@ -3317,6 +4176,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
 function mov_rip_qword_r9(asm, label)
+  if asm.arch == "arm64" then
+    ac.mov_rip_qword_r9(asm, label)
+    return ac.sync(asm)
+  end if
   tmp_off = _gc_tmp_context_offset(label)
   if tmp_off >= 0 then
     asm = push_reg(asm, "r10")
@@ -3342,6 +4205,10 @@ end function
 /// @param scale Value supplied for `scale`.
 /// @param disp Value supplied for `disp`.
 function mov_r64_mem_bis(asm, dst, base, index_reg, scale, disp)
+  if asm.arch == "arm64" then
+    ac.mov_r64_mem_bis(asm, dst, base, index_reg, scale, disp)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   b = _rid_any(base)
   idx = _rid_any(index_reg)
@@ -3365,6 +4232,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src Value supplied for `src`.
 function mov_mem_bis_r64(asm, base, index_reg, scale, disp, src)
+  if asm.arch == "arm64" then
+    ac.mov_mem_bis_r64(asm, base, index_reg, scale, disp, src)
+    return ac.sync(asm)
+  end if
   sreg = _rid_any(src)
   b = _rid_any(base)
   idx = _rid_any(index_reg)
@@ -3388,6 +4259,10 @@ end function
 /// @param scale Value supplied for `scale`.
 /// @param disp Value supplied for `disp`.
 function mov_r32_mem_bis(asm, dst, base, index_reg, scale, disp)
+  if asm.arch == "arm64" then
+    ac.mov_r32_mem_bis(asm, dst, base, index_reg, scale, disp)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   b = _rid_any(base)
   idx = _rid_any(index_reg)
@@ -3411,6 +4286,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src Value supplied for `src`.
 function mov_mem_bis_r32(asm, base, index_reg, scale, disp, src)
+  if asm.arch == "arm64" then
+    ac.mov_mem_bis_r32(asm, base, index_reg, scale, disp, src)
+    return ac.sync(asm)
+  end if
   sreg = _rid_any(src)
   b = _rid_any(base)
   idx = _rid_any(index_reg)
@@ -3434,6 +4313,10 @@ end function
 /// @param scale Value supplied for `scale`.
 /// @param disp Value supplied for `disp`.
 function lea_r64_mem_bis(asm, dst, base, index_reg, scale, disp)
+  if asm.arch == "arm64" then
+    ac.lea_r64_mem_bis(asm, dst, base, index_reg, scale, disp)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   b = _rid_any(base)
   idx = _rid_any(index_reg)
@@ -3453,6 +4336,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function shl_r64_cl(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.shl_r64_cl(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (r >> 3) & 1, false)
@@ -3465,6 +4352,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function shr_r64_cl(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.shr_r64_cl(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (r >> 3) & 1, false)
@@ -3477,6 +4368,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function sar_r64_cl(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.sar_r64_cl(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (r >> 3) & 1, false)
@@ -3490,6 +4385,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function imul_r64_r64(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.imul_r64_r64(asm, dst, src)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   sreg = _rid_any(src)
   if d < 0 or sreg < 0 then return asm end if
@@ -3506,6 +4405,10 @@ end function
 /// @param src Value supplied for `src`.
 /// @param imm Value supplied for `imm`.
 function imul_r64_r64_imm(asm, dst, src, imm)
+  if asm.arch == "arm64" then
+    ac.imul_r64_r64_imm(asm, dst, src, imm)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   sreg = _rid_any(src)
   if d < 0 or sreg < 0 then return asm end if
@@ -3525,6 +4428,10 @@ end function
 /// Encode or manage cqo in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function cqo(asm)
+  if asm.arch == "arm64" then
+    ac.cqo(asm)
+    return ac.sync(asm)
+  end if
   asm = _emit_rex(asm, 1, 0, 0, 0, false)
   asm = _emit8(asm, 0x99)
   return asm
@@ -3534,6 +4441,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function idiv_r64(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.idiv_r64(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (r >> 3) & 1, false)
@@ -3546,6 +4457,10 @@ end function
 /// @param asm Value supplied for `asm`.
 /// @param reg_name Value supplied for `reg_name`.
 function div_r64(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.div_r64(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (r >> 3) & 1, false)
@@ -3559,6 +4474,10 @@ end function
 /// @param dst Destination qword register.
 /// @param index Register containing the bit index, reduced modulo 64.
 function bts_r64_r64(asm, dst, index)
+  if asm.arch == "arm64" then
+    ac.bts_r64_r64(asm, dst, index)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst)
   i = _rid_any(index)
   if d < 0 or i < 0 then return asm end if
@@ -3573,6 +4492,10 @@ end function
 /// @param value Register containing the qword to inspect.
 /// @param index Register containing the bit index, reduced modulo 64.
 function bt_r64_r64(asm, value, index)
+  if asm.arch == "arm64" then
+    ac.bt_r64_r64(asm, value, index)
+    return ac.sync(asm)
+  end if
   v = _rid_any(value)
   i = _rid_any(index)
   if v < 0 or i < 0 then return asm end if
@@ -3586,6 +4509,10 @@ end function
 /// @param asm Native assembler state.
 /// @param reg_name Source register; RAX and RDX are overwritten.
 function mul_r64(asm, reg_name)
+  if asm.arch == "arm64" then
+    ac.mul_r64(asm, reg_name)
+    return ac.sync(asm)
+  end if
   r = _rid_any(reg_name)
   if r < 0 then return asm end if
   asm = _emit_rex(asm, 1, 0, 0, (r >> 3) & 1, false)
@@ -3597,6 +4524,10 @@ end function
 /// Encode or manage rep movsb in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function rep_movsb(asm)
+  if asm.arch == "arm64" then
+    ac.rep_movsb(asm)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0xF3)
   asm = _emit8(asm, 0xA4)
   return asm
@@ -3605,6 +4536,10 @@ end function
 /// Encode or manage rep movsq in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function rep_movsq(asm)
+  if asm.arch == "arm64" then
+    ac.rep_movsq(asm)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0xF3)
   asm = _emit8(asm, 0x48)
   asm = _emit8(asm, 0xA5)
@@ -3614,6 +4549,10 @@ end function
 /// Encode or manage rep stosb in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function rep_stosb(asm)
+  if asm.arch == "arm64" then
+    ac.rep_stosb(asm)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0xF3)
   asm = _emit8(asm, 0xAA)
   return asm
@@ -3622,6 +4561,10 @@ end function
 /// Encode or manage rep stosq in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function rep_stosq(asm)
+  if asm.arch == "arm64" then
+    ac.rep_stosq(asm)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0xF3)
   asm = _emit8(asm, 0x48)
   asm = _emit8(asm, 0xAB)
@@ -3631,6 +4574,10 @@ end function
 /// Encode or manage repe cmpsb in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function repe_cmpsb(asm)
+  if asm.arch == "arm64" then
+    ac.repe_cmpsb(asm)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0xF3)
   asm = _emit8(asm, 0xA6)
   return asm
@@ -3639,6 +4586,10 @@ end function
 /// Encode or manage cpuid in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function cpuid(asm)
+  if asm.arch == "arm64" then
+    ac.cpuid(asm)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0x0F)
   asm = _emit8(asm, 0xA2)
   return asm
@@ -3647,6 +4598,10 @@ end function
 /// Encode or manage xgetbv in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function xgetbv(asm)
+  if asm.arch == "arm64" then
+    ac.xgetbv(asm)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0x0F)
   asm = _emit8(asm, 0x01)
   asm = _emit8(asm, 0xD0)
@@ -3673,6 +4628,10 @@ end function
 /// @param dst_xmm Value supplied for `dst_xmm`.
 /// @param src_xmm Value supplied for `src_xmm`.
 function movsd_xmm_xmm(asm, dst_xmm, src_xmm)
+  if asm.arch == "arm64" then
+    ac.movsd_xmm_xmm(asm, dst_xmm, src_xmm)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0xF2, -1, 0x10, dst_xmm, src_xmm)
 end function
 
@@ -3681,6 +4640,10 @@ end function
 /// @param dst_xmm Value supplied for `dst_xmm`.
 /// @param src_xmm Value supplied for `src_xmm`.
 function addsd_xmm_xmm(asm, dst_xmm, src_xmm)
+  if asm.arch == "arm64" then
+    ac.addsd_xmm_xmm(asm, dst_xmm, src_xmm)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0xF2, -1, 0x58, dst_xmm, src_xmm)
 end function
 
@@ -3689,6 +4652,10 @@ end function
 /// @param dst_xmm Value supplied for `dst_xmm`.
 /// @param src_xmm Value supplied for `src_xmm`.
 function subsd_xmm_xmm(asm, dst_xmm, src_xmm)
+  if asm.arch == "arm64" then
+    ac.subsd_xmm_xmm(asm, dst_xmm, src_xmm)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0xF2, -1, 0x5C, dst_xmm, src_xmm)
 end function
 
@@ -3697,6 +4664,10 @@ end function
 /// @param dst_xmm Value supplied for `dst_xmm`.
 /// @param src_xmm Value supplied for `src_xmm`.
 function mulsd_xmm_xmm(asm, dst_xmm, src_xmm)
+  if asm.arch == "arm64" then
+    ac.mulsd_xmm_xmm(asm, dst_xmm, src_xmm)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0xF2, -1, 0x59, dst_xmm, src_xmm)
 end function
 
@@ -3705,6 +4676,10 @@ end function
 /// @param dst_xmm Value supplied for `dst_xmm`.
 /// @param src_xmm Value supplied for `src_xmm`.
 function divsd_xmm_xmm(asm, dst_xmm, src_xmm)
+  if asm.arch == "arm64" then
+    ac.divsd_xmm_xmm(asm, dst_xmm, src_xmm)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0xF2, -1, 0x5E, dst_xmm, src_xmm)
 end function
 
@@ -3714,6 +4689,10 @@ end function
 /// @param right_xmm Value supplied for `right_xmm`.
 /// @returns The resulting `struct` value.
 function ucomisd_xmm_xmm(asm as struct, left_xmm as string, right_xmm as string) returns struct
+  if asm.arch == "arm64" then
+    ac.ucomisd_xmm_xmm(asm, left_xmm, right_xmm)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0x66, -1, 0x2E, left_xmm, right_xmm)
 end function
 
@@ -3723,6 +4702,10 @@ end function
 /// @param src_xmm Value supplied for `src_xmm`.
 /// @returns The resulting `struct` value.
 function xorpd_xmm_xmm(asm as struct, dst_xmm as string, src_xmm as string) returns struct
+  if asm.arch == "arm64" then
+    ac.xorpd_xmm_xmm(asm, dst_xmm, src_xmm)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0x66, -1, 0x57, dst_xmm, src_xmm)
 end function
 
@@ -3731,6 +4714,10 @@ end function
 /// @param dst_xmm Value supplied for `dst_xmm`.
 /// @param src_xmm Value supplied for `src_xmm`.
 function movapd_xmm_xmm(asm, dst_xmm, src_xmm)
+  if asm.arch == "arm64" then
+    ac.movapd_xmm_xmm(asm, dst_xmm, src_xmm)
+    return ac.sync(asm)
+  end if
   if dst_xmm == src_xmm then return asm end if
   return _emit_sse_rr(asm, 0x66, -1, 0x28, dst_xmm, src_xmm)
 end function
@@ -3741,6 +4728,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function movsd_xmm_membase_disp(asm, dst_xmm, base, disp)
+  if asm.arch == "arm64" then
+    ac.movsd_xmm_membase_disp(asm, dst_xmm, base, disp)
+    return ac.sync(asm)
+  end if
   d = _xmm_id(dst_xmm)
   b = _rid_any(base)
   if d < 0 or b < 0 then return asm end if
@@ -3758,6 +4749,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src_xmm Value supplied for `src_xmm`.
 function movsd_membase_disp_xmm(asm, base, disp, src_xmm)
+  if asm.arch == "arm64" then
+    ac.movsd_membase_disp_xmm(asm, base, disp, src_xmm)
+    return ac.sync(asm)
+  end if
   sreg = _xmm_id(src_xmm)
   b = _rid_any(base)
   if sreg < 0 or b < 0 then return asm end if
@@ -3770,6 +4765,10 @@ function movsd_membase_disp_xmm(asm, base, disp, src_xmm)
 end function
 
 function movss_xmm_membase_disp(asm, dst_xmm, base, disp)
+  if asm.arch == "arm64" then
+    ac.movss_xmm_membase_disp(asm, dst_xmm, base, disp)
+    return ac.sync(asm)
+  end if
   d = _xmm_id(dst_xmm)
   b = _rid_any(base)
   if d < 0 or b < 0 then return asm end if
@@ -3781,6 +4780,10 @@ function movss_xmm_membase_disp(asm, dst_xmm, base, disp)
 end function
 
 function movss_membase_disp_xmm(asm, base, disp, src_xmm)
+  if asm.arch == "arm64" then
+    ac.movss_membase_disp_xmm(asm, base, disp, src_xmm)
+    return ac.sync(asm)
+  end if
   sreg = _xmm_id(src_xmm)
   b = _rid_any(base)
   if sreg < 0 or b < 0 then return asm end if
@@ -3796,6 +4799,10 @@ end function
 /// @param dst_xmm Value supplied for `dst_xmm`.
 /// @param src_reg Value supplied for `src_reg`.
 function cvtsi2sd_xmm_r64(asm, dst_xmm, src_reg)
+  if asm.arch == "arm64" then
+    ac.cvtsi2sd_xmm_r64(asm, dst_xmm, src_reg)
+    return ac.sync(asm)
+  end if
   d = _xmm_id(dst_xmm)
   sr = _rid_any(src_reg)
   if d < 0 or sr < 0 then return asm end if
@@ -3812,6 +4819,10 @@ end function
 /// @param dst_reg Value supplied for `dst_reg`.
 /// @param src_xmm Value supplied for `src_xmm`.
 function cvttsd2si_r64_xmm(asm, dst_reg, src_xmm)
+  if asm.arch == "arm64" then
+    ac.cvttsd2si_r64_xmm(asm, dst_reg, src_xmm)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst_reg)
   sr = _xmm_id(src_xmm)
   if d < 0 or sr < 0 then return asm end if
@@ -3829,6 +4840,10 @@ end function
 /// @param src_xmm Value supplied for `src_xmm`.
 /// @param imm8 Value supplied for `imm8`.
 function roundsd_xmm_xmm_imm8(asm, dst_xmm, src_xmm, imm8)
+  if asm.arch == "arm64" then
+    ac.roundsd_xmm_xmm_imm8(asm, dst_xmm, src_xmm, imm8)
+    return ac.sync(asm)
+  end if
   d = _xmm_id(dst_xmm)
   sr = _xmm_id(src_xmm)
   if d < 0 or sr < 0 then return asm end if
@@ -3847,6 +4862,10 @@ end function
 /// @param dst_xmm Value supplied for `dst_xmm`.
 /// @param src_reg Value supplied for `src_reg`.
 function movq_xmm_r64(asm, dst_xmm, src_reg)
+  if asm.arch == "arm64" then
+    ac.movq_xmm_r64(asm, dst_xmm, src_reg)
+    return ac.sync(asm)
+  end if
   d = _xmm_id(dst_xmm)
   sr = _rid_any(src_reg)
   if d < 0 or sr < 0 then return asm end if
@@ -3863,6 +4882,10 @@ end function
 /// @param dst_reg Value supplied for `dst_reg`.
 /// @param src_xmm Value supplied for `src_xmm`.
 function movq_r64_xmm(asm, dst_reg, src_xmm)
+  if asm.arch == "arm64" then
+    ac.movq_r64_xmm(asm, dst_reg, src_xmm)
+    return ac.sync(asm)
+  end if
   d = _rid_any(dst_reg)
   sr = _xmm_id(src_xmm)
   if d < 0 or sr < 0 then return asm end if
@@ -3879,6 +4902,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function movd_r32_xmm(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.movd_r32_xmm(asm, dst, src)
+    return ac.sync(asm)
+  end if
   if _is_r32_name(dst) == false then return error(1, "movd_r32_xmm requires 32-bit dst") end if
   d = _rid_any(dst)
   s = _xmm_id(src)
@@ -3897,6 +4924,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function movdqu_xmm_membase_disp(asm, dst, base, disp)
+  if asm.arch == "arm64" then
+    ac.movdqu_xmm_membase_disp(asm, dst, base, disp)
+    return ac.sync(asm)
+  end if
   d = _xmm_id(dst)
   b = _rid_any(base)
   if d < 0 or b < 0 then return asm end if
@@ -3914,6 +4945,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src Value supplied for `src`.
 function movdqu_membase_disp_xmm(asm, base, disp, src)
+  if asm.arch == "arm64" then
+    ac.movdqu_membase_disp_xmm(asm, base, disp, src)
+    return ac.sync(asm)
+  end if
   s = _xmm_id(src)
   b = _rid_any(base)
   if s < 0 or b < 0 then return asm end if
@@ -3930,6 +4965,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function pxor_xmm_xmm(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.pxor_xmm_xmm(asm, dst, src)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0x66, -1, 0xEF, dst, src)
 end function
 
@@ -3938,6 +4977,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function pcmpeqb_xmm_xmm(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.pcmpeqb_xmm_xmm(asm, dst, src)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0x66, -1, 0x74, dst, src)
 end function
 
@@ -3946,6 +4989,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function pcmpeqw_xmm_xmm(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.pcmpeqw_xmm_xmm(asm, dst, src)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0x66, -1, 0x75, dst, src)
 end function
 
@@ -3954,6 +5001,10 @@ end function
 /// @param dst32 Value supplied for `dst32`.
 /// @param src Value supplied for `src`.
 function pmovmskb_r32_xmm(asm, dst32, src)
+  if asm.arch == "arm64" then
+    ac.pmovmskb_r32_xmm(asm, dst32, src)
+    return ac.sync(asm)
+  end if
   if _is_r32_name(dst32) == false then return error(1, "pmovmskb_r32_xmm requires 32-bit dst") end if
   d = _rid_any(dst32)
   s = _xmm_id(src)
@@ -3971,6 +5022,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function punpcklqdq_xmm_xmm(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.punpcklqdq_xmm_xmm(asm, dst, src)
+    return ac.sync(asm)
+  end if
   return _emit_sse_rr(asm, 0x66, -1, 0x6C, dst, src)
 end function
 
@@ -3979,6 +5034,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function cvtsd2ss_xmm_xmm(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.cvtsd2ss_xmm_xmm(asm, dst, src)
+    return ac.sync(asm)
+  end if
   d = _xmm_id(dst)
   s = _xmm_id(src)
   if d < 0 or s < 0 then return asm end if
@@ -3995,6 +5054,10 @@ end function
 /// @param dst Value supplied for `dst`.
 /// @param src Value supplied for `src`.
 function cvtss2sd_xmm_xmm(asm, dst, src)
+  if asm.arch == "arm64" then
+    ac.cvtss2sd_xmm_xmm(asm, dst, src)
+    return ac.sync(asm)
+  end if
   d = _xmm_id(dst)
   s = _xmm_id(src)
   if d < 0 or s < 0 then return asm end if
@@ -4012,6 +5075,10 @@ end function
 /// @param base Value supplied for `base`.
 /// @param disp Value supplied for `disp`.
 function vmovdqu_ymm_membase_disp(asm, dst, base, disp)
+  if asm.arch == "arm64" then
+    ac.vmovdqu_ymm_membase_disp(asm, dst, base, disp)
+    return ac.sync(asm)
+  end if
   d = _ymm_id(dst)
   b = _rid_any(base)
   if d < 0 or b < 0 then return asm end if
@@ -4027,6 +5094,10 @@ end function
 /// @param disp Value supplied for `disp`.
 /// @param src Value supplied for `src`.
 function vmovdqu_membase_disp_ymm(asm, base, disp, src)
+  if asm.arch == "arm64" then
+    ac.vmovdqu_membase_disp_ymm(asm, base, disp, src)
+    return ac.sync(asm)
+  end if
   s = _ymm_id(src)
   b = _rid_any(base)
   if s < 0 or b < 0 then return asm end if
@@ -4042,6 +5113,10 @@ end function
 /// @param src1 Value supplied for `src1`.
 /// @param src2 Value supplied for `src2`.
 function vpcmpeqb_ymm_ymm_ymm(asm, dst, src1, src2)
+  if asm.arch == "arm64" then
+    ac.vpcmpeqb_ymm_ymm_ymm(asm, dst, src1, src2)
+    return ac.sync(asm)
+  end if
   d = _ymm_id(dst)
   s1 = _ymm_id(src1)
   s2 = _ymm_id(src2)
@@ -4058,6 +5133,10 @@ end function
 /// @param src1 Value supplied for `src1`.
 /// @param src2 Value supplied for `src2`.
 function vpcmpeqw_ymm_ymm_ymm(asm, dst, src1, src2)
+  if asm.arch == "arm64" then
+    ac.vpcmpeqw_ymm_ymm_ymm(asm, dst, src1, src2)
+    return ac.sync(asm)
+  end if
   d = _ymm_id(dst)
   s1 = _ymm_id(src1)
   s2 = _ymm_id(src2)
@@ -4073,6 +5152,10 @@ end function
 /// @param dst32 Value supplied for `dst32`.
 /// @param src Value supplied for `src`.
 function vpmovmskb_r32_ymm(asm, dst32, src)
+  if asm.arch == "arm64" then
+    ac.vpmovmskb_r32_ymm(asm, dst32, src)
+    return ac.sync(asm)
+  end if
   if _is_r32_name(dst32) == false then return error(1, "vpmovmskb_r32_ymm requires 32-bit dst") end if
   d = _rid_any(dst32)
   s = _ymm_id(src)
@@ -4089,6 +5172,10 @@ end function
 /// @param src1 Value supplied for `src1`.
 /// @param src2 Value supplied for `src2`.
 function vpxor_ymm_ymm_ymm(asm, dst, src1, src2)
+  if asm.arch == "arm64" then
+    ac.vpxor_ymm_ymm_ymm(asm, dst, src1, src2)
+    return ac.sync(asm)
+  end if
   d = _ymm_id(dst)
   s1 = _ymm_id(src1)
   s2 = _ymm_id(src2)
@@ -4102,6 +5189,10 @@ end function
 /// Encode or manage vzeroupper in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 function vzeroupper(asm)
+  if asm.arch == "arm64" then
+    ac.vzeroupper(asm)
+    return ac.sync(asm)
+  end if
   asm = _emit8(asm, 0xC5)
   asm = _emit8(asm, 0xF8)
   asm = _emit8(asm, 0x77)
@@ -4215,4 +5306,15 @@ end function
 /// @param text Text to process.
 function emit_placeholder(asm, text)
   return asm
+end function
+
+/// Create a code generator using the complete managed-runtime ARM64 ABI.
+function new_arm64()
+  return ac.initialize(newCodegenAsmBuilder())
+end function
+
+/// Resolve native ARM64 fixups after the final Mach-O virtual layout is known.
+function finish_native(asm, text_va, symbol_names, symbol_values)
+  if asm.arch != "arm64" then return error(1, "finish_native requires an ARM64 assembler") end if
+  return ac.finish(asm, text_va, symbol_names, symbol_values)
 end function

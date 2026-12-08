@@ -45,10 +45,14 @@ extern function _copy_native_bytes(destination as ptr, source as ptr, count as u
 #else
 /// Provide the copy native bytes compiler utility operation.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _copy_native_bytes(destination as ptr, source as ptr, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "memmove" returns ptr
+#else
 #if TARGET_OS == "minux"
 extern function _copy_native_bytes(destination as ptr, source as ptr, count as u64) from "libc.so.1" symbol "memmove" returns ptr
 #else
 extern function _copy_native_bytes(destination as ptr, source as ptr, count as u64) from "libc.so.6" symbol "memmove" returns ptr
+#endif
 #endif
 #endif
 
@@ -194,9 +198,13 @@ end function
 /// @internal
 function inline _ast_u32_read(buf, index)
   off = index << 2
+#if TARGET_ARCH == "x64"
   return asm unsafe x64(in buf as bytes, in off as int) returns int
     mov result, dword [buf.data + off]
   end asm
+#else
+  return buf[off] | (buf[off + 1] << 8) | (buf[off + 2] << 16) | (buf[off + 3] << 24)
+#endif
 end function
 
 /// Drop every compilation-owned compact AST column and intern table. This is a bulk ownership boundary: callers must release only after code generation no longer holds or dereferences NodeIds from this arena.
@@ -2040,9 +2048,16 @@ function byte_pages_append_u32(bp, value)
     pg = _bp_chunk_get(b, ci)
     // Capacity and page membership are established above. A single unaligned
     // x64 store preserves the low 32 bits without four checked byte writes.
+#if TARGET_ARCH == "x64"
     asm unsafe x64(inout pg as bytes, in off as int, in value as int)
       mov dword [pg.data + off], value
     end asm
+#else
+    pg[off] = value & 0xFF
+    pg[off + 1] = (value >> 8) & 0xFF
+    pg[off + 2] = (value >> 16) & 0xFF
+    pg[off + 3] = (value >> 24) & 0xFF
+#endif
     b = _bp_chunk_set(b, ci, pg)
   else
     // A value can straddle two 64-KiB pages. Reuse the general byte setter
