@@ -336,6 +336,16 @@ end function
 /// Returns get labels.
 /// @param asm Value supplied for `asm`.
 function get_labels(asm)
+  if asm.arch == "arm64" then
+    native = asm.native
+    result = array(native.label_count, void)
+    i = 0
+    while i < native.label_count
+      result[i] = ac.NativeLabel(native.label_names[i], native.label_offsets[i])
+      i = i + 1
+    end while
+    return result
+  end if
   if typeof(asm.labels) == "array" and len(asm.labels) > 0 then
     return asm.labels
   end if

@@ -6761,7 +6761,7 @@ function _analysis_builtin_has(name)
   if nm == "nativeRawValue" then return true end if
   if nm == "nativeValueFromRaw" then return true end if
   if nm == "nativeHeapBase" or nm == "nativeHeapFrontier" then return true end if
-  if nm == "nativeCallback" then return true end if
+  if nm == "nativeCallback" or nm == "nativeCallbackWithContext" or nm == "nativeCall" then return true end if
   if nm == "nativePointerRead" or nm == "nativePointerWrite" then return true end if
   if nm == "__ml_packed_i32_get" or nm == "__ml_packed_i32_set" then return true end if
   return exprmod._builtin_label(nm) != ""
@@ -10606,7 +10606,7 @@ function prepare_program_for_objects(state, program)
   incremental.prepare(program)
   // Imported modules are part of program, so this closed-program scan safely
   // removes TLS/GC polling and heap synchronization when Thread is unreachable.
-  callbacks_possible = state.target == "macos-arm64" and _stmts_reference_builtin("nativeCallback", program)
+  callbacks_possible = state.target == "macos-arm64" and (_stmts_reference_builtin("nativeCallback", program) or _stmts_reference_builtin("nativeCallbackWithContext", program))
   if typeof(state.heap_config) != "array" then state.heap_config = [] end if
   state.heap_config = state.heap_config + [["darwin_callbacks", callbacks_possible]]
   state.native_threads_possible = _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false) or callbacks_possible

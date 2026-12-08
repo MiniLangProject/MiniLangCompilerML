@@ -21,6 +21,8 @@ import mlc.elf as elf
 import mlc.frontend as frontend
 import mlc.minilang_parser as parser
 import mlc.pe as pe
+import mlc.arm64 as arm
+import mlc.macho as macho
 import mlc.tools as t
 import std.fs as fs
 import std.path as path
@@ -102,6 +104,7 @@ end function
 function _build_library(statements, name, target)
   if len(statements) == 0 then return LibraryDiagnostic("library requires at least one exported function", 0) end if
   asm = a.newAsmBuilder()
+  native = arm.new()
   exports = []
   names = t.fastmap_new(64)
   arg_regs = ["rdi", "rsi", "rdx", "rcx", "r8", "r9"]
@@ -125,15 +128,29 @@ function _build_library(statements, name, target)
     if len(fn.body) != 1 or t.ast_kind(fn.body[0]) != "Return" or typeof(fn.body[0].expr) == "void" then
       return LibraryDiagnostic("library function " + fn.name + " requires one return expression", t.ast_pos(fn))
     end if
-    start = a.pos(asm)
-    asm = _emit_expression(asm, fn.body[0].expr, fn.params, arg_regs, 0)
-    if asm is LibraryDiagnostic then return asm end if
-    asm = a.ret(asm)
-    exports = exports + [[fn.name, start, a.pos(asm) - start]]
+    if target == "macos-arm64" then
+      start = native.size
+      native = _emit_arm_expression(native, fn.body[0].expr, fn.params, 0)
+      if native is LibraryDiagnostic then return native end if
+      arm.mov_reg(native, 0, 9)
+      arm.ret(native)
+      exports = exports + [[fn.name, start, native.size - start]]
+    else
+      start = a.pos(asm)
+      asm = _emit_expression(asm, fn.body[0].expr, fn.params, arg_regs, 0)
+      if asm is LibraryDiagnostic then return asm end if
+      asm = a.ret(asm)
+      exports = exports + [[fn.name, start, a.pos(asm) - start]]
+    end if
     names = t.fastmap_set(names, fn.name, true)
   end for
 
   if len(exports) == 0 then return LibraryDiagnostic("library requires at least one exported function", 0) end if
+  if target == "macos-arm64" then
+    text = arm.finish(native, 0, [], [])
+    if typeof(text) == "error" then return text end if
+    return macho.build_macho_arm64(text, bytes(0), bytes(0), 0, [], [], [], [], "@rpath/" + name, exports)
+  end if
   text = a.finalize(asm)
   if target == "windows-x64" then return pe.build_dll(text, name, exports) end if
   return elf.build_shared_elf64(text, name, exports)
@@ -182,4 +199,34 @@ function compile_library(input_path, output_path, target, syntax = "auto")
     return 2
   end if
   return 0
+end function
+
+/// Lower the shared runtime-free library subset directly to Apple's scalar C ABI.
+function _emit_arm_expression(native, expr, params, depth)
+  if depth == 3 then return LibraryDiagnostic("library expression needs more than three temporary registers", t.ast_pos(expr)) end if
+  dest = 9 + depth
+  kind = t.ast_kind(expr)
+  if kind == "Num" then
+    value = t.ast_value(expr)
+    if typeof(value) == "int" then return arm.mov_imm(native, dest, value) end if
+  else if kind == "Var" then
+    index = _identifier_index(params, t.ast_name(expr))
+    if index >= 0 then return arm.mov_reg(native, dest, index) end if
+  else if kind == "Unary" and t.ast_op(expr) == "-" then
+    native = _emit_arm_expression(native, t.ast_right(expr), params, depth)
+    if native is LibraryDiagnostic then return native end if
+    return arm.neg(native, dest, dest)
+  else if kind == "Bin" then
+    op = t.ast_op(expr)
+    if op == "+" or op == "-" or op == "*" then
+      native = _emit_arm_expression(native, t.ast_left(expr), params, depth)
+      if native is LibraryDiagnostic then return native end if
+      native = _emit_arm_expression(native, t.ast_right(expr), params, depth + 1)
+      if native is LibraryDiagnostic then return native end if
+      if op == "+" then return arm.add_reg(native, dest, dest, dest + 1) end if
+      if op == "-" then return arm.sub_reg(native, dest, dest, dest + 1) end if
+      return arm.mul(native, dest, dest, dest + 1)
+    end if
+  end if
+  return LibraryDiagnostic("library expressions support only i64 parameters, integer literals and +, -, *", t.ast_pos(expr))
 end function

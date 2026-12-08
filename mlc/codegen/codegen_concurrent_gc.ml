@@ -3,7 +3,7 @@ Copyright 2026 Nils Kopal
 Licensed under the Apache License, Version 2.0.
 */
 
-//! Optional Windows SATB collector. The worker never executes managed code.
+//! Optional Windows/Darwin SATB collector. The worker never executes managed code.
 package mlc.codegen.codegen_concurrent_gc
 import mlc.asm as a
 import mlc.data as d
@@ -30,8 +30,13 @@ function satb_capacity(state)
   return value div 8
 end function
 
-/// Test whether this image uses the optional Windows background collector.
+/// Test whether this image uses the optional background collector.
 /// @param state Backend state containing the target heap configuration.
+function wait_label(state)
+  if state.target == "macos-arm64" then return "iat_DarwinGCWait" end if
+  return "iat_WaitForSingleObject"
+end function
+
 function enabled(state)
   return mem._heap_cfg_get_bool(state, "gc_concurrent", false)
 end function
@@ -49,7 +54,9 @@ function ensure_data(state)
   end for
   if d.data_has_label(state.data, "gc_concurrent_context") == false then
     state.data = d.data_pad_align(state.data, 8)
-    state.data = d.data_add_bytes(state.data, "gc_concurrent_context", bytes(216, 0))
+    context_size = 216
+    if mem._heap_cfg_get_bool(state, "gc_lock_profile", false) then context_size = 224 end if
+    state.data = d.data_add_bytes(state.data, "gc_concurrent_context", bytes(context_size, 0))
   end if
   if d.data_has_label(state.data, "gc_free_bins") == false then
     state.data = d.data_pad_align(state.data, 8)
@@ -1182,7 +1189,7 @@ function emit_frame_gate(state)
   state.asm = a.mov_rax_rip_qword(state.asm, "gc_frame_go")
   state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
   state.asm = a.mov_r32_imm32(state.asm, "edx", -1)
-  state.asm = a.mov_rax_rip_qword(state.asm, "iat_WaitForSingleObject")
+  state.asm = a.mov_rax_rip_qword(state.asm, wait_label(state))
   state.asm = a.call_rax(state.asm)
   state.asm = a.jmp(state.asm, "gc_frame_gate_again")
   state.asm = a.mark(state.asm, "gc_frame_gate_done")
@@ -1226,7 +1233,7 @@ function emit_worker(state)
   state.asm = a.mov_rax_rip_qword(state.asm, "gc_concurrent_go")
   state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
   state.asm = a.mov_r32_imm32(state.asm, "edx", -1)
-  state.asm = a.mov_rax_rip_qword(state.asm, "iat_WaitForSingleObject")
+  state.asm = a.mov_rax_rip_qword(state.asm, wait_label(state))
   state.asm = a.call_rax(state.asm)
   if mem._heap_cfg_get_bool(state, "gc_frame_requested", false) then state.asm = a.call(state.asm, "fn_gc_frame_gate") end if
   state.asm = a.call(state.asm, "fn_gc_concurrent_cycle")
@@ -1359,7 +1366,7 @@ function emit_collect(state)
   state.asm = a.mov_rax_rip_qword(state.asm, "gc_concurrent_done")
   state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
   state.asm = a.mov_r32_imm32(state.asm, "edx", 10)
-  state.asm = a.mov_rax_rip_qword(state.asm, "iat_WaitForSingleObject")
+  state.asm = a.mov_rax_rip_qword(state.asm, wait_label(state))
   state.asm = a.call_rax(state.asm)
   state.asm = a.jmp(state.asm, "gc_collect_wait")
   state.asm = a.mark(state.asm, "gc_collect_restore")

@@ -8,15 +8,17 @@ import mlc.arm64_compat as ac
 import mlc.data as d
 import mlc.tools as t
 import mlc.macho as macho
+import mlc.debug_info as debug_info
 import mlc.darwin_common as darwin_common
 import mlc.darwin_extern as external
 import mlc.darwin_write as output
+import mlc.darwin_gc as gcdriver
 import mlc.darwin_abi as darwinabi
 import mlc.sysv_runtime as signatures
 import std.string as s
 
 function imports()
-  return ["read", "write", "poll", "mmap", "mprotect", "munmap", "madvise", "sched_yield", "pthread_self", "pthread_mach_thread_np", "clock_gettime", "exit", "__error", "signal", "memset", "pthread_create", "pthread_join", "dlopen", "dlsym", "dlclose", "pthread_key_create", "pthread_getspecific", "pthread_setspecific", "calloc", "free", "snprintf"]
+  return ["read", "write", "poll", "mmap", "mprotect", "munmap", "madvise", "sched_yield", "pthread_self", "pthread_mach_thread_np", "clock_gettime", "exit", "__error", "signal", "memset", "pthread_create", "pthread_join", "dlopen", "dlsym", "dlclose", "pthread_key_create", "pthread_getspecific", "pthread_setspecific", "calloc", "free", "snprintf"] + gcdriver.imports()
 end function
 
 function _align(value, alignment)
@@ -57,7 +59,7 @@ end function
 
 /// Plan private SysV sources and exact Apple C destinations. Apple fixed
 /// stack parameters use natural widths; variadic parameters use promoted slots.
-function argument_plan(params, variadic_fixed = -1)
+function argument_plan(params, variadic_fixed = -1, layouts = void)
   sysv_regs = [7, 6, 2, 1, 8, 9]
   si = 0
   sf = 0
@@ -68,10 +70,16 @@ function argument_plan(params, variadic_fixed = -1)
   result = []
   index = 0
   while index < len(params)
+    layout = darwinabi.aggregate_layout(params[index], layouts)
     info = _type_info(params[index])
     ty = info[0]
     width = info[1]
     signed = info[2]
+    if typeof(layout) == "struct" then
+      ty = "aggregate"
+      width = layout.size
+      signed = false
+    end if
     floating = ty == "double" or ty == "f32"
     source = []
     if floating and sf < 8 then
@@ -86,7 +94,44 @@ function argument_plan(params, variadic_fixed = -1)
     end if
     variadic = variadic_fixed >= 0 and index >= variadic_fixed
     dest = []
-    if variadic == false and floating and df < 8 then
+    if typeof(layout) == "struct" then
+      members = darwinabi.hfa_fields(layout, layouts)
+      words = (width + 7) div 8
+      if len(members) > 0 and not variadic and df + len(members) <= 8 then
+        dest = ["hfa", [df, members]]
+        df = df + len(members)
+      else if len(members) > 0 and not variadic then
+        df = 8
+        ds = _align(ds, layout.align)
+        dest = ["stack_aggregate", ds]
+        ds = ds + width
+      else if len(members) == 0 and width > 16 then
+        ty = "aggregate_indirect"
+        width = 8
+        if not variadic and di < 8 then
+          dest = ["reg", di]
+          di = di + 1
+        else
+          ds = _align(ds, 8)
+          dest = ["stack", ds]
+          ds = ds + 8
+        end if
+      else if not variadic and di + words <= 8 then
+        dest = ["gpr_aggregate", [di, words]]
+        di = di + words
+      else
+        if not variadic then di = 8 end if
+        slot_align = layout.align
+        slot_size = width
+        if variadic then
+          slot_align = 8
+          slot_size = _align(width, 8)
+        end if
+        ds = _align(ds, slot_align)
+        dest = ["stack_aggregate", ds]
+        ds = ds + slot_size
+      end if
+    else if variadic == false and floating and df < 8 then
       dest = ["fp", df]
       df = df + 1
     else if variadic == false and floating == false and di < 8 then
@@ -106,10 +151,11 @@ function argument_plan(params, variadic_fixed = -1)
 end function
 
 /// Preserve all logical registers/vector roots except the declared C result.
-function emit_c_bridge(state, label, symbol_name, params, ret = "i64", variadic_fixed = -1, loader_label = "", errno_result = false)
+function emit_c_bridge(state, label, symbol_name, params, ret = "i64", variadic_fixed = -1, loader_label = "", errno_result = false, indirect = false, layouts = void)
   asm = state.asm
   native = asm.native
-  planning = argument_plan(params, variadic_fixed)
+  ret_layout = darwinabi.aggregate_layout(ret, layouts)
+  planning = argument_plan(params, variadic_fixed, layouts)
   plan = planning[0]
   outgoing = planning[1]
   saved_regs = outgoing
@@ -153,22 +199,43 @@ function emit_c_bridge(state, label, symbol_name, params, ret = "i64", variadic_
       else
         n.fmov_w_s(native, 16, 31)
       end if
-    else if width == 4 then
+    else if width == 4 and ty != "aggregate" then
       word = 0xD3407C00
       if signed then word = 0x93407C00 end if
       n.emit_u32(native, word | (16 << 5) | 16)
-    else if width == 2 then
+    else if width == 2 and ty != "aggregate" then
       word = 0xD3403C00
       if signed then word = 0x93403C00 end if
       n.emit_u32(native, word | (16 << 5) | 16)
-    else if width == 1 then
+    else if width == 1 and ty != "aggregate" then
       word = 0xD3401C00
       if signed then word = 0x93401C00 end if
       n.emit_u32(native, word | (16 << 5) | 16)
     end if
     kind = dest[0]
     index = dest[1]
-    if kind == "reg" then
+    if kind == "hfa" then
+      first = index[0]
+      members = index[1]
+      for member_index = 0 to len(members) - 1
+        member = members[member_index]
+        n.ldr_fp(native, first + member_index, 16, member[1], member[0])
+      end for
+    else if kind == "gpr_aggregate" then
+      first = index[0]
+      words = index[1]
+      for word_index = 0 to words - 1 n.ldr(native, first + word_index, 16, word_index * 8) end for
+    else if kind == "stack_aggregate" then
+      offset = 0
+      while offset < width
+        remaining = width - offset
+        chunk = 1
+        if remaining >= 8 then chunk = 8 else if remaining >= 4 then chunk = 4 else if remaining >= 2 then chunk = 2 end if
+        n.ldr(native, 17, 16, offset, chunk)
+        n.str(native, 17, 31, index + offset, chunk)
+        offset = offset + chunk
+      end while
+    else if kind == "reg" then
       n.mov_reg(native, index, 16)
     else if kind == "fp" then
       if ty == "f32" then n.fmov_s_w(native, index, 16) else n.fmov_d_x(native, index, 16) end if
@@ -181,8 +248,28 @@ function emit_c_bridge(state, label, symbol_name, params, ret = "i64", variadic_
   end while
   import_label = loader_label
   if import_label == "" then import_label = "__darwin_got_" + symbol_name end if
-  n.load_address(native, 16, import_label)
+  if typeof(ret_layout) == "struct" and ret_layout.size > 16 and len(darwinabi.hfa_fields(ret_layout, layouts)) == 0 then
+    n.ldr(native, 8, 31, saved_regs + 10 * 8)
+  end if
+  if indirect then
+    n.ldr(native, 16, 31, saved_regs + 10 * 8)
+  else
+    n.load_address(native, 16, import_label)
+  end if
   n.blr(native, 16)
+  if typeof(ret_layout) == "struct" then
+    n.ldr(native, 17, 31, saved_regs + 10 * 8)
+    members = darwinabi.hfa_fields(ret_layout, layouts)
+    if len(members) > 0 then
+      for member_index = 0 to len(members) - 1
+        member = members[member_index]
+        n.str_fp(native, member_index, 17, member[1], member[0])
+      end for
+    else if ret_layout.size <= 16 then
+      for word_index = 0 to ((ret_layout.size + 7) div 8) - 1 n.str(native, word_index, 17, word_index * 8) end for
+    end if
+    n.mov_reg(native, 0, 17)
+  end if
   // C integer results narrower than x0 need canonical extension before -1.
   if ret == "i32" then
     n.emit_u32(native, 0x93407C00)
@@ -332,6 +419,7 @@ function emit_runtime(state)
     ["dlclose", ["ptr"], "i32", false], ["pthread_key_create", ["ptr", "ptr"], "i32", false],
     ["pthread_getspecific", ["u64"], "ptr", false], ["pthread_setspecific", ["u64", "ptr"], "i32", false],
     ["calloc", ["u64", "u64"], "ptr", false], ["free", ["ptr"], "void", false]]
+  specs = specs + gcdriver.specs()
   for each spec in specs
     bridge_name = spec[0]
     if bridge_name == "write" then bridge_name = "write_once" end if
@@ -339,6 +427,7 @@ function emit_runtime(state)
   end for
   state = output.emit_write_all(state)
   state = _emit_pthread_entry(state)
+  state = gcdriver.emit_runtime(state)
   asm = state.asm
   native = asm.native
   for each sig in state.extern_sigs
@@ -348,7 +437,7 @@ function emit_runtime(state)
     suffix = s.substr(iat_name, 4, len(iat_name) - 4)
     bridge = "__darwin_extern_" + suffix
     if t.fastmap_has(native.label_map, bridge) then continue end if
-    state = emit_c_bridge(state, bridge, "", sig.params, sig.ret_ty, sig.variadic_fixed, "elfiat_" + suffix, false)
+    state = emit_c_bridge(state, bridge, "", sig.params, sig.ret_ty, sig.variadic_fixed, "elfiat_" + suffix, false, false, state.extern_abi_structs)
   end for
   a.mark(asm, "__darwin_syscall")
   services = [[0, "read"], [1, "write"], [7, "poll"], [9, "sys_mmap"], [10, "mprotect"], [11, "munmap"], [24, "sched_yield"], [28, "sys_discard"], [158, "sys_tls"], [186, "sys_tid"], [228, "sys_clock"], [231, "exit"], [60, "exit"]]
@@ -454,5 +543,7 @@ function build_image(state)
   if typeof(text) == "error" then return text end if
   start_index = t.fastmap_get(native.label_map, "_start", -1)
   if start_index < 0 then return error(1, "Missing macOS entry point") end if
-  return macho.build_macho_arm64(text, bytes(0), data, native.label_offsets[start_index], import_names, [], t.arr_chunk_finish(rebases))
+  debug_sections = []
+  if state.asm.debug_enabled then debug_sections = debug_info.build(state.asm, layout.text_va) end if
+  return macho.build_macho_arm64(text, bytes(0), data, native.label_offsets[start_index], import_names, [], t.arr_chunk_finish(rebases), debug_sections)
 end function

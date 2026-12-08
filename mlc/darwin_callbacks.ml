@@ -37,7 +37,7 @@ function parse_signature(mode)
 end function
 
 /// Converter functions are supplied by codegen_expr to avoid a module cycle.
-function emit_callback(state, function_name, mode, node, fn, ret_converter, arg_converter)
+function emit_callback(state, function_name, mode, node, fn, ret_converter, arg_converter, context_index = -1)
   parsed = try(parse_signature(mode))
   if typeof(parsed) == "error" then
     state.diagnostics = state.diagnostics + [parsed.message]
@@ -46,7 +46,7 @@ function emit_callback(state, function_name, mode, node, fn, ret_converter, arg_
   end if
   params = parsed[0]
   result = parsed[1]
-  if typeof(fn) != "struct" or len(fn.params) != len(params) then
+  if context_index < 0 and (typeof(fn) != "struct" or len(fn.params) != len(params)) then
     state.diagnostics = state.diagnostics + ["nativeCallback: C signature must match the MiniLang function arity"]
     a.mov_rax_imm64(state.asm, t.enc_void())
     return state
@@ -114,24 +114,44 @@ function emit_callback(state, function_name, mode, node, fn, ret_converter, arg_
       if ty == "f32" then n.fmov_s_w(native, 0, 0) end if
     end if
     if ty == "f32" then n.fcvt_d_s(native, 0, 0) end if
-    state = ret_converter(state, ty, "__darwin_callback_failed", t.ast_pos(node))
+    if index != context_index then state = ret_converter(state, ty, "__darwin_callback_failed", t.ast_pos(node)) end if
     a.mov_membase_disp_r64(asm, "rsp", roots + index * 8, "rax")
     index = index + 1
   end while
   registers = ["rcx", "rdx", "r8", "r9"]
   index = 0
+  managed_index = 0
   while index < len(params)
-    if index < 4 then
-      a.mov_r64_membase_disp(asm, registers[index], "rsp", roots + index * 8)
-    else
-      a.mov_r64_membase_disp(asm, "rax", "rsp", roots + index * 8)
-      a.mov_membase_disp_r64(asm, "rsp", 32 + (index - 4) * 8, "rax")
+    if index != context_index then
+      if managed_index < 4 then
+        a.mov_r64_membase_disp(asm, registers[managed_index], "rsp", roots + index * 8)
+      else
+        a.mov_r64_membase_disp(asm, "rax", "rsp", roots + index * 8)
+        a.mov_membase_disp_r64(asm, "rsp", 32 + (managed_index - 4) * 8, "rax")
+      end if
+      managed_index = managed_index + 1
     end if
     index = index + 1
   end while
-  a.mov_r64_imm64(asm, "r10", 3)
   a.mov_r64_imm64(asm, "rbx", 1)
-  a.call(asm, "fn_user_" + function_name)
+  if context_index < 0 then
+    a.mov_r64_imm64(asm, "r10", 3)
+    a.call(asm, "fn_user_" + function_name)
+  else
+    a.mov_r64_membase_disp(asm, "r11", "rsp", roots + context_index * 8)
+    _validate_callable(asm, "r11", len(params) - 1, "__darwin_callback_failed", label + "_callable")
+    closure = label + "_closure"
+    invoke = label + "_invoke"
+    a.mov_r32_membase_disp(asm, "r10d", "r11", 0)
+    a.cmp_r32_imm(asm, "r10d", c.OBJ_CLOSURE)
+    a.jcc(asm, "e", closure)
+    a.mov_r64_imm64(asm, "r10", 3)
+    a.jmp(asm, invoke)
+    a.mark(asm, closure)
+    a.mov_r64_membase_disp(asm, "r10", "r11", 16)
+    a.mark(asm, invoke)
+    a.call_membase_disp(asm, "r11", 8)
+  end if
   a.mov_membase_disp_r64(asm, "rsp", roots + len(params) * 8, "rax")
   if result == "void" then
     ignored = label + "_void_result"
@@ -301,5 +321,158 @@ function emit_attachment_runtime(state)
   a.call(asm, "__darwin_exit")
   n.emit_u32(native, 0xD4200000)
   state.asm = ac.sync(asm)
+  return state
+end function
+
+/// Invoke an explicit scalar C signature through a per-call native pointer.
+/// The function pointer is kept in the current frame; no shared dispatch slot.
+function emit_indirect_call(state, call_args, mode, emit_expression, arg_converter, ret_converter, make_error)
+  parsed = try(parse_signature(mode))
+  if typeof(parsed) == "error" then
+    state.diagnostics = state.diagnostics + ["nativeCall requires a constant scalar C signature"]
+    a.mov_rax_imm64(state.asm, t.enc_void())
+    return state
+  end if
+  params = parsed[0]
+  result = parsed[1]
+  if len(call_args) - 2 != len(params) then
+    state.diagnostics = state.diagnostics + ["nativeCall: C signature must match the argument count"]
+    a.mov_rax_imm64(state.asm, t.enc_void())
+    return state
+  end if
+  asm = state.asm
+  label = "__darwin_indirect_" + core.new_label_id(state)
+  fail = label + "_fail"
+  done = label + "_done"
+  root_size = (len(params) + 1) * 8
+  roots = core.alloc_expr_temps(state, root_size)
+  raw = core.alloc_expr_temps(state, root_size)
+  for each helper in ["fn_gc_native_enter", "fn_gc_native_leave"]
+    state = core._track_call_label(state, helper)
+  end for
+  expressions = [call_args[0]]
+  index = 2
+  while index < len(call_args)
+    expressions = expressions + [call_args[index]]
+    index = index + 1
+  end while
+  index = 0
+  while index < len(expressions)
+    state = emit_expression(state, expressions[index])
+    a.mov_membase_disp_r64(asm, "rsp", roots + index * 8, "rax")
+    index = index + 1
+  end while
+  types = ["ptr"] + params
+  index = 0
+  while index < len(types)
+    ty = types[index]
+    a.mov_r64_membase_disp(asm, "rax", "rsp", roots + index * 8)
+    if ty == "double" or ty == "f32" then
+      state = core.emit_to_double_xmm(state, 0, fail)
+      a.movsd_membase_disp_xmm(asm, "rsp", raw + index * 8, "xmm0")
+    else
+      state = arg_converter(state, ty, fail, 0, "")
+      if index == 0 then
+        a.test_r64_r64(asm, "rax", "rax")
+        a.jcc(asm, "e", fail)
+      end if
+      a.mov_membase_disp_r64(asm, "rsp", raw + index * 8, "rax")
+    end if
+    index = index + 1
+  end while
+  state = mem.emit_gc_release_handoffs(state)
+  a.call(asm, "fn_gc_native_enter")
+  planning = darwinrt.argument_plan(params)
+  plan = planning[0]
+  logical_regs = ["rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9"]
+  index = 0
+  while index < len(plan)
+    source = plan[index][0]
+    kind = source[0]
+    position = source[1]
+    offset = raw + (index + 1) * 8
+    if kind == "fp" then
+      a.movsd_xmm_membase_disp(asm, "xmm" + position, "rsp", offset)
+    else if kind == "reg" then
+      a.mov_r64_membase_disp(asm, logical_regs[position], "rsp", offset)
+    else
+      a.mov_r64_membase_disp(asm, "rax", "rsp", offset)
+      a.mov_membase_disp_r64(asm, "rsp", position, "rax")
+    end if
+    index = index + 1
+  end while
+  a.mov_r64_membase_disp(asm, "r10", "rsp", raw)
+  a.call(asm, label)
+  a.call(asm, "fn_gc_native_leave")
+  state = ret_converter(state, result, fail, 0)
+  a.jmp(asm, done)
+  a.mark(asm, fail)
+  state = make_error(state, c.ERR_EXTERN_CONVERSION, "nativeCall: invalid pointer or argument type")
+  a.jmp(asm, done)
+  old_live = asm.before_call_live_temps
+  asm.before_call_live_temps = []
+  state = darwinrt.emit_c_bridge(state, label, "", params, result, -1, "", false, true)
+  asm.before_call_live_temps = old_live
+  a.mark(asm, done)
+  core.free_expr_temps(state, root_size)
+  core.free_expr_temps(state, root_size)
+  return state
+end function
+
+function _validate_callable(asm, reg, arity, fail, valid)
+  a.test_r64_r64(asm, reg, reg)
+  a.jcc(asm, "e", fail)
+  a.mov_r64_r64(asm, "r10", reg)
+  a.and_r64_imm8(asm, "r10", 7)
+  a.jcc(asm, "ne", fail)
+  a.mov_r32_membase_disp(asm, "r10d", reg, 0)
+  a.cmp_r32_imm(asm, "r10d", c.OBJ_FUNCTION)
+  a.jcc(asm, "e", valid)
+  a.cmp_r32_imm(asm, "r10d", c.OBJ_CLOSURE)
+  a.jcc(asm, "ne", fail)
+  a.mark(asm, valid)
+  a.mov_r32_membase_disp(asm, "r10d", reg, 4)
+  a.cmp_r32_imm(asm, "r10d", arity)
+  a.jcc(asm, "ne", fail)
+end function
+
+/// Return [C pointer, retained callable userdata]. Keep this binding reachable
+/// until C unregisters it and all in-flight callbacks have completed.
+function emit_context_callback(state, expression, mode, context_index, emit_expression, arg_converter, ret_converter, make_error)
+  parsed = try(parse_signature(mode))
+  if typeof(parsed) == "error" then
+    state.diagnostics = state.diagnostics + ["nativeCallbackWithContext requires a constant C signature"]
+    a.mov_rax_imm64(state.asm, t.enc_void())
+    return state
+  end if
+  params = parsed[0]
+  if context_index < 0 or context_index >= len(params) or (params[context_index] != "ptr" and params[context_index] != "pointer") then
+    state.diagnostics = state.diagnostics + ["nativeCallbackWithContext context index must name a ptr argument"]
+    a.mov_rax_imm64(state.asm, t.enc_void())
+    return state
+  end if
+  asm = state.asm
+  temp = core.alloc_expr_temps(state, 16)
+  state = emit_expression(state, expression)
+  a.mov_membase_disp_r64(asm, "rsp", temp, "rax")
+  suffix = "__darwin_context_create_" + core.new_label_id(state)
+  fail = suffix + "_fail"
+  done = suffix + "_done"
+  _validate_callable(asm, "rax", len(params) - 1, fail, suffix + "_valid")
+  state = emit_callback(state, "", mode, expression, void, ret_converter, arg_converter, context_index)
+  a.mov_membase_disp_r64(asm, "rsp", temp + 8, "rax")
+  a.mov_rcx_imm32(asm, 24)
+  a.call(asm, "fn_alloc")
+  a.mov_membase_disp_imm32(asm, "rax", 0, c.OBJ_ARRAY, false)
+  a.mov_membase_disp_imm32(asm, "rax", 4, 2, false)
+  a.mov_r64_membase_disp(asm, "r10", "rsp", temp + 8)
+  a.mov_membase_disp_r64(asm, "rax", 8, "r10")
+  a.mov_r64_membase_disp(asm, "r10", "rsp", temp)
+  a.mov_membase_disp_r64(asm, "rax", 16, "r10")
+  a.jmp(asm, done)
+  a.mark(asm, fail)
+  state = make_error(state, c.ERR_EXTERN_CONVERSION, "nativeCallbackWithContext: callable type or arity mismatch")
+  a.mark(asm, done)
+  core.free_expr_temps(state, 16)
   return state
 end function

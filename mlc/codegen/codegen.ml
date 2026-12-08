@@ -444,6 +444,10 @@ function _clone_state_for_object(base, seed_runtime)
   st.typeflow_function = void
 
   st.asm = a.newCodegenAsmBuilder()
+  if base.target == "macos-arm64" then
+    st.asm = a.new_arm64()
+    st.asm.arm64_serial = base.asm.arm64_serial
+  end if
   if seed_runtime then
     st.data = _copy_data_builder(base.data)
     st.bss = _copy_bss_builder(base.bss)
@@ -471,7 +475,12 @@ end function
 function start_object_fragment(cg)
   if typeof(cg) != "struct" then return cg end if
   if typeof(cg.state) != "struct" then return cg end if
+  previous_asm = cg.state.asm
   cg.state.asm = a.newCodegenAsmBuilder()
+  if cg.state.target == "macos-arm64" then
+    cg.state.asm = a.new_arm64()
+    cg.state.asm.arm64_serial = previous_asm.arm64_serial
+  end if
   cg.state._inline_param_stack = stmt.cg_emit_stmt
   return cg
 end function

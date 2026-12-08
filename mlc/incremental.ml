@@ -6,6 +6,7 @@ import mlc.incremental_ast as ast
 import mlc.minilang_parser as ml
 import mlc.tools as t
 import mlc.asm as a
+import mlc.arm64 as arm
 import mlc.data as d
 import mlc.project as project
 import std.fs as fs
@@ -50,7 +51,7 @@ function configure(directory, options)
   if typeof(compiler_id) != "string" then return end if
   path = project._join(directory, "functions-ml-v1")
   if project._ensure_dir(path) == false then return end if
-  _cache = Cache(path, ["MiniLang-function-cache-ml-1", compiler_id, options], "", "", t.fastmap_new(128), 0, 0, false, 0, 0, 0)
+  _cache = Cache(path, ["MiniLang-function-cache-ml-2", compiler_id, options], "", "", t.fastmap_new(128), 0, 0, false, 0, 0, 0)
 end function
 
 /// Whether fragment caching is configured for this compilation.
@@ -159,7 +160,7 @@ function stateValues(state)
     state.used_helpers, state.emitted_helpers, state.ext_widebuf_labels,
     state.call_total_count, state.call_indirect_count, state.expr_temp_max,
     state.inline_only_functions, state.pruned_inline_functions,
-    state.asm.tracked_helpers]
+    state.asm.tracked_helpers, state.asm.arm64_serial]
 end function
 
 /// Restore exactly the persistent effects that normal function lowering produces.
@@ -182,6 +183,7 @@ function restoreState(state, values)
   state.inline_only_functions = values[9]
   state.pruned_inline_functions = values[10]
   state.asm.tracked_helpers = values[11]
+  state.asm.arm64_serial = values[12]
   helpers = t.fastmap_new(256)
   for each helper in values[11]
     helpers = t.fastmap_set(helpers, helper, true)
@@ -307,6 +309,7 @@ function begin(state, fn, code_name)
     count(state.asm.deferred_patches_chunks, state.asm.deferred_patches_tail),
     d._buf_used(state.data), d.rdata_used(state.rdata),
     d.data_patch_count(state.data), d.rdata_patch_count(state.rdata), len(state.bss.labels)]
+  if state.asm.arch == "arm64" then checkpoint = checkpoint + [state.asm.native.patch_count] end if
   d.cache_begin()
   return [path, key, checkpoint, record]
 end function
@@ -327,7 +330,7 @@ end function
 /// @param record Candidate primitive cache record to validate.
 /// @param start First byte or record offset to include.
 function validRecord(record, start)
-  if typeof(record) != "array" or len(record) != 7 then return false end if
+  if typeof(record) != "array" or (len(record) != 7 and len(record) != 8) then return false end if
   if typeof(record[0]) != "bytes" or typeof(record[1]) != "array" then return false end if
   if validPatches(record[2]) == false or validPatches(record[3]) == false then return false end if
   for each label in record[1]
@@ -336,8 +339,8 @@ function validRecord(record, start)
     if label[1] < start or label[1] > start + len(record[0]) then return false end if
   end for
   accounting = record[4]
-  if typeof(accounting) != "array" or len(accounting) != 12 then return false end if
-  for each index in [0, 1, 6, 7, 8]
+  if typeof(accounting) != "array" or len(accounting) != 13 then return false end if
+  for each index in [0, 1, 6, 7, 8, 12]
     if typeof(accounting[index]) != "int" or accounting[index] < 0 then return false end if
   end for
   for each index in [2, 3, 4, 5, 9, 10, 11]
@@ -379,6 +382,17 @@ function validRecord(record, start)
     if len(ph[3]) != 4 then return false end if
     if validPatches([ph[3][1]]) == false then return false end if
   end if
+  if len(record) == 8 then
+    if typeof(record[7]) != "array" or len(record[0]) % 4 != 0 then return false end if
+    for each patch in record[7]
+      if typeof(patch) != "array" or len(patch) != 4 then return false end if
+      if typeof(patch[0]) != "int" or patch[0] % 4 != 0 or patch[0] < start or patch[0] + 4 > start + len(record[0]) then return false end if
+      if typeof(patch[1]) != "string" or patch[1] == "" or typeof(patch[3]) != "int" then return false end if
+      kind = patch[2]
+      if kind != "jump" and kind != "branch26" and kind != "branch19" and kind != "adr21" and kind != "page21" and kind != "pageoff12" and kind != "pageoff_load8" then return false end if
+      if kind == "jump" and patch[0] + 12 > start + len(record[0]) then return false end if
+    end for
+  end if
   return true
 end function
 
@@ -386,6 +400,7 @@ end function
 /// @param asm Assembler whose appended bytes or optimizer state is inspected.
 /// @param start First byte or record offset to include.
 function codeSlice(asm, start)
+  if asm.arch == "arm64" then return slice(asm.native.buffer, start, asm.native.size - start) end if
   result = bytes(a.pos(asm) - start, 0)
   offset = 0
   while offset < len(result)
@@ -433,6 +448,7 @@ function finish(state, transaction)
   if typeof(transaction) != "array" then return state end if
   journal = d.cache_end()
   if len(state.diagnostics) > 0 then _cache.context = ""; return state end if
+  if state.asm.arch == "arm64" and state.asm.native.error_message != "" then _cache.context = ""; return state end if
   cp = transaction[2]
   labels = t.arr_chunk_new(64)
   total = count(state.asm.labels_chunks, state.asm.labels_tail)
@@ -458,6 +474,16 @@ function finish(state, transaction)
     patches(state.asm.patches_chunks, state.asm.patches_tail, cp[2]),
     patches(state.asm.deferred_patches_chunks, state.asm.deferred_patches_tail, cp[3]),
     stateValues(state), sections, peephole(state.asm)]
+  if state.asm.arch == "arm64" then
+    native_patches = t.arr_chunk_new(64)
+    if state.asm.native.patch_count > cp[9] then
+      for i = cp[9] to state.asm.native.patch_count - 1
+        patch = state.asm.native.patches[i]
+        native_patches = t.arr_chunk_push(native_patches, [patch.offset, patch.label, patch.kind, patch.addend])
+      end for
+    end if
+    record = record + [t.arr_chunk_finish(native_patches)]
+  end if
   payload = codec.encode(record)
   if typeof(payload) == "bytes" and len(payload) <= 65000000 then
     envelope = codec.encode([transaction[1], codec.identity(payload), payload])
@@ -517,12 +543,38 @@ end function
 function replay(state, transaction)
   d.cache_end()
   record = transaction[3]
-  state.asm = a._emit(state.asm, record[0])
+  if state.asm.arch == "arm64" then
+    raw = record[0]
+    at = 0
+    while at < len(raw)
+      arm.emit_u32(state.asm.native, raw[at] | (raw[at + 1] << 8) | (raw[at + 2] << 16) | (raw[at + 3] << 24))
+      at = at + 4
+    end while
+    state.asm.size = state.asm.native.size
+    state.asm.buf_valid = false
+  else
+    state.asm = a._emit(state.asm, record[0])
+  end if
   for each item in record[1]
     state.asm = a._label_push(state.asm, a.AsmLabel(item[0], item[1]))
     state.asm.label_pos_map = t.fastmap_set(state.asm.label_pos_map, item[0], item[1])
+    if state.asm.arch == "arm64" then
+      state.asm.native.size = item[1]
+      arm.mark(state.asm.native, item[0])
+      state.asm.native.size = state.asm.size
+    end if
   end for
   state.asm.labels = []
+  if state.asm.arch == "arm64" then
+    for each patch in record[7]
+      at = patch[0]
+      raw = state.asm.native.buffer
+      word = raw[at] | (raw[at + 1] << 8) | (raw[at + 2] << 16) | (raw[at + 3] << 24)
+      state.asm.native.size = at
+      arm._fix(state.asm.native, word, patch[2], patch[1], patch[3])
+      state.asm.native.size = state.asm.size
+    end for
+  end if
   for each item in record[2]
     state.asm = a._patch_push(state.asm, a.AsmPatch(item[0], item[1], item[2]))
   end for

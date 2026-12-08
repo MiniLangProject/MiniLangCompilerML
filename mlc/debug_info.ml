@@ -155,9 +155,15 @@ function _info_section(rows, functions, files, file_ids, text_address, sequence_
   return _unit(t.byte_pages_to_bytes(info))
 end function
 
-function _frame_section(functions, text_address)
-  cie = t.u32(0xffffffff) + bytes([1, 0]) + _uleb(1) + _sleb(-8) + bytes([16])
-  cie = cie + bytes([0x0c, 7, 8, 0x90, 1])
+function _frame_section(functions, text_address, arm64 = false)
+  return_register = 16
+  if arm64 then return_register = 30 end if
+  cie = t.u32(0xffffffff) + bytes([1, 0]) + _uleb(1) + _sleb(-8) + bytes([return_register])
+  if arm64 then
+    cie = cie + bytes([0x0c, 4, 8, 0x9e, 1, 0x14, 4, 0])
+  else
+    cie = cie + bytes([0x0c, 7, 8, 0x90, 1])
+  end if
   while ((len(cie) + 4) & 3) != 0
     cie = cie + bytes(1, 0)
   end while
@@ -168,6 +174,7 @@ function _frame_section(functions, text_address)
       fn = functions[i]
       if fn[6] < 0 then continue end if
       instructions = bytes([4]) + t.u32(fn[5] - fn[1]) + bytes([0x0e]) + _uleb(fn[6] + 48)
+      if arm64 then instructions = instructions + bytes([0x83, 2, 0x8c, 3, 0x8d, 4, 0x8e, 5, 0x8f, 6]) end if
       fde = t.u32(0) + t.u64(text_address + fn[1]) + t.u64(fn[2] - fn[1]) + instructions
       while ((len(fde) + 4) & 3) != 0
         fde = fde + bytes(1, 0)
@@ -198,6 +205,6 @@ function build(asm, text_address)
     [".debug_abbrev", _abbrev_section()],
     [".debug_info", _info_section(rows, functions, files, file_ids, text_address, sequence_end)],
     [".debug_line", _line_section(rows, files, file_ids, text_address, sequence_end)],
-    [".debug_frame", _frame_section(functions, text_address)]
+    [".debug_frame", _frame_section(functions, text_address, asm.arch == "arm64")]
   ]
 end function

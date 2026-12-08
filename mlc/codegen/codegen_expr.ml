@@ -31,6 +31,7 @@ import mlc.codegen.codegen_memory as mem
 import mlc.codegen.codegen_threads as th
 import mlc.darwin_callbacks as darwincb
 import mlc.darwin_abi as darwinabi
+import mlc.darwin_aggregate as darwinagg
 
 /// Explicit success/value envelope for compile-time expression evaluation.
 struct ConstEvalResult
@@ -8123,6 +8124,43 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
     return [state, true]
   end if
 
+  if callee == "nativeCallbackWithContext" or raw_name == "nativeCallbackWithContext" then
+    if state.target != "macos-arm64" or (nargs != 2 and nargs != 3) then
+      state.diagnostics = state.diagnostics + ["nativeCallbackWithContext expects a callable, C signature and optional context index on macos-arm64"]
+      a.mov_rax_imm64(state.asm, t.enc_void())
+      return [state, true]
+    end if
+    mode = ""
+    mode_cv = _opt_try_const_value(state, call_args[1])
+    if typeof(mode_cv) == "struct" and mode_cv.ok and typeof(mode_cv.value) == "string" then mode = s.toLowerAscii(mode_cv.value) end if
+    context_index = 0
+    if nargs == 3 then
+      context_cv = _opt_try_const_value(state, call_args[2])
+      if typeof(context_cv) == "struct" and context_cv.ok and typeof(context_cv.value) == "int" then
+        context_index = context_cv.value
+      else
+        context_index = -1
+      end if
+    end if
+    state = darwincb.emit_context_callback(state, call_args[0], mode, context_index, cg_emit_expr, _emit_extern_arg_to_native, _emit_extern_ret_from_native, _emit_make_error_const)
+    return [state, true]
+  end if
+
+  if callee == "nativeCall" or raw_name == "nativeCall" then
+    if state.target != "macos-arm64" then
+      state.diagnostics = state.diagnostics + ["nativeCall currently requires macos-arm64"]
+      a.mov_rax_imm64(state.asm, t.enc_void())
+      return [state, true]
+    end if
+    mode = ""
+    if nargs >= 2 then
+      mode_cv = _opt_try_const_value(state, call_args[1])
+      if typeof(mode_cv) == "struct" and mode_cv.ok and typeof(mode_cv.value) == "string" then mode = s.toLowerAscii(mode_cv.value) end if
+    end if
+    state = darwincb.emit_indirect_call(state, call_args, mode, cg_emit_expr, _emit_extern_arg_to_native, _emit_extern_ret_from_native, _emit_make_error_const)
+    return [state, true]
+  end if
+
   // Builtin nativeCallback(fn, "wndproc") -> native function pointer.
   if (callee == "nativeCallback" or raw_name == "nativeCallback") then
     if nargs != 2 then
@@ -10309,7 +10347,7 @@ function _emit_expr_call_generic(state, cal, callee, raw_name, call_args, nargs,
         if special_qn == "nativeRawValue" then is_special = true end if
         if special_qn == "nativeValueFromRaw" then is_special = true end if
         if special_qn == "nativeHeapBase" or special_qn == "nativeHeapFrontier" then is_special = true end if
-        if special_qn == "nativeCallback" or special_qn == "nativePointerRead" or special_qn == "nativePointerWrite" then is_special = true end if
+        if special_qn == "nativeCallback" or special_qn == "nativeCallbackWithContext" or special_qn == "nativeCall" or special_qn == "nativePointerRead" or special_qn == "nativePointerWrite" then is_special = true end if
         if special_qn == "gc_collect" or special_qn == "gc_collect_async" or special_qn == "gc_frame_step" or special_qn == "gc_set_limit" or special_qn == "gc_stat" or special_qn == "gc_lock_stat" or special_qn == "callStats" then is_special = true end if
         if special_qn == "heap_count" or special_qn == "heap_bytes_used" or special_qn == "heap_free_bytes" or special_qn == "heap_free_blocks" then is_special = true end if
         if special_qn == "heap_bytes_committed" or special_qn == "heap_bytes_reserved" then is_special = true end if
@@ -12448,6 +12486,7 @@ function _emit_extern_out_from_stack(state, abi_ty, stack_off, pos)
     state.asm = a.mov_membase_disp_imm32(state.asm, "r11", 0, c.OBJ_STRUCT, false)
     state.asm = a.mov_membase_disp_imm32(state.asm, "r11", 4, sid, false)
     if len(fields) > 0 then
+      for efi = 0 to len(fields) - 1 a.mov_membase_disp_imm32(state.asm, "r11", 8 + efi * 8, 3, true) end for
       for efi = 0 to len(fields) - 1
         state = _emit_extern_out_from_stack(state, types[efi], stack_off + offsets[efi], pos)
         state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", base_off)
@@ -12464,11 +12503,16 @@ function _emit_extern_out_from_stack(state, abi_ty, stack_off, pos)
     state.asm = a.cvtss2sd_xmm_xmm(state.asm, "xmm0", "xmm0")
     return core.emit_force_xmm0_to_float_value(state)
   end if
-  if ty == "double" then
+  if ty == "double" or ty == "f64" then
     state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm0", "rsp", stack_off)
     return core.emit_force_xmm0_to_float_value(state)
   end if
-  if ty == "i8" or ty == "u8" or ty == "i16" or ty == "u16" or ty == "i32" or ty == "u32" or ty == "bool" then
+  if state.target == "macos-arm64" and (ty == "i8" or ty == "u8" or ty == "i16" or ty == "u16" or ty == "i32" or ty == "u32" or ty == "bool") then
+    width = 4
+    if ty == "i8" or ty == "u8" or ty == "bool" then width = 1 end if
+    if ty == "i16" or ty == "u16" then width = 2 end if
+    darwinagg.load_native_scalar(state, stack_off, width)
+  else if ty == "i8" or ty == "u8" or ty == "i16" or ty == "u16" or ty == "i32" or ty == "u32" or ty == "bool" then
     state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", stack_off)
   else
     state.asm = a.mov_rax_rsp_disp32(state.asm, stack_off)
@@ -12494,6 +12538,11 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
     state.diagnostics = state.diagnostics + ["Unknown extern function '" + qn + "'"]
     state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
     return state
+  end if
+
+  if state.target == "macos-arm64" and darwinagg.has_aggregate(state, sig) then
+    stub_label = _strpair_get(state.extern_stub_labels, qn)
+    return darwinagg.emit_direct_call(state, args, sig, stub_label, cg_emit_expr)
   end if
 
   ps = []
@@ -13545,6 +13594,12 @@ function emit_extern_stubs(state)
       end while
       if safe == "" then safe = "anon" end if
       stub_lbl = "fn_extern_" + safe
+    end if
+
+    if state.target == "macos-arm64" and darwinagg.has_aggregate(state, sig) then
+      iat = _extern_iat_label(dll, sym, state.is_elf_target, sig, state.target)
+      state = darwinagg.emit_stubs(state, sig, stub_lbl, _emit_extern_arg_to_native, _emit_extern_ret_from_native, _emit_make_error_const, _state_struct_id_get, iat)
+      continue
     end if
 
     lid = _next_lid(state)

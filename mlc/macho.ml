@@ -9,6 +9,7 @@
 // Keep layout and serialization byte-identical to MiniLangCompilerPy/mlc/macho.py.
 package mlc.macho
 import mlc.macho_sha256 as hash
+import std.string as s
 
 const IMAGE_BASE = 0x100000000
 const SEGMENT_ALIGNMENT = 0x4000
@@ -96,6 +97,7 @@ function _words(values)
 end function
 
 function _uleb(value)
+  if value < 0 then return error(1, "ULEB128 requires a nonnegative value") end if
   output = bytes(0)
   while true
     part = value & 127
@@ -111,7 +113,7 @@ function _pad(blob, alignment)
 end function
 
 /// Compute deterministic preferred addresses; import i uses got_va + 8*i.
-function plan_macho_arm64(text_size, rodata_size, data_size, import_count)
+function plan_macho_arm64(text_size, rodata_size, data_size, import_count, image_base = IMAGE_BASE)
   sizes = [text_size, rodata_size, data_size, import_count]
   for i = 0 to 3
     if typeof(sizes[i]) != "int" or sizes[i] < 0 then
@@ -129,9 +131,10 @@ function plan_macho_arm64(text_size, rodata_size, data_size, import_count)
   if linkedit_offset >= 0x100000000 then
     return error(1, "Mach-O image exceeds the supported 32-bit file-offset range")
   end if
-  return MachOLayout(IMAGE_BASE, text_offset, IMAGE_BASE + text_offset,
-    rodata_offset, IMAGE_BASE + rodata_offset, data_offset,
-    data_offset, IMAGE_BASE + data_offset, got_offset, IMAGE_BASE + got_offset,
+  if image_base != 0 and image_base != IMAGE_BASE then return error(1, "unsupported Mach-O preferred image base") end if
+  return MachOLayout(image_base, text_offset, image_base + text_offset,
+    rodata_offset, image_base + rodata_offset, data_offset,
+    data_offset, image_base + data_offset, got_offset, image_base + got_offset,
     linkedit_offset - data_offset, linkedit_offset)
 end function
 
@@ -306,7 +309,7 @@ function _signature_size(code_limit)
   return _align(20 + hash_offset + slots * 32, 16)
 end function
 
-function _signature(image, code_limit, executable_size)
+function _signature(image, code_limit, executable_size, executable = true)
   identifier = bytes(SIGNING_IDENTIFIER)
   hash_offset = _align(88 + len(identifier), 8)
   slots = (code_limit + SIGNING_PAGE_SIZE - 1) div SIGNING_PAGE_SIZE
@@ -316,8 +319,10 @@ function _signature(image, code_limit, executable_size)
   for i = 0 to len(fields) - 1
     header = header + _be32(fields[i])
   end for
+  flags = 0
+  if executable then flags = 1 end if
   header = header + bytes([32, 2, 0, 12]) + bytes(16, 0) +
-    _be64(0) + _be64(0) + _be64(executable_size) + _be64(1)
+    _be64(0) + _be64(0) + _be64(executable_size) + _be64(flags)
   directory = bytes(cd_size, 0)
   copyBytes(directory, 0, header, 0, len(header))
   copyBytes(directory, 88, identifier, 0, len(identifier))
@@ -337,7 +342,7 @@ end function
 /// Patches are [text offset, kind, preferred VA]; data_rebases are aligned
 /// offsets of absolute image pointers in data. Entry follows Darwin C main.
 /// Returns bytes, or a structured error if any layout/fixup is invalid.
-function build_macho_arm64(text, rodata, data, entry_offset, imports, code_patches = [], data_rebases = [])
+function build_macho_arm64(text, rodata, data, entry_offset, imports, code_patches = [], data_rebases = [], debug_sections = [], dylib_name = void, native_exports = [])
   if typeof(text) != "bytes" or typeof(rodata) != "bytes" or typeof(data) != "bytes" then
     return error(1, "Mach-O sections must be byte buffers")
   end if
@@ -347,10 +352,31 @@ function build_macho_arm64(text, rodata, data, entry_offset, imports, code_patch
   end if
   symbols = _normalize_imports(imports)
   if typeof(symbols) == "error" then return symbols end if
-  layout = plan_macho_arm64(len(text), len(rodata), len(data), len(symbols))
+  is_dylib = typeof(dylib_name) != "void"
+  image_base = IMAGE_BASE
+  if is_dylib then image_base = 0 end if
+  layout = plan_macho_arm64(len(text), len(rodata), len(data), len(symbols), image_base)
   if typeof(layout) == "error" then return layout end if
   text = _patch_text(text, layout.text_va, code_patches)
   if typeof(text) == "error" then return text end if
+  debug_offset = layout.linkedit_offset
+  debug_data = bytes(0)
+  debug_headers = []
+  for each section in debug_sections
+    name = section[0]
+    raw_name = bytes(name)
+    if len(raw_name) < 7 or len(raw_name) > 15 or s.startsWith(name, ".debug_") == false then
+      return error(1, "unsupported Mach-O DWARF section name")
+    end if
+    native_name = "__" + s.substr(name, 1, len(name) - 1)
+    debug_data = _pad(debug_data, 8)
+    position = debug_offset + len(debug_data)
+    debug_headers = debug_headers + [_section(native_name, "__DWARF", image_base + position, len(section[1]), position, 3, 0x02000000)]
+    debug_data = debug_data + section[1]
+  end for
+  if len(debug_headers) > 0 then layout.linkedit_offset = _align(debug_offset + len(debug_data), SEGMENT_ALIGNMENT) end if
+  data_segment_index = 2
+  if is_dylib then data_segment_index = 1 end if
 
   if typeof(data_rebases) != "array" then return error(1, "Mach-O data rebases must be an array") end if
   if len(data_rebases) > 0 then
@@ -370,14 +396,15 @@ function build_macho_arm64(text, rodata, data, entry_offset, imports, code_patch
       if i > 0 and offset == rebases[i - 1] then return error(1, "duplicate Mach-O data rebase") end if
       // Preferred image addresses fit in 33 bits. Check the original high
       // bytes before decoding into MiniLang's tagged integer representation.
-      if data[offset + 4] != 1 or data[offset + 5] != 0 or data[offset + 6] != 0 or data[offset + 7] != 0 then
+      expected_high = image_base >> 32
+      if data[offset + 4] != expected_high or data[offset + 5] != 0 or data[offset + 6] != 0 or data[offset + 7] != 0 then
         return error(1, "Mach-O rebased pointer must point inside text or data")
       end if
       target = _read64(data, offset)
       if target < layout.image_base or target >= layout.image_base + layout.linkedit_offset then
         return error(1, "Mach-O rebased pointer must point inside text or data")
       end if
-      rebase = rebase + bytes([0x22]) + _uleb(offset) + bytes([0x51])
+      rebase = rebase + bytes([0x20 | data_segment_index]) + _uleb(offset) + bytes([0x51])
     end for
     rebase = rebase + bytes(1, 0)
   end if
@@ -385,19 +412,47 @@ function build_macho_arm64(text, rodata, data, entry_offset, imports, code_patch
   if len(symbols) > 0 then
     bind = bytes([0x11, 0x51])
     for i = 0 to len(symbols) - 1
-      bind = bind + bytes([0x40]) + symbols[i] + bytes([0, 0x72]) +
+      bind = bind + bytes([0x40]) + symbols[i] + bytes([0, 0x70 | data_segment_index]) +
         _uleb(layout.got_offset - layout.data_offset + i * 8) + bytes([0x90])
     end for
     bind = bind + bytes(1, 0)
   end if
 
-  exports = _exports(layout.text_va + entry_offset)
+  exports = bytes(0)
+  if not is_dylib then exports = _exports(layout.text_va + entry_offset) end if
   strings = bytes(1, 0)
   nlists = bytes(0)
   def_names = [bytes("_main"), bytes("_mh_execute_header")]
   def_values = [layout.text_va + entry_offset, IMAGE_BASE]
   def_descs = [0, 0x10]
-  for i = 0 to 1
+  if is_dylib then
+    if typeof(dylib_name) != "string" or len(dylib_name) == 0 then return error(1, "Mach-O dylib install name must be nonempty") end if
+    def_names = []
+    def_values = []
+    def_descs = []
+    trie_exports = []
+    seen = []
+    for each exported in native_exports
+      encoded = _normalize_imports([exported[0]])
+      if typeof(encoded) == "error" then return encoded end if
+      offset = exported[1]
+      size = exported[2]
+      if offset < 0 or offset % 4 != 0 or size <= 0 or offset + size > len(text) then return error(1, "invalid Mach-O library export") end if
+      for each old_name in seen
+        if old_name == exported[0] then return error(1, "duplicate Mach-O library export") end if
+      end for
+      seen = seen + [exported[0]]
+      def_names = def_names + [encoded[0]]
+      def_values = def_values + [layout.text_va + offset]
+      def_descs = def_descs + [0]
+      trie_exports = trie_exports + [[encoded[0], layout.text_va + offset - image_base]]
+    end for
+    if len(def_names) == 0 then return error(1, "Mach-O library requires native exports") end if
+    exports = _export_trie(trie_exports)
+    if typeof(exports) == "error" then return exports end if
+  end if
+  definition_count = len(def_names)
+  for i = 0 to definition_count - 1
     nlists = nlists + _u32(len(strings)) + bytes([0x0F, 1, def_descs[i], 0]) + _u64(def_values[i])
     strings = strings + def_names[i] + bytes(1, 0)
   end for
@@ -423,7 +478,7 @@ function build_macho_arm64(text, rodata, data, entry_offset, imports, code_patch
   if len(symbols) > 0 then
     indirect_off = layout.linkedit_offset + len(linkedit)
     for i = 0 to len(symbols) - 1
-      linkedit = linkedit + _u32(2 + i)
+      linkedit = linkedit + _u32(definition_count + i)
     end for
   end if
   stroff = layout.linkedit_offset + len(linkedit)
@@ -437,17 +492,17 @@ function build_macho_arm64(text, rodata, data, entry_offset, imports, code_patch
 
   commands = [
     _segment("__PAGEZERO", 0, IMAGE_BASE, 0, 0, 0, []),
-    _segment("__TEXT", IMAGE_BASE, layout.text_segment_size, 0, layout.text_segment_size, 5, [
+    _segment("__TEXT", image_base, layout.text_segment_size, 0, layout.text_segment_size, 5, [
       _section("__text", "__TEXT", layout.text_va, len(text), layout.text_offset, 2, 0x80000400),
       _section("__const", "__TEXT", layout.rodata_va, len(rodata), layout.rodata_offset, 3)]),
     _segment("__DATA", layout.data_va, layout.data_segment_size, layout.data_offset, layout.data_segment_size, 3, [
       _section("__data", "__DATA", layout.data_va, len(data), layout.data_offset, 3),
       _section("__got", "__DATA", layout.got_va, len(symbols) * 8, layout.got_offset, 3, 6)]),
-    _segment("__LINKEDIT", IMAGE_BASE + layout.linkedit_offset, _align(linkedit_size, SEGMENT_ALIGNMENT),
+    _segment("__LINKEDIT", image_base + layout.linkedit_offset, _align(linkedit_size, SEGMENT_ALIGNMENT),
       layout.linkedit_offset, linkedit_size, 1, []),
     _words([0x80000022, 48, rebase_off, len(rebase), bind_off, len(bind), 0, 0, 0, 0, export_off, len(exports)]),
-    _words([2, 24, symoff, 2 + len(symbols), stroff, len(strings)]),
-    _words([0x0B, 80, 0, 0, 0, 2, 2, len(symbols), 0, 0, 0, 0, 0, 0, indirect_off, len(symbols), 0, 0, 0, 0]),
+    _words([2, 24, symoff, definition_count + len(symbols), stroff, len(strings)]),
+    _words([0x0B, 80, 0, 0, 0, definition_count, definition_count, len(symbols), 0, 0, 0, 0, 0, 0, indirect_off, len(symbols), 0, 0, 0, 0]),
     _string_command(0x0E, "/usr/lib/dyld"),
     _string_command(0x0C, "/usr/lib/libSystem.B.dylib", true),
     _words([0x32, 24, 1, 0x000B0000, 0, 0]),
@@ -455,11 +510,27 @@ function build_macho_arm64(text, rodata, data, entry_offset, imports, code_patch
     _words([0x80000028, 24]) + _u64(layout.text_offset + entry_offset) + _u64(0),
     _words([0x1D, 16, signature_off, signature_size])
   ]
+  adjusted = []
+  for i = 0 to len(commands) - 1
+    command = commands[i]
+    kind = _read32(command, 0)
+    if is_dylib and (i == 0 or kind == 0x0E or kind == 0x80000028) then continue end if
+    if kind == 0x19 and i == 3 and len(debug_headers) > 0 then
+      adjusted = adjusted + [_segment("__DWARF", image_base + debug_offset, layout.linkedit_offset - debug_offset,
+        debug_offset, layout.linkedit_offset - debug_offset, 1, debug_headers)]
+    end if
+    if is_dylib and kind == 0x1D then adjusted = adjusted + [_string_command(0x0D, dylib_name, true)] end if
+    adjusted = adjusted + [command]
+  end for
+  commands = adjusted
   load_commands = bytes(0)
   for i = 0 to len(commands) - 1
     load_commands = load_commands + commands[i]
   end for
-  header = _words([0xFEEDFACF, 0x0100000C, 0, 2, len(commands), len(load_commands), 0x0020008D, 0])
+  image_kind = 2
+  image_flags = 0x0020008D
+  if is_dylib then image_kind = 6; image_flags = 0x8D end if
+  header = _words([0xFEEDFACF, 0x0100000C, 0, image_kind, len(commands), len(load_commands), image_flags, 0])
   if len(header) + len(load_commands) > layout.text_offset then return error(1, "Mach-O load commands do not fit the reserved header page") end if
   image = bytes(file_size, 0)
   copyBytes(image, 0, header, 0, len(header))
@@ -467,19 +538,67 @@ function build_macho_arm64(text, rodata, data, entry_offset, imports, code_patch
   copyBytes(image, layout.text_offset, text, 0, len(text))
   if len(rodata) > 0 then copyBytes(image, layout.rodata_offset, rodata, 0, len(rodata)) end if
   if len(data) > 0 then copyBytes(image, layout.data_offset, data, 0, len(data)) end if
+  if len(debug_data) > 0 then copyBytes(image, debug_offset, debug_data, 0, len(debug_data)) end if
   copyBytes(image, layout.linkedit_offset, linkedit, 0, len(linkedit))
   // Content-derived UUIDv8: hash the unsigned image while its UUID is zero.
   identity = hash.sha256(image, 0, signature_off)
   if typeof(identity) == "error" then return identity end if
   identity[6] = (identity[6] & 15) | 0x80
   identity[8] = (identity[8] & 63) | 0x80
-  uuid_offset = 32 + 8
-  for i = 0 to 9
-    uuid_offset = uuid_offset + len(commands[i])
+  uuid_offset = 32
+  for each command in commands
+    if _read32(command, 0) == 0x1B then uuid_offset = uuid_offset + 8; break end if
+    uuid_offset = uuid_offset + len(command)
   end for
   copyBytes(image, uuid_offset, identity, 0, 16)
-  signature = _signature(image, signature_off, layout.text_segment_size)
+  signature = _signature(image, signature_off, layout.text_segment_size, not is_dylib)
   if typeof(signature) == "error" then return signature end if
   copyBytes(image, signature_off, signature, 0, len(signature))
   return image
+end function
+
+/// Encode a character trie with image-relative addresses, without a 255-export limit.
+/// Child offsets are iterated until all ULEB128 lengths stabilize.
+function _export_trie(exports)
+  nodes = [[-1, [], [], 0]]
+  for each exported in exports
+    index = 0
+    for each character in exported[0]
+      node = nodes[index]
+      child = -1
+      if len(node[1]) > 0 then
+        for i = 0 to len(node[1]) - 1
+          if node[1][i] == character then child = node[2][i]; break end if
+        end for
+      end if
+      if child < 0 then
+        child = len(nodes)
+        node[1] = node[1] + [character]
+        node[2] = node[2] + [child]
+        nodes = nodes + [[-1, [], [], 0]]
+      end if
+      index = child
+    end for
+    if nodes[index][0] != -1 then return error(1, "duplicate Mach-O export") end if
+    nodes[index][0] = exported[1]
+  end for
+  for iteration = 0 to 31
+    result = bytes(0)
+    changed = false
+    for each node in nodes
+      offset = len(result)
+      if node[3] != offset then changed = true end if
+      node[3] = offset
+      terminal = bytes(0)
+      if node[0] >= 0 then terminal = _uleb(0) + _uleb(node[0]) end if
+      result = result + _uleb(len(terminal)) + terminal + bytes([len(node[1])])
+      if len(node[1]) > 0 then
+        for i = 0 to len(node[1]) - 1
+          result = result + bytes([node[1][i], 0]) + _uleb(nodes[node[2][i]][3])
+        end for
+      end if
+    end for
+    if changed == false then return result end if
+  end for
+  return error(1, "Mach-O export trie layout did not converge")
 end function

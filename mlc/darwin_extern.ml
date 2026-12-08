@@ -109,7 +109,10 @@ function emit_extern_thunks(state, eager = false)
     native_base = stack_count * 8
     xmm_save_base = native_base + len(params) * 8
     loader_handle_offset = xmm_save_base + 10 * 16
-    frame_min = loader_handle_offset + 8
+    aggregate_return = typeof(darwinabi.aggregate_layout(sig.ret_ty, state.extern_abi_structs)) == "struct"
+    result_pointer_offset = loader_handle_offset + 8
+    frame_min = result_pointer_offset
+    if aggregate_return then frame_min = frame_min + 8 end if
     frame = frame_min
     while frame % 16 != 8 frame = frame + 1 end while
 
@@ -121,6 +124,8 @@ function emit_extern_thunks(state, eager = false)
     else
       asm = a.sub_rsp_imm32(asm, frame)
     end if
+
+    if aggregate_return then a.mov_membase_disp_r64(asm, "rsp", result_pointer_offset, "r10") end if
 
     if len(params) > 0 then
       for i = 0 to len(params) - 1
@@ -208,6 +213,7 @@ function emit_extern_thunks(state, eager = false)
     end if
     asm = a.mov_r32_imm32(asm, "eax", xmm_index)
     // The target bridge marshals the private source layout into Apple C ABI.
+    if aggregate_return then a.mov_r64_membase_disp(asm, "r10", "rsp", result_pointer_offset) end if
     asm = a.call(asm, "__darwin_extern_" + suffix)
     // Carry resolution failure to the caller in CF while retaining the native
     // result in RAX/XMM0. The common epilogue performs the flag-setting shift.

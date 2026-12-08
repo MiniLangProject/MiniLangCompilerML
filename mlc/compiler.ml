@@ -43,6 +43,8 @@ import mlc.incremental as incremental
 import mlc.darwin_runtime as darwinrt
 import mlc.darwin_callbacks as darwincb
 import mlc.darwin_abi as darwinabi
+import mlc.macos_output as macosout
+import mlc.darwin_objects as darwinobj
 
 /// Track compiler version.
 const COMPILER_VERSION = "1.3.21"
@@ -557,7 +559,7 @@ function _usage()
   print "  --target TARGET      windows-x64 (default), linux-x64, minux-x64 or macos-arm64 (experimental)"
   print "  --emit MODE          program (default) or library"
   print "  --syntax MODE        auto (by suffix), classic or modern; entry file only"
-  print "  --gc-concurrent     Windows background SATB collection (no heap shrink)"
+  print "  --gc-concurrent     Windows/macOS background SATB collection (no heap shrink)"
   print "  --gc-lock-profile   Instrument concurrent GC heap-monitor waits and holds"
   print "Conditional compilation:"
   print "  -DNAME[=VALUE] | --define NAME[=VALUE]"
@@ -3206,6 +3208,16 @@ function _mlo_patches_from_asm(arr, label_pos_map, text_buf)
       end if
       trg = _coerce_name(try(it.target))
       kind = _coerce_name(try(it.kind))
+      // Native A64 references use label/addend, not the x64 target field.
+      // Keep page-relative fixups unresolved until the final Mach-O layout.
+      if _compile_target == "macos-arm64" then
+        trg = _coerce_name(try(it.label))
+        addend = try(it.addend)
+        if typeof(addend) != "int" then addend = 0 end if
+        if trg == "" or trg == "unknown" or kind == "" or kind == "unknown" then continue end if
+        out_b = t.arr_chunk_push(out_b, MloPatch(pos, trg, darwinobj.relocation_kind(kind, addend)))
+        continue
+      end if
       if trg == "" or trg == "unknown" or kind == "" or kind == "unknown" then continue end if
       local_target = -1
       if typeof(label_pos_map) == "struct" then
@@ -3413,6 +3425,9 @@ function _mlo_exported_text_labels(asm_labels, entry_label, rdata_patches, data_
   /// Current dump labels path used by this routine.
   /// @internal
   global _dump_labels_path
+  // ARM64 direct/native bridge labels and page-addressed local labels are
+  // linkable symbols too. Their canonical serial survives fragment boundaries.
+  if _compile_target == "macos-arm64" then return _mlo_labels_from_asm_labels(asm_labels) end if
   // A label dump is a debugging contract and intentionally retains internal
   // control-flow names. They do not change the linked executable bytes.
   if typeof(_dump_labels_path) == "string" and _dump_labels_path != "" then
@@ -4315,6 +4330,10 @@ end function
 /// Updates write mlo file.
 /// @internal
 function _write_mlo_file(path, obj)
+  if _compile_target == "macos-arm64" then
+    if _startsWith(obj.kind, "macos-arm64:") == false then obj.kind = "macos-arm64:" + obj.kind end if
+    obj.imports = [["macos-arm64:libSystem", darwinrt.imports()]]
+  end if
   bp = t.byte_pages_new()
   bp = _mlo_bp_string(bp, "MLO1")
   bp = _mlo_bp_u32(bp, 2)
@@ -4539,6 +4558,8 @@ function _read_mlo_file(path)
   if typeof(r8) == "error" then return r8 end if
   rd = r8[0]
   imports = r8[1]
+
+  if _compile_target == "macos-arm64" and rd.pos != len(rd.buf) then return error(1, "Trailing bytes in MiniLang object") end if
 
   return MloObject(kind, module_file, entry_label, text, rdata, data, bss_size, asm_labels, asm_patches, rdata_labels, rdata_patches, data_labels, data_patches, bss_labels, imports)
 end function
@@ -5085,9 +5106,12 @@ function _read_mlo_layout_scan(path)
   version = rver[1]
   if version != 1 and version != 2 then return error(1, "unsupported MiniLang object version") end if
 
-  rkind = _objreader_skip_bytes(rd)
+  rkind = _objreader_read_string(rd)
   if typeof(rkind) == "error" then return rkind end if
-  rd = rkind
+  rd = rkind[0]
+  if _startsWith(rkind[1], "macos-arm64:") and _compile_target != "macos-arm64" then
+    return error(1, "macos-arm64 MLO object cannot be linked for " + _compile_target)
+  end if
   rmodule = _objreader_skip_bytes(rd)
   if typeof(rmodule) == "error" then return rmodule end if
   rd = rmodule
@@ -5856,7 +5880,7 @@ end function
 /// @internal
 function _extern_struct_field_type_supported(ty)
   t0 = s.toLowerAscii(s.trim(ty))
-  return t0 == "i8" or t0 == "u8" or t0 == "i16" or t0 == "u16" or t0 == "i32" or t0 == "u32" or t0 == "i64" or t0 == "u64" or t0 == "int" or t0 == "bool" or t0 == "ptr" or t0 == "pointer"
+  return t0 == "f32" or t0 == "f64" or t0 == "double" or t0 == "i8" or t0 == "u8" or t0 == "i16" or t0 == "u16" or t0 == "i32" or t0 == "u32" or t0 == "i64" or t0 == "u64" or t0 == "int" or t0 == "bool" or t0 == "ptr" or t0 == "pointer"
 end function
 
 /// Represents extern struct layout.
@@ -5880,10 +5904,11 @@ end struct
 /// @internal
 function _extern_struct_type_size(ty)
   t0 = s.toLowerAscii(s.trim(ty))
+  if t0 == "bool" and _compile_target == "macos-arm64" then return 1 end if
   if t0 == "i8" or t0 == "u8" then return 1 end if
   if t0 == "i16" or t0 == "u16" then return 2 end if
   if t0 == "i32" or t0 == "u32" or t0 == "bool" or t0 == "f32" then return 4 end if
-  if t0 == "i64" or t0 == "u64" or t0 == "int" or t0 == "ptr" or t0 == "pointer" or t0 == "f64" or t0 == "bytes" or t0 == "string" or t0 == "array" or parser.typed_array_code(t0) != 0 then return 8 end if
+  if t0 == "i64" or t0 == "u64" or t0 == "int" or t0 == "ptr" or t0 == "pointer" or t0 == "f64" or t0 == "double" or t0 == "bytes" or t0 == "string" or t0 == "array" or parser.typed_array_code(t0) != 0 then return 8 end if
   return 0
 end function
 
@@ -5998,29 +6023,15 @@ function _collect_extern_structs_walk(stmts, prefix, current_file, file_prefixes
           allowed = t0 == "i8" or t0 == "u8" or t0 == "i16" or t0 == "u16" or t0 == "i32" or t0 == "u32" or t0 == "i64" or t0 == "u64" or t0 == "f32" or t0 == "f64" or t0 == "bytes" or t0 == "string" or t0 == "array" or parser.typed_array_code(t0) != 0
           if st.field_optional[fi] == true then allowed = false end if
         else
-          allowed = _extern_struct_field_type_supported(fty)
+          allowed = _extern_struct_field_type_supported(fty) or _compile_target == "macos-arm64"
+          if _extern_struct_field_type_supported(fty) == false and _containsDot(fty) == false then field_types[fi] = pref + fty end if
         end if
         if not allowed then return error(1, "binary/extern struct " + st.name + ": unsupported or optional field type '" + fty + "'") end if
       end for
     end if
     qn = pref + st.name
     if typeof(_extern_struct_layout_find(names, qn)) == "struct" then return error(1, "Duplicate extern struct declaration: " + qn) end if
-    offs_b = t.arr_chunk_new(len(st.fields))
-    struct_off = 0
-    struct_align = 1
-    if len(st.fields) > 0 then
-    for lfi = 0 to len(st.fields) - 1
-      fsize = _extern_struct_type_size(field_types[lfi])
-      falign = fsize
-      if falign > 8 then falign = 8 end if
-      if falign > struct_align then struct_align = falign end if
-      if struct_off % falign != 0 then struct_off = struct_off + (falign - (struct_off % falign)) end if
-      offs_b = t.arr_chunk_push(offs_b, struct_off)
-      struct_off = struct_off + fsize
-    end for
-    end if
-    if struct_off % struct_align != 0 then struct_off = struct_off + (struct_align - (struct_off % struct_align)) end if
-    names = names + [ExternStructLayout(qn, st.fields, field_types, t.arr_chunk_finish(offs_b), struct_off, struct_align, binary_layout_mode)]
+    names = names + [ExternStructLayout(qn, st.fields, field_types, [], 0, 1, binary_layout_mode)]
   end for
   return names
 end function
@@ -6029,7 +6040,50 @@ end function
 /// @param program Value supplied for `program`.
 function collect_extern_structs(program)
   prefixes = _collect_file_package_prefixes(program)
-  return _collect_extern_structs_walk(program, "", "", prefixes, [])
+  layouts = _collect_extern_structs_walk(program, "", "", prefixes, [])
+  if typeof(layouts) == "error" then return layouts end if
+  for each layout in layouts
+    resolved = _resolve_extern_struct_layout(layout, layouts, [])
+    if typeof(resolved) == "error" then return resolved end if
+  end for
+  return layouts
+end function
+
+function _resolve_extern_struct_layout(layout, layouts, visiting)
+  if len(layout.offsets) == len(layout.types) and layout.size > 0 then return layout end if
+  for each name in visiting
+    if name == layout.qname then return error(1, "Recursive extern struct by-value layout: " + name) end if
+  end for
+  visiting = visiting + [layout.qname]
+  offsets = []
+  offset = 0
+  alignment = 1
+  for each ty in layout.types
+    // Managed binary-only kinds do not implicitly become C pointer fields.
+    size = 0
+    if layout.is_binary == true or _extern_struct_field_type_supported(ty) then size = _extern_struct_type_size(ty) end if
+    field_alignment = size
+    if field_alignment > 8 then field_alignment = 8 end if
+    if size == 0 then
+      nested = _extern_struct_layout_find(layouts, ty)
+      if _compile_target != "macos-arm64" or typeof(nested) != "struct" or nested.is_binary == true or layout.is_binary == true then
+        return error(1, "extern struct " + layout.qname + ": unsupported field type '" + ty + "'")
+      end if
+      nested = _resolve_extern_struct_layout(nested, layouts, visiting)
+      if typeof(nested) == "error" then return nested end if
+      size = nested.size
+      field_alignment = nested.align
+    end if
+    if field_alignment > alignment then alignment = field_alignment end if
+    if field_alignment < 1 then field_alignment = 1 end if
+    offset = t.align_up(offset, field_alignment)
+    offsets = offsets + [offset]
+    offset = offset + size
+  end for
+  layout.offsets = offsets
+  layout.size = t.align_up(offset, alignment)
+  layout.align = alignment
+  return layout
 end function
 
 /// Perform the extern physical abi class compiler phase.
@@ -6103,7 +6157,8 @@ function validate_extern_sigs(extern_sigs, extern_struct_names)
           end if
         else
           if seen_out then return "extern function " + sig.qname + ": out-parameters must appear at the end of the parameter list" end if
-          if _abi_param_type_supported(ty) == false then
+          aggregate = _compile_target == "macos-arm64" and typeof(darwinabi.aggregate_layout(ty, extern_struct_names)) == "struct"
+          if _abi_param_type_supported(ty) == false and aggregate == false then
             return "extern function " + sig.qname + ": unsupported ABI type '" + ty + "'"
           end if
         end if
@@ -6120,7 +6175,8 @@ function validate_extern_sigs(extern_sigs, extern_struct_names)
     if s.toLowerAscii(s.trim(ret_ty)) == "f32" and _compile_target != "macos-arm64" then
       return "extern f32 currently requires macos-arm64; use double on this target"
     end if
-    if _abi_return_type_supported(ret_ty) == false then
+    aggregate_return = _compile_target == "macos-arm64" and typeof(darwinabi.aggregate_layout(ret_ty, extern_struct_names)) == "struct"
+    if _abi_return_type_supported(ret_ty) == false and aggregate_return == false then
       return "extern function " + sig.qname + ": unsupported return type '" + ret_ty + "'"
     end if
     fixed = try(sig.variadic_fixed)
@@ -6239,6 +6295,7 @@ function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, a
 
       rt = ""
       if typeof(st.ret_ty) == "string" then rt = st.ret_ty end if
+      if rt != "" and _abi_return_type_supported(rt) == false and _containsDot(rt) == false then rt = pref + rt end if
 
       ps_chunks = []
       ps_tail = []
@@ -6250,6 +6307,7 @@ function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, a
           pn = _coerce_name(p.name)
           pt = ""
           if typeof(p.ty) == "string" then pt = p.ty end if
+          if pt != "" and _abi_param_type_supported(pt) == false and _containsDot(pt) == false then pt = pref + pt end if
           pout = false
           if typeof(p.is_out) == "bool" and p.is_out then pout = true end if
           appp = t.arr_chunked_push(ps_chunks, ps_tail, ExternSigParam(pn, pt, pout), 8)
@@ -6571,6 +6629,14 @@ end function
 /// Link canonical MLO fragments in input order while retaining only compact label/patch metadata; this ordering is part of byte-for-byte parity.
 /// @internal
 function _link_mlo_files(obj_paths, output_exe, subsystem)
+  if _compile_target == "macos-arm64" then
+    linked = try(darwinobj.link_state(obj_paths, _read_mlo_file))
+    if typeof(linked) == "error" then
+      print "CompileError: " + linked.message
+      return 2
+    end if
+    return _write_macos_image(linked, output_exe)
+  end if
   /// Current dump labels path used by this routine.
   /// @internal
   global _dump_labels_path
@@ -7942,7 +8008,7 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
   cg = codegen.enable_call_profile_metadata(cg)
   // Linux startup reserves data as well as emitting _start. Do this before
   // object planning so section allocation order matches monolithic codegen.
-  if (_compile_target == "linux-x64" or _compile_target == "minux-x64") then cg.state = _target_emit_startup(cg.state) end if
+  if (_compile_target == "linux-x64" or _compile_target == "minux-x64" or _compile_target == "macos-arm64") then cg.state = _target_emit_startup(cg.state) end if
   _compile_codegen_keepalive = [load, cg]
   _heap_probe("compile:call_profile_metadata_done")
 
@@ -8013,7 +8079,7 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
 
   helper_union = _merge_string_arrays(helper_union, st.used_helpers)
   object_entry_label = "__ml_entry"
-  if (_compile_target == "linux-x64" or _compile_target == "minux-x64") then object_entry_label = "_start" end if
+  if (_compile_target == "linux-x64" or _compile_target == "minux-x64" or _compile_target == "macos-arm64") then object_entry_label = "_start" end if
   entry_obj = _mlo_from_state("entry", input_abs, object_entry_label, st)
   helper_union = _collect_internal_helper_targets(helper_union, entry_obj.asm_patches)
   helper_union = _collect_internal_helper_targets(helper_union, entry_obj.rdata_patches)
@@ -8124,6 +8190,7 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
     helper_union = fin[2]
     module_obj_paths_b = fin[3]
     cg.state.label_id = fin[4]
+    if _compile_target == "macos-arm64" then cg.state.asm.arm64_serial = mod_cg.state.asm.arm64_serial end if
     // Carry stream-wide optimization accounting into the next fragment. The
     // monolithic backend applies one cumulative inline budget and call count;
     // resetting either at an .mlo boundary changes generated instructions.
@@ -8238,6 +8305,7 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
   _progress_phase("emitting canonical runtime helpers")
   tail_cg = codegen.emit_used_helpers(tail_cg)
   elf_dynamic_imports = []
+  if _compile_target == "macos-arm64" then tail_cg.state = _target_emit_runtime(tail_cg.state) end if
   if (_compile_target == "linux-x64" or _compile_target == "minux-x64") then
     tail_cg.state = _target_emit_runtime(tail_cg.state)
     prepared_elf_imports = _target_prepare_imports(tail_cg.state)
@@ -8328,14 +8396,29 @@ function _write_macos_image(state, output_exe)
     print "CompileError: " + image.message
     return 2
   end if
-  wr = try(fs.writeAllBytes(output_exe, image))
+  native_output = try(macosout.bundle_executable(output_exe))
+  if typeof(native_output) == "error" then
+    print "CompileError: " + native_output.message
+    return 2
+  end if
+  wr = try(fs.writeAllBytes(native_output, image))
   if typeof(wr) == "error" then
     print "CompileError: failed to write Mach-O image: " + wr.message
     return 2
   end if
-  executable_result = try(_make_linux_output_executable(output_exe))
+  executable_result = try(_make_linux_output_executable(native_output))
   if typeof(executable_result) == "error" then
     print "CompileError: " + executable_result.message
+    return 2
+  end if
+  listing = ""
+  if _asm_listing_enabled then
+    listing = _asm_listing_path
+    if listing == "" then listing = _asm_default_path(output_exe) end if
+  end if
+  extras = try(macosout.write_diagnostics(state, image, listing, _dump_labels_path, _asm_show_addr, _asm_show_bytes, _asm_show_code, _asm_dump_data, darwinrt.imports()))
+  if typeof(extras) == "error" then
+    print "CompileError: " + extras.message
     return 2
   end if
   print "OK: wrote " + output_exe + " (native ARM64 Mach-O, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
@@ -8466,6 +8549,10 @@ function run_cli(args)
   _pdb_enabled = _has_flag(args, "--pdb")
   _pdb_reference = _get_flag_value(args, "--pdb-reference")
   _object_emit_only = _has_flag(args, "--object-emit-only")
+  if _object_emit_only and _has_flag(args, "--link-obj-dir") then
+    print "CompileOptionError: --object-emit-only and --link-obj-dir are mutually exclusive"
+    return 2
+  end if
   if _has_flag(args, "--asm") and _has_flag(args, "--no-asm") then
     print "CompileError: --asm and --no-asm are mutually exclusive"
     return 2
@@ -8515,11 +8602,7 @@ function run_cli(args)
   end if
   _compile_target = target_result[1]
   if _compile_target == "macos-arm64" then
-    if _get_emit_mode(args) != "program" then
-      print "CompileOptionError: macos-arm64 supports --emit program only"
-      return 2
-    end if
-    unsupported_flags = ["--object-pipeline", "--object-emit-only", "--link-obj-dir", "--debug-info", "--pdb", "--pdb-reference", "--asm", "--asm-out", "--dump-labels", "--incremental-cache", "--pack"]
+    unsupported_flags = ["--pdb", "--pdb-reference", "--asm-pe", "--pack"]
     for ui = 0 to len(args) - 1
       argument = args[ui]
       for uf = 0 to len(unsupported_flags) - 1
@@ -8529,15 +8612,7 @@ function run_cli(args)
           return 2
         end if
       end for
-      if _startsWith(argument, "--asm-") then
-        print "CompileOptionError: macos-arm64 does not support assembly listings yet: " + argument
-        return 2
-      end if
     end for
-    if _get_subsystem(args)[1] != 3 then
-      print "CompileOptionError: macos-arm64 currently supports console programs only"
-      return 2
-    end if
   end if
   if _pdb_enabled and (_debug_info_enabled == false or _compile_target != "windows-x64") then
     print "CompileOptionError: --pdb requires --debug-info and --target windows-x64"
@@ -8553,8 +8628,8 @@ function run_cli(args)
     return 2
   end if
   if _has_flag(args, "--gc-concurrent") then
-    if _compile_target != "windows-x64" then
-      print "CompileOptionError: --gc-concurrent currently requires windows-x64"
+    if _compile_target != "windows-x64" and _compile_target != "macos-arm64" then
+      print "CompileOptionError: --gc-concurrent requires windows-x64 or macos-arm64"
       return 2
     end if
     if _has_flag(args, "--heap-shrink") then
@@ -8605,12 +8680,14 @@ function run_cli(args)
     end if
     lib_rc = library.compile_library(inp, out_path, _compile_target, syntax_mode)
     if lib_rc == 0 then
-      print "OK: wrote " + out_path + " (native x64 shared library, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+      library_arch = "x64"
+      if _compile_target == "macos-arm64" then library_arch = "ARM64 Mach-O" end if
+      print "OK: wrote " + out_path + " (native " + library_arch + " shared library, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
     end if
     return lib_rc
   end if
   include_dirs = _collect_include_dirs(args)
-  force_object_pipeline = _has_flag(args, "--object-pipeline")
+  force_object_pipeline = _has_flag(args, "--object-pipeline") or _object_emit_only
   force_monolithic = _has_flag(args, "--no-object-pipeline")
   if _debug_info_enabled and (force_object_pipeline or _has_flag(args, "--link-obj-dir")) then
     print "CompileOptionError: --debug-info currently requires the monolithic pipeline"
@@ -8628,7 +8705,6 @@ function run_cli(args)
     object_score = _auto_object_pipeline_score(inp, include_dirs)
     _object_pipeline_enabled = object_score >= AUTO_OBJECT_PIPELINE_SCORE
   end if
-  if _compile_target == "macos-arm64" then _object_pipeline_enabled = false end if
   if _compiler_profile_enabled then
     object_mode = "monolithic"
     if _object_pipeline_enabled then object_mode = "object" end if
@@ -8715,7 +8791,6 @@ function run_cli(args)
   end if
   if _asm_listing_enabled or _dump_labels_path != "" or self_enabled or _has_flag(args, "--link-obj-dir") or _has_flag(args, "--no-incremental") or _debug_info_enabled then incremental_dir = "" end if
   // Project artifact caching remains useful; x64 function-fragment caching does not apply.
-  if _compile_target == "macos-arm64" then incremental_dir = "" end if
   if incremental_dir != "" then
     incremental_dir = _path_abspath(incremental_dir)
     // Child emitters receive expanded arguments, not the parent manifest.
@@ -8733,7 +8808,7 @@ function run_cli(args)
   incremental.configure(incremental_dir, [_compile_target, runtime_config, call_profile, trace_calls, subsystem, include_dirs, incremental_defines, syntax_mode])
 
   if typeof(project_build) == "struct" and project_build.incremental then
-    project_cache_enabled = _asm_listing_enabled == false and _dump_labels_path == "" and self_enabled == false and _has_flag(args, "--link-obj-dir") == false and pack_options.mode == "" and pgo_path == "" and _debug_info_enabled == false
+    project_cache_enabled = _asm_listing_enabled == false and _dump_labels_path == "" and self_enabled == false and _has_flag(args, "--link-obj-dir") == false and pack_options.mode == "" and pgo_path == "" and _debug_info_enabled == false and s.endsWith(s.toLowerAscii(out_path), ".app") == false
     if project_cache_enabled then
       project_digest = project.fingerprint(project_build, inp, include_dirs)
       if typeof(project_digest) == "error" then
