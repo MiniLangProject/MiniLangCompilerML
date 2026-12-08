@@ -3,15 +3,21 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Language: MiniLang](https://img.shields.io/badge/written%20in-MiniLang-5b5bd6.svg)](.)
 
-This compiler is written in MiniLang and compiles `.ml` programs to native
+This compiler is written in MiniLang and compiles Classic `.ml` and Modern `.ml2` programs to native
 **Windows x64 (PE32+)**, **Linux x64 (ELF64)** and **MinUX x64 (ELF64)** executables. It can rebuild
 itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniLangCompilerPy)
 provides the bootstrap implementation and a second code-generation path.
 
 Download the [latest native compiler packages](https://github.com/MiniLangProject/MiniLangCompilerML/releases/latest)
-or read the [binary installation guide](README-BINARY.md). Version 1.3.20
+or read the [binary installation guide](README-BINARY.md). Version 1.3.21
 includes Windows, Linux and MinUX packages with SHA-256 sidecars; see the
-[release notes](RELEASE_NOTES_1.3.20.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.21.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.21 adds MiniLang Modern (`.ml2`) alongside Classic (`.ml`):
+C/Java-style braces, type-first declarations, symbolic operators and both
+range and three-clause `for` loops. Both dialects share MiniLang semantics
+and can import one another. See the [Modern guide](docs/ML2.md) and
+[1.3.21 release notes](RELEASE_NOTES_1.3.21.md).
 
 Version 1.3.20 adds named memory spaces, binary structs/classes with fixed
 layouts and managed asset references, and shared-library output. See the
@@ -117,12 +123,11 @@ object pipeline are outside this mode.
 
 ## Build the compiler from source
 
-The development sources also support [MiniLang Modern (`.ml2`)](docs/ML2.md):
+The compiler also supports [MiniLang Modern (`.ml2`)](docs/ML2.md):
 braces, mandatory semicolons, type-first functions, `&&`/`||`/`!`, and both
 `for (int i = 0; i < 10; i++)` and inclusive range loops, with the same MiniLang
 semantics as Classic `.ml`. Both dialects can import each other.
-`--syntax auto|classic|modern` optionally overrides the entry file. This feature
-is unreleased; build from source before compiling
+`--syntax auto|classic|modern` optionally overrides the entry file. Use version 1.3.21 or later to compile
 [examples/hello.ml2](examples/hello.ml2).
 
 A fresh checkout needs a bootstrap compiler. Put
@@ -219,7 +224,7 @@ self-hosted monolithic compiler and self-hosted `.mlo` pipeline are expected
 to emit identical target bytes. Version 1.3.2 restored this for the OOP
 regression programs on both targets. See the [parity guide](COMPILER_PARITY.md),
 [OOP regression](tests/check_oop_binary_parity.py) and
-[1.3.20 release verification report](docs/reports/release-1.3.20-version-matrix.json).
+[1.3.21 release verification report](docs/reports/release-1.3.21-version-matrix.json).
 
 ## Documentation and development
 

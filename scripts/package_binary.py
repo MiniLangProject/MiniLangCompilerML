@@ -18,7 +18,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', required=True, type=Path)
     parser.add_argument('--platform', required=True, choices=['windows-x64', 'linux-x64', 'minux-x64'])
-    parser.add_argument('--version', default='1.3.20')
+    parser.add_argument('--version', default='1.3.21')
+    parser.add_argument('--mlfmt', type=Path, help='verified formatter executable for the selected platform')
+    parser.add_argument('--mltest', type=Path, help='verified test-tool executable for the selected platform')
     parser.add_argument('--third-party', action='append', default=[], type=Path)
     parser.add_argument('--runtime-dir', type=Path, help='verified MinUX runtime output, including its manifest and licenses')
     args = parser.parse_args()
@@ -29,6 +31,15 @@ def main() -> int:
     with binary.open('rb') as stream:
         if not stream.read(len(expected)) == expected:
             raise ValueError('Compiler binary does not match the selected platform')
+    tool_sources = {}
+    for tool_name, tool_path in (('mlfmt', args.mlfmt), ('mltest', args.mltest)):
+        if tool_path is None:
+            continue
+        tool_path = tool_path.resolve(strict=True)
+        with tool_path.open('rb') as stream:
+            if stream.read(len(expected)) != expected:
+                raise ValueError(f'{tool_name} binary does not match the selected platform')
+        tool_sources[tool_name] = tool_path
     revision = subprocess.check_output(
         ['git', '-C', str(root), 'rev-parse', f'v{args.version}^{{commit}}'], text=True).strip()
     name = f'{compiler_name}-{args.version}-{args.platform}'
@@ -40,6 +51,17 @@ def main() -> int:
         executable = package / ('mlc.exe' if args.platform == 'windows-x64' else 'mlc')
         shutil.copy2(binary, executable)
         executable.chmod(0o755)
+        executable_members = {f'{name}/{executable.name}'}
+        bundled_tools = {}
+        for tool_name, tool_source in tool_sources.items():
+            tool = package / (tool_name + ('.exe' if args.platform == 'windows-x64' else ''))
+            shutil.copy2(tool_source, tool)
+            tool.chmod(0o755)
+            executable_members.add(f'{name}/{tool.name}')
+            bundled_tools[tool_name] = {
+                'path': tool.name,
+                'sha256': hashlib.sha256(tool.read_bytes()).hexdigest(),
+            }
         shutil.copytree(root / 'std', package / 'std', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         shutil.copytree(root / 'native' / 'video', package / 'native' / 'video',
                         ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'test.ps1'))
@@ -81,6 +103,7 @@ def main() -> int:
         for notes in sorted(root.glob('RELEASE_NOTES_*.md')):
             shutil.copy2(notes, package / notes.name)
         for document in ('DEBUGGING.md', 'EXECUTABLE_PACKING.md', 'INCREMENTAL_BUILDS.md',
+                         'ML2.md', 'ML2_GRAMMAR.ebnf', 'reports/ML2_VALIDATION.md',
                          'LANGUAGE_REFERENCE.md', 'MEMORY_SPACES.md', 'NATIVE_PRIMITIVES.md',
                          'MINUX.md',
                          'PLATFORM_SERVICES.md', 'OOP.md',
@@ -126,6 +149,7 @@ def main() -> int:
         example.write_text('import std.string_builder as sb\n\nfunction main(args)\n'
                            '  message = sb.StringBuilder.new()\n  message.append("Hello from MiniLang!")\n'
                            '  print message.toString()\n  return 0\nend function\n', encoding='utf-8')
+        shutil.copy2(root / 'examples' / 'hello.ml2', example.parent / 'hello.ml2')
         manifest = {'compiler': compiler_name, 'version': args.version, 'platform': args.platform,
                     'compilerSourceRevision': revision,
                     'executable': executable.name,
@@ -135,6 +159,8 @@ def main() -> int:
                         'path': str(bridge.relative_to(package)).replace('\\', '/'),
                         'sha256': hashlib.sha256(bridge.read_bytes()).hexdigest(),
                     }}
+        if bundled_tools:
+            manifest['tools'] = bundled_tools
         if minux_runtime is not None:
             manifest['minuxRuntime'] = {
                 'requiredKernelCommit': '3675df7',
@@ -163,7 +189,7 @@ def main() -> int:
                 """Set portable Linux modes even when packaging on Windows."""
                 # Windows chmod only controls the read-only attribute; it
                 # cannot supply the executable bits tarfile reads from stat.
-                executable_member = (info.name == f'{name}/mlc' or info.name.endswith('.sh')
+                executable_member = (info.name in executable_members or info.name.endswith('.sh')
                                      or (args.platform == 'minux-x64' and info.name.endswith('.so')))
                 info.mode = 0o755 if info.isdir() or executable_member else 0o644
                 return info
