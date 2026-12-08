@@ -191,7 +191,7 @@ function main(args)
     end if
   end for
   
-  bad = ["checked<null> x=null;", "checked<dynamic> x=1;", "x=y is !int;", "x=y is null;", "null f(){}", "int f(null x){}", "asm x64(){&& x,y;};", "asm x64(){! x;};", "int x;", "if(true) print(1);", "print(1)", "{print(1);}", "x = void;", "x = true and false;", "x = not true;", "x++;", "for(i=0; i<5; i+=1) {}", "int f(int a, int a){}", "dynamic f(int ...x, int y){}", "@if = 2;", "x = int(a); print(1,2);", "asm x64(){mov result,1};"]
+  bad = ["checked<null> x=null;", "checked<dynamic> x=1;", "x=y is !int;", "x=y is null;", "null f(){}", "int f(null x){}", "asm x64(){&& x,y;};", "asm x64(){! x;};", "int x;", "if(true) print(1);", "print(1)", "{print(1);}", "x = void;", "x = true and false;", "x = not true;", "int f(int a, int a){}", "dynamic f(int ...x, int y){}", "@if = 2;", "x = int(a); print(1,2);", "asm x64(){mov result,1};", "x=y++;", "x=++y;", "print(x++);", "a[0]++;", "++a.field;", "for(i=0;i<5;i++,){}", "for(int i=0,dynamic j=0;i<5;i++){}", "for(i=0;i<5;int j=1){}", "for(int i;i<5;i++){}"]
   for i = 0 to len(bad) - 1
     parsed = modern.parse_program(bad[i], "bad.ml2")
     if typeof(try(parsed.message)) != "string" then
@@ -199,6 +199,62 @@ function main(args)
       print "INVALID-ACCEPTED " + i
     end if
   end for
+  // Keep the focused Python frontend's complete negative grammar corpus here.
+  cfor_invalid = [
+    "for(i=0;i<3;i++;j++){}", "for(i=0;i<3){}", "for(i=0;i<3;i++)print(i);",
+    "for(int i;i<3;i++){}", "for(int i=0,j;i<3;i++){}",
+    "for(int i=0,setup();i<3;i++){}", "for(i=0,int j=1;i<3;i++){}",
+    "for(i=0;i<3;int j=1){}", "for(i=0;i<3;checked<int> i=1){}",
+    "for(i=0,;i<3;i++){}", "for(i=0;i<3;i++,){}",
+    "for(dynamic f(){return 1;};true;){}",
+    "i=0;x=i++;", "i=0;x=++i;", "call(i++);", "call(++i);",
+    "for(i=0;i++<3;){}", "for(i=0;i<3;x=i++){}",
+    "item.value++;", "++item.value;", "items[0]--;", "--items[0];",
+    "call()++;", "++call();", "++1;", "i++ += 1;", "i++++;",
+    "for(;true;asm x64(){}){break;}", "for(asm x64(){};true;){break;}",
+    "for(;true;(call())){break;}", "for((call());true;){break;}", "for(;true;(tick)()){break;}",
+    "for(;true;[1][0]=2){break;}", "for([1][0]=2;true;){break;}",
+    "for(;true;1()){break;}", "for(;true;true()){break;}",
+  ]
+  for each source in cfor_invalid
+    parsed = modern.parse_program(source, "bad_cfor.ml2")
+    if typeof(try(parsed.message)) != "string" then
+      failures = failures + 1
+      print "CFOR-INVALID-ACCEPTED " + source
+    end if
+  end for
+  increments = modern.parse_program("i++;++i;i--;--i;", "increments.ml2")
+  compounds = classic.parse_program("i+=1\ni+=1\ni-=1\ni-=1", "increments.ml")
+  if canon(increments) != canon(compounds) then failures = failures + 1 print "INCREMENT-AST-FAIL" end if
+  classic_minus = classic.parse_program("x=5--1", "classic.ml")
+  classic_spaced_minus = classic.parse_program("x=5- -1", "classic.ml")
+  if canon(classic_minus) != canon(classic_spaced_minus) then failures = failures + 1 print "CLASSIC-MINUS-TOKENS-FAIL" end if
+  cfor_sources = ["for(int i=0;i<5;i++){print(i);}", "for(;;){break;}", "for(i=0,j=2;i<j;++i,j--){continue;}", "for(dynamic i=0,j=2;i<j;i+=1,j-=1){}", "for(checked<int> i=0,j=2;i<j;i++){}", "for(;condition();update()){}", "for(int i=0;i<3;i++){for(int j=0;j<2;j++){continue;}}"]
+  for each source in cfor_sources
+    result = modern.parse_program(source, "cfor.ml2")
+    again = modern.parse_program(source, "cfor.ml2")
+    if typeof(try(result.message)) == "string" then
+      failures = failures + 1
+      print "CFOR-PARSE-FAIL " + result.message
+    else if canon(result) != canon(again) then
+      failures = failures + 1
+      print "CFOR-HYGIENE-RESET-FAIL"
+    end if
+  end for
+  cfor_tree = modern.parse_program("for(int i=0;i<5;i++){continue;}", "cfor.ml2")
+  if typeof(try(cfor_tree.message)) != "string" then
+    outer = cfor_tree[0]
+    hidden = outer.then_body[1]
+    loop_node = outer.then_body[2]
+    if outer.node_kind != "If" or hidden.name != "$ml2_for_first_1" or loop_node.node_kind != "While" then
+      failures = failures + 1
+      print "CFOR-SHARED-AST-FAIL"
+    end if
+    if loop_node.body[1].node_kind != "If" or loop_node.body[1].then_body[0].node_kind != "Continue" then
+      failures = failures + 1
+      print "CFOR-CONTINUE-PRESERVATION-FAIL"
+    end if
+  end if
   asm_classic = classic.parse_program("asm x64(in value as int)\nend asm", "asm.ml")
   asm_modern = modern.parse_program("asm x64(in int value) {};", "asm.ml2")
   if canon(asm_classic) != canon(asm_modern) then failures = failures + 1 print "ASM-STATEMENT-FAIL" end if
@@ -218,6 +274,8 @@ function main(args)
     parsed = modern.parse_program(pre,"directive.ml2")
     if typeof(try(parsed.message)) == "string" or len(parsed) != 1 then failures = failures + 1 print "DIRECTIVE-PARSE-FAIL" end if
   end if
+  increment_directive = modern.preprocess_compile_directives("#option int COUNT = 1\n#if COUNT++\nprint(7);\n#endif\n", "directive.ml2")
+  if typeof(try(increment_directive.message)) != "string" then failures = failures + 1 print "DIRECTIVE-INCREMENT-ACCEPTED" end if
   multiline = "x = \"first\n#error fake\nlast\";"
   pruned = modern.preprocess_compile_directives(multiline, "multiline.ml2")
   if typeof(try(pruned.message)) == "string" or pruned != multiline then failures = failures + 1 print "MULTILINE-STRING-FAIL" end if

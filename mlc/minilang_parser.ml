@@ -1618,6 +1618,13 @@ function _tokenize_surface(code, modern)
 
     if i + 1 < n then
       two = ch + code[i + 1]
+      if modern and (two == "++" or two == "--") then
+        app = _token_push(token_chunks, token_tail, TK_OP, two, i)
+        token_chunks = app[0]
+        token_tail = app[1]
+        i = i + 2
+        continue
+      end if
       if modern and (two == "&&" or two == "||") then
         logical = "and"
         if two == "||" then logical = "or" end if
@@ -1821,6 +1828,8 @@ _modern_mode = false
 _modern_pending_close = false
 _modern_split_index = -1
 _modern_constructor_syntax_seen = false
+/// Per-source hygienic names for three-clause for lowering.
+_modern_for_id = 0
 /// Track i compiler state.
 _i = 0
 /// Track source compiler state.
@@ -1937,10 +1946,11 @@ function _reset(tokens, source, filename, collect_errors, max_errors)
   /// Current tokens used by this routine.
   /// @internal
   global _tokens, _i, _source, _filename, _func_depth, _ns_depth, _seen_package, _seen_nonpackage_toplevel_stmt, _collect_errors, _max_errors, _errors
-  global _modern_mode, _modern_pending_close, _modern_split_index
+  global _modern_mode, _modern_pending_close, _modern_split_index, _modern_for_id
   _modern_mode = false
   _modern_pending_close = false
   _modern_split_index = -1
+  _modern_for_id = 0
   _tokens = tokens
   _i = 0
   _source = source
@@ -7864,7 +7874,7 @@ function _modern_function(start, modifiers, result, name, method = false, signat
   return _new_function_node(name, parsed.names, body, _contains(modifiers, "static"), _contains(modifiers, "inline"), _contains(modifiers, "synchronized"), parsed.types, parsed.optionals, defaults, parsed.variadic_index, result[0], result[1], is_async, is_iterator, start, _filename)
 end function
 
-function _modern_binding(start, result, marker)
+function _modern_binding(start, result, marker, require_semicolon = true)
   global _typed_binding_declarations_seen
   name = _expect_kind(TK_IDENT)
   if _has_error() then return end if
@@ -7872,7 +7882,7 @@ function _modern_binding(start, result, marker)
   if _has_error() then return end if
   value = _parse_expr(0)
   if _has_error() then return end if
-  _modern_semicolon()
+  if require_semicolon then _modern_semicolon() end if
   if _has_error() then return end if
   if typeof(result[0]) == "string" then
     value = TypeGuard("TypeGuard", value, result[0], result[1], start, _filename, marker)
@@ -7881,10 +7891,42 @@ function _modern_binding(start, result, marker)
   return Assign("Assign", _tok_value(name), value, result[0], result[1], start, _filename)
 end function
 
-function _modern_assignment(start)
+function _modern_increment(start, target, op_symbol)
+  if t.ast_kind(target) != "Var" then
+    _set_error("Increment and decrement require a variable target", start)
+    return
+  end if
+  arithmetic = "+"
+  if op_symbol == "--" then arithmetic = "-" end if
+  one = t.ast_leaf_new("Num", 1, start, _filename)
+  value = Bin("Bin", target, arithmetic, one, start, _filename)
+  return Assign("Assign", t.ast_name(target), value, void, false, start, _filename)
+end function
+
+function _modern_assignment(start, require_semicolon = true)
+  if _tok_value(_peek()) == "++" or _tok_value(_peek()) == "--" then
+    prefix = _tok_value(_advance())
+    target = _parse_postfix()
+    if _has_error() then return end if
+    node = _modern_increment(start, target, prefix)
+    if _has_error() then return end if
+    if require_semicolon then _modern_semicolon() end if
+    return node
+  end if
+  if _tok_kind_id(_peek()) != TK_IDENT and _modern_word("new") == false then
+    _set_error("Expected a Modern assignment, call or increment/decrement", start)
+    return
+  end if
   value = _parse_postfix()
   if _has_error() then return end if
   op_symbol = _tok_value(_peek())
+  if op_symbol == "++" or op_symbol == "--" then
+    _advance()
+    node = _modern_increment(start, value, op_symbol)
+    if _has_error() then return end if
+    if require_semicolon then _modern_semicolon() end if
+    return node
+  end if
   compound = _compound_assignment_base(op_symbol)
   if _tok_kind_id(_peek()) == TK_OP and (op_symbol == "=" or compound != "") then
     _advance()
@@ -7895,7 +7937,7 @@ function _modern_assignment(start)
       if kind != "Var" then _set_error("Compound assignment currently requires a variable target", start) return end if
       rhs = Bin("Bin", value, compound, rhs, start, _filename)
     end if
-    _modern_semicolon()
+    if require_semicolon then _modern_semicolon() end if
     if _has_error() then return end if
     if kind == "Var" then return Assign("Assign", t.ast_name(value), rhs, void, false, start, _filename) end if
     if kind == "Member" then return SetMember("SetMember", value.target, value.name, rhs, start, _filename) end if
@@ -7903,10 +7945,104 @@ function _modern_assignment(start)
     _set_error("Invalid assignment target (lvalue)", start)
     return
   end if
-  if t.ast_kind(value) != "Call" and t.ast_kind(value) != "AsmExpr" then _set_error("Only assignments or function calls are allowed as a statement", start) return end if
-  _modern_semicolon()
+  if t.ast_kind(value) != "Call" then _set_error("Only assignments or function calls are allowed as a statement", start) return end if
+  if require_semicolon then _modern_semicolon() end if
   if _has_error() then return end if
   return ExprStmt("ExprStmt", value, start, _filename)
+end function
+
+// Header clauses share ordinary MiniLang assignments/calls; a comma sequences
+// complete statements here, never a new value-producing comma expression.
+function _modern_for_statements(terminator)
+  statements = []
+  if _tok_kind_id(_peek()) == terminator then return statements end if
+  while true
+    start = _tok_pos(_peek())
+    statement = _modern_assignment(start, false)
+    if _has_error() then return end if
+    statements = statements + [statement]
+    if _match_kind(TK_COMMA) == false then break end if
+    if _tok_kind_id(_peek()) == terminator then
+      _set_error("Expected a for-header statement after ','", _tok_pos(_peek()))
+      return
+    end if
+  end while
+  return statements
+end function
+
+function _modern_for_initializers()
+  statements = []
+  if _tok_kind_id(_peek()) == TK_SEMI then return statements end if
+  result = [void, false]
+  marker = 1
+  declaration = false
+  if _modern_word("checked") then
+    declaration = true
+    marker = 0
+    _advance()
+    _expect_value(TK_OP, "<")
+    if _has_error() then return end if
+    result = _parse_type_ref()
+    if _has_error() then return end if
+    _modern_require_type_close()
+    if _has_error() then return end if
+  else
+    type_end = _modern_type_end(_peek())
+    if type_end >= 0 and _tok_kind_id(type_end) == TK_IDENT then
+      declaration = true
+      result = _modern_contract()
+      if _has_error() then return end if
+    end if
+  end if
+  if declaration == false then return _modern_for_statements(TK_SEMI) end if
+  while true
+    start = _tok_pos(_peek())
+    statement = _modern_binding(start, result, marker, false)
+    if _has_error() then return end if
+    statements = statements + [statement]
+    if _match_kind(TK_COMMA) == false then break end if
+    if _tok_kind_id(_peek()) == TK_SEMI then
+      _set_error("Expected a for-header declaration after ','", _tok_pos(_peek()))
+      return
+    end if
+  end while
+  return statements
+end function
+
+// A three-clause loop is lowered directly to existing scoped If/While nodes.
+// The first-pass flag puts updates at the next iteration's entry: continue
+// reaches them once, while break/return/error propagation leave without them.
+// If(cond) preserves MiniLang truthiness (including overloaded ! being inert)
+// and gives the user body its own scope, separate from initializer/update names.
+function _modern_cfor(start)
+  global _modern_for_id
+  _modern_for_id = _modern_for_id + 1
+  hidden = "$ml2_for_first_" + _modern_for_id
+  initializers = _modern_for_initializers()
+  if _has_error() then return end if
+  _expect_kind(TK_SEMI)
+  if _has_error() then return end if
+  condition = t.ast_leaf_new("Bool", true, start, _filename)
+  if _tok_kind_id(_peek()) != TK_SEMI then condition = _parse_expr(0) end if
+  if _has_error() then return end if
+  _expect_kind(TK_SEMI)
+  if _has_error() then return end if
+  updates = _modern_for_statements(TK_RPAREN)
+  if _has_error() then return end if
+  _expect_kind(TK_RPAREN)
+  if _has_error() then return end if
+  body = _modern_body()
+  if _has_error() then return end if
+  first_value = t.ast_leaf_new("Bool", true, start, _filename)
+  first_init = Assign("Assign", hidden, first_value, void, false, start, _filename)
+  first_ref = t.ast_leaf_new("Var", hidden, start, _filename)
+  // This branch only runs with the private flag true. Reading it before its
+  // write also makes the existing lazy-iterator closure analysis capture it.
+  first_done = Assign("Assign", hidden, Unary("Unary", "not", first_ref, start, _filename), void, false, start, _filename)
+  update_branch = If("If", first_ref, [first_done], [], updates, start, _filename)
+  body_branch = If("If", condition, body, [], [Break("Break", 1, start, _filename)], start, _filename)
+  loop_node = While("While", t.ast_leaf_new("Bool", true, start, _filename), [update_branch, body_branch], start, _filename)
+  return If("If", t.ast_leaf_new("Bool", true, start, _filename), initializers + [first_init, loop_node], [], [], start, _filename)
 end function
 
 function _modern_statement()
@@ -7963,6 +8099,10 @@ function _modern_statement()
     is_each = word == "foreach"
     _advance()
     _expect_kind(TK_LPAREN)
+    if _has_error() then return end if
+    if is_each == false and (_tok_kind_id(_peek()) != TK_IDENT or _tok_value(_peek2()) != "in") then
+      return _modern_cfor(start)
+    end if
     name = _expect_kind(TK_IDENT)
     if _has_error() then return end if
     _expect_value(TK_KW, "in")
@@ -8087,7 +8227,7 @@ function _modern_statement()
     if len(modifiers) > 0 then _set_error("Function modifiers require a function declaration", start) return end if
     return _modern_binding(start, result, 1)
   end if
-  if _tok_kind_id(tok) == TK_IDENT or _modern_word("new") then return _modern_assignment(start) end if
+  if _tok_kind_id(tok) == TK_IDENT or _modern_word("new") or word == "++" or word == "--" then return _modern_assignment(start) end if
   _set_error("Unknown Modern statement: " + _tok_desc(tok), start)
 end function
 
