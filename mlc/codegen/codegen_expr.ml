@@ -6977,6 +6977,19 @@ function _emit_expr_call(state, expr)
   if cal_kind == "Var" and typeof(t.ast_name(cal)) == "string" then
     pre_raw = t.ast_name(cal)
   end if
+  // Constructor-only Modern sugar is checked against the exact shared
+  // resolver, including imported aliases and shadowing. Keep Classic calls
+  // unchanged and consume the provenance before ordinary call lowering.
+  if try(expr._modern_new) == true then
+    new_qname = _qname_of(state, cal)
+    if new_qname == "" and cal_kind == "Var" then new_qname = _qualify_identifier(state, pre_raw) end if
+    if new_qname == "" or _state_struct_id_get(state, new_qname, 0) == 0 or _member_base_shadowed(state, cal) then
+      state.diagnostics = state.diagnostics + ["'new' requires a statically resolved struct or class constructor at " + t.ast_filename(expr) + ":" + t.ast_pos(expr)]
+      state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+      return state
+    end if
+    expr._modern_new = false
+  end if
   if pre_raw == "try" and nargs == 1 then
     old_sup = 0
     if typeof(state.errprop_suppression) == "int" then old_sup = state.errprop_suppression end if
@@ -13463,5 +13476,196 @@ function emit_extern_stubs(state)
     end if
     state.asm = a.ret(state.asm)
   end for
+  return state
+end function
+
+/// The Modern constructor marker must be checked before dead branches and
+/// short-circuit operands are discarded. The traversal only tracks lexical
+/// name shadowing; the established resolver still chooses the actual type.
+function _modern_constructor_children(node)
+  if typeof(node) == "array" then return node end if
+  kind = t.ast_kind(node)
+  if kind == "Call" then return [node.callee, node.args] end if
+  if kind == "Bin" then return [t.ast_left(node), t.ast_right(node)] end if
+  if kind == "Unary" then return [t.ast_right(node)] end if
+  if kind == "Coalesce" then return [node.left, node.right] end if
+  if kind == "Member" or kind == "SafeMember" then return [node.target] end if
+  if kind == "Index" then return [node.target, node.index] end if
+  if kind == "TypeGuard" or kind == "IsType" or kind == "DeclaredDefault" then return [node.expr] end if
+  if kind == "ArrayLit" then return node.items end if
+  if kind == "AsmExpr" then return node.args end if
+  if kind == "Print" or kind == "ExprStmt" or kind == "Return" or kind == "Yield" or kind == "Defer" or kind == "Assign" or kind == "SynchronizedDecl" or kind == "ConstDecl" then return [node.expr] end if
+  if kind == "SetMember" then return [node.obj, node.expr] end if
+  if kind == "SetIndex" then return [node.target, node.index, node.expr] end if
+  if kind == "EnumDef" then return node.values end if
+  return []
+end function
+
+function _modern_constructor_expression(state, node, shadows)
+  if t.ast_kind(node) == "Call" and try(node._modern_new) == true then
+    root = node.callee
+    while t.ast_kind(root) == "Member"
+      root = root.target
+    end while
+    shadowed = t.ast_kind(root) == "Var" and _arr_has_str(shadows, t.ast_name(root))
+    qname = _qname_of(state, node.callee)
+    if shadowed or qname == "" or _state_struct_id_get(state, qname, 0) == 0 then
+      state.diagnostics = state.diagnostics + ["'new' requires a statically resolved struct or class constructor at " + t.ast_filename(node) + ":" + t.ast_pos(node)]
+    end if
+    node._modern_new = false
+  end if
+  for each child in _modern_constructor_children(node)
+    state = _modern_constructor_expression(state, child, shadows)
+  end for
+  return state
+end function
+
+function _modern_constructor_globals(body, names)
+  if typeof(body) != "array" then return names end if
+  for each stmt in body
+    kind = t.ast_kind(stmt)
+    if kind == "GlobalDecl" then names = names + stmt.names end if
+    if kind == "If" then
+      names = _modern_constructor_globals(stmt.then_body, names)
+      for each branch in stmt.elifs
+        names = _modern_constructor_globals(branch[1], names)
+      end for
+      names = _modern_constructor_globals(stmt.else_body, names)
+    end if
+    if kind == "While" or kind == "DoWhile" or kind == "For" or kind == "ForEach" or kind == "SynchronizedBlock" then names = _modern_constructor_globals(stmt.body, names) end if
+    if kind == "Switch" then
+      for each arm in stmt.cases
+        names = _modern_constructor_globals(arm.body, names)
+      end for
+      names = _modern_constructor_globals(stmt.default_body, names)
+    end if
+  end for
+  return names
+end function
+
+function _modern_constructor_function(state, fn, shadows)
+  saved_prefix = state.current_qname_prefix
+  saved_file = state.current_file_prefix
+  saved_cache = state.qualify_cache
+  qname = fn.name
+  if s.contains(qname, ".") == false then qname = saved_prefix + qname end if
+  dot = s.lastIndexOf(qname, ".")
+  state.current_qname_prefix = ""
+  if dot >= 0 then state.current_qname_prefix = s.substr(qname, 0, dot + 1) end if
+  state.current_file_prefix = _strpair_get(state.file_prefix_map, t.ast_filename(fn))
+  state.qualify_cache = t.fastmap_new(64)
+  state = _modern_constructor_expression(state, fn.param_defaults, shadows)
+  globals = _modern_constructor_globals(fn.body, [])
+  local_shadows = []
+  for each name in shadows
+    if _arr_has_str(globals, name) == false then local_shadows = local_shadows + [name] end if
+  end for
+  local_shadows = local_shadows + fn.params
+  result = _modern_constructor_block(state, fn.body, local_shadows, globals, true, "")
+  state = result[0]
+  state.current_qname_prefix = saved_prefix
+  state.current_file_prefix = saved_file
+  state.qualify_cache = saved_cache
+  return state
+end function
+
+function _modern_constructor_block(state, body, shadows, global_names, in_function, namespace_prefix)
+  if typeof(body) != "array" then return [state, shadows, global_names] end if
+  for each stmt in body
+    kind = t.ast_kind(stmt)
+    if in_function == false then
+      state.current_file_prefix = _strpair_get(state.file_prefix_map, t.ast_filename(stmt))
+      state.current_qname_prefix = state.current_file_prefix
+      if namespace_prefix != "" then state.current_qname_prefix = namespace_prefix end if
+      state.qualify_cache = t.fastmap_new(64)
+    end if
+    if kind == "NamespaceDef" then
+      nested = state.current_qname_prefix + stmt.name + "."
+      result = _modern_constructor_block(state, stmt.body, shadows, global_names, false, nested)
+      state = result[0]
+      continue
+    end if
+    if kind == "FunctionDef" then
+      if in_function then shadows = shadows + [stmt.name] end if
+      state = _modern_constructor_function(state, stmt, shadows)
+      continue
+    end if
+    if kind == "StructDef" then
+      state = _modern_constructor_expression(state, stmt.field_defaults, shadows)
+      // Class/struct methods are hoisted with their true qualified names.
+      for each entry in state.user_functions
+        fn = entry[1]
+        if s.startsWith(fn.name, stmt.name + ".") then state = _modern_constructor_function(state, fn, shadows) end if
+      end for
+      continue
+    end if
+    if kind == "GlobalDecl" then
+      global_names = global_names + stmt.names
+      continue
+    end if
+    if kind == "Assign" or kind == "ConstDecl" or kind == "SynchronizedDecl" then
+      state = _modern_constructor_expression(state, stmt.expr, shadows)
+      if in_function and _arr_has_str(global_names, stmt.name) == false then shadows = shadows + [stmt.name] end if
+      continue
+    end if
+    if kind == "If" then
+      state = _modern_constructor_expression(state, stmt.cond, shadows)
+      result = _modern_constructor_block(state, stmt.then_body, shadows, global_names, in_function, namespace_prefix)
+      state = result[0]
+      for each branch in stmt.elifs
+        state = _modern_constructor_expression(state, branch[0], shadows)
+        result = _modern_constructor_block(state, branch[1], shadows, global_names, in_function, namespace_prefix)
+        state = result[0]
+      end for
+      result = _modern_constructor_block(state, stmt.else_body, shadows, global_names, in_function, namespace_prefix)
+      state = result[0]
+      continue
+    end if
+    if kind == "While" or kind == "DoWhile" or kind == "SynchronizedBlock" then
+      if kind == "SynchronizedBlock" then
+        state = _modern_constructor_expression(state, stmt.lock, shadows)
+      else
+        state = _modern_constructor_expression(state, stmt.cond, shadows)
+      end if
+      result = _modern_constructor_block(state, stmt.body, shadows, global_names, in_function, namespace_prefix)
+      state = result[0]
+      continue
+    end if
+    if kind == "For" or kind == "ForEach" then
+      if kind == "For" then
+        state = _modern_constructor_expression(state, [stmt.start, stmt.end_expr], shadows)
+      else
+        state = _modern_constructor_expression(state, stmt.iterable, shadows)
+      end if
+      result = _modern_constructor_block(state, stmt.body, shadows + [stmt.var], global_names, in_function, namespace_prefix)
+      state = result[0]
+      continue
+    end if
+    if kind == "Switch" then
+      state = _modern_constructor_expression(state, stmt.expr, shadows)
+      for each arm in stmt.cases
+        state = _modern_constructor_expression(state, [arm.values, arm.range_start, arm.range_end], shadows)
+        result = _modern_constructor_block(state, arm.body, shadows, global_names, in_function, namespace_prefix)
+        state = result[0]
+      end for
+      result = _modern_constructor_block(state, stmt.default_body, shadows, global_names, in_function, namespace_prefix)
+      state = result[0]
+      continue
+    end if
+    state = _modern_constructor_expression(state, stmt, shadows)
+  end for
+  return [state, shadows, global_names]
+end function
+
+function validate_modern_constructors(state, program)
+  if ml.has_modern_constructors() == false then return state end if
+  saved_prefix = state.current_qname_prefix
+  saved_file = state.current_file_prefix
+  saved_cache = state.qualify_cache
+  result = _modern_constructor_block(state, program, [], [], false, "")
+  state = result[0]
+  state.current_qname_prefix = saved_prefix
+  state.current_file_prefix = saved_file
+  state.qualify_cache = saved_cache
   return state
 end function

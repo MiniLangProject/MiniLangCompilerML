@@ -10778,6 +10778,7 @@ function prepare_program_for_objects(state, program)
   state = _mem_probe(state, "decls_done")
 
   state.file_prefix_map = decl_file_prefixes
+  state = exprmod.validate_modern_constructors(state, program)
   state.dead_functions = opt.unused_functions(state)
   state.nested_user_functions = []
   state = _closure_analyze_program(state, program)

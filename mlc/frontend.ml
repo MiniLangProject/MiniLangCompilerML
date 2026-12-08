@@ -20,6 +20,9 @@ limitations under the License.
 package mlc.frontend
 import std.fs as fs
 import mlc.minilang_parser as parser
+import mlc.modern_parser as modern_parser
+import mlc.modern_lexer as modern_lexer
+import std.string as s
 import mlc.incremental as incremental
 import mlc.tools as t
 
@@ -212,63 +215,112 @@ function normalize_code_for_tokenizer(src)
   return decoded
 end function
 
-/// Load and parse one file, returning syntax failures in the result record.
+/// Select the grammar for one file. An override applies only to this call.
+function source_syntax(path, syntax = "auto")
+  if syntax == "classic" or syntax == "modern" then return syntax end if
+  if syntax != "auto" then return "" end if
+  if s.endsWith(s.toLowerAscii(path), ".ml2") then return "modern" end if
+  return "classic"
+end function
+
+/// Read the source used by diagnostics without rewriting Modern offsets.
+function read_source(path, syntax = "auto")
+  source = fs.readAllText(path)
+  if typeof(source) != "string" then return source end if
+  if source_syntax(path, syntax) == "modern" then return source end if
+  return normalize_code_for_tokenizer(source)
+end function
+
+/// Load and parse one file with either grammar into the shared MiniLang AST.
 /// @param path Path to operate on.
-function parse_program(path)
+/// @param syntax Grammar override for this file only.
+function parse_program(path, syntax = "auto")
   r = fs.readAllText(path)
-  if typeof(r) == "error" then
-    return r
+  if typeof(r) == "error" then return r end if
+  dialect = source_syntax(path, syntax)
+  if dialect == "" then
+    return FrontendParseResult(r, [], [parser.newParseError("syntax must be auto, classic or modern", 0, path)])
   end if
-  incremental.recordSource(path, r)
-  code = normalize_code_for_tokenizer(r)
-  source_for_tokens = parser.preprocess_compile_directives(code, path)
+  incremental.recordSource(path, r, dialect)
+  code = r
+  source_for_tokens = r
+  if dialect == "modern" then
+    source_for_tokens = modern_parser.preprocess_compile_directives(code, path)
+  else
+    code = normalize_code_for_tokenizer(r)
+    source_for_tokens = parser.preprocess_compile_directives(code, path)
+  end if
   if typeof(source_for_tokens) == "struct" and typeof(try(source_for_tokens.message)) == "string" then
     return FrontendParseResult(code, [], [_normalize_frontend_error(source_for_tokens, path)])
   end if
   prog = void
   if incremental.enabled() then
-    tokens = parser.token_cache_import(incremental.loadTokens(source_for_tokens))
+    tokens = parser.token_cache_import(incremental.loadTokens(source_for_tokens, dialect))
     if typeof(tokens) != "struct" then
-      tokens = parser.tokenize(source_for_tokens)
+      if dialect == "modern" then
+        tokens = modern_lexer.tokenize(source_for_tokens)
+      else
+        tokens = parser.tokenize(source_for_tokens)
+      end if
       if typeof(tokens) == "struct" and typeof(try(tokens.message)) != "string" then
-        incremental.storeTokens(source_for_tokens, parser.token_cache_export(tokens))
+        incremental.storeTokens(source_for_tokens, parser.token_cache_export(tokens), dialect)
       end if
     end if
-    prog = parser.parse_program_tokens(source_for_tokens, path, tokens)
+    if dialect == "modern" then
+      prog = modern_parser.parse_program_tokens(source_for_tokens, path, tokens)
+    else
+      prog = parser.parse_program_tokens(source_for_tokens, path, tokens)
+    end if
   else
-    prog = parser.parse_program(source_for_tokens, path)
+    if dialect == "modern" then
+      prog = modern_parser.parse_program(source_for_tokens, path)
+    else
+      prog = parser.parse_program(source_for_tokens, path)
+    end if
   end if
-  if typeof(prog) == "struct" and typeof(prog.message) == "string" then
-    return FrontendParseResult(code,[], [_normalize_frontend_error(prog, path)])
+  if typeof(prog) == "struct" and typeof(try(prog.message)) == "string" then
+    return FrontendParseResult(code, [], [_normalize_frontend_error(prog, path)])
   end if
-  return FrontendParseResult(code, prog,[])
+  return FrontendParseResult(code, prog, [])
 end function
 
 /// Report frontend availability; the self-host build links it statically.
 /// @param path Path to operate on.
 function load_minilang_frontend(path)
-  // The self-hosted port links the parser statically, so we return the
-  // equivalent "loaded successfully" result instead of probing the filesystem.
   return true
 end function
 
 /// Parse one file while collecting up to max_errors syntax diagnostics.
 /// @param path Path to operate on.
-/// @param max_errors Value supplied for `max_errors`.
-function parse_program_keepgoing(path, max_errors)
+/// @param max_errors Maximum number of reported syntax errors.
+/// @param syntax Grammar override for this file only.
+function parse_program_keepgoing(path, max_errors, syntax = "auto")
   r = fs.readAllText(path)
-  if typeof(r) == "error" then
-    return r
+  if typeof(r) == "error" then return r end if
+  dialect = source_syntax(path, syntax)
+  if dialect == "" then
+    return FrontendParseResult(r, [], [parser.newParseError("syntax must be auto, classic or modern", 0, path)])
   end if
-  incremental.recordSource(path, r)
-  code = normalize_code_for_tokenizer(r)
-  source_for_tokens = parser.preprocess_compile_directives(code, path)
+  incremental.recordSource(path, r, dialect)
+  code = r
+  source_for_tokens = r
+  if dialect == "modern" then
+    source_for_tokens = modern_parser.preprocess_compile_directives(code, path)
+  else
+    code = normalize_code_for_tokenizer(r)
+    source_for_tokens = parser.preprocess_compile_directives(code, path)
+  end if
   if typeof(source_for_tokens) == "struct" and typeof(try(source_for_tokens.message)) == "string" then
     return FrontendParseResult(code, [], [_normalize_frontend_error(source_for_tokens, path)])
   end if
-  keep = parser.parse_program_keepgoing(source_for_tokens, path, max_errors)
+  keep = void
+  if dialect == "modern" then
+    keep = modern_parser.parse_program_keepgoing(source_for_tokens, path, max_errors)
+  else
+    keep = parser.parse_program_keepgoing(source_for_tokens, path, max_errors)
+  end if
   if typeof(keep) == "struct" then
     return FrontendParseResult(code, keep.program, _normalize_frontend_errors(keep.errors, path))
   end if
-  return FrontendParseResult(code,[], [parser.newParseError("keepgoing parser returned invalid result", 0, path)])
+  return FrontendParseResult(code, [], [parser.newParseError("keepgoing parser returned invalid result", 0, path)])
 end function

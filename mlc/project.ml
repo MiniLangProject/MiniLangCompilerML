@@ -501,7 +501,7 @@ function _collect_ml_files_inner(path, excluded, collector, follow_directory_lin
   path_key = _path_key(absolute)
   if path_key == _path_key(excluded) then return collector end if
   if fs.isFile(absolute) then
-    if s.endsWith(s.toLowerAscii(absolute), ".ml") and t.fastmap_has(collector.seen_files, path_key) == false then
+    if (s.endsWith(s.toLowerAscii(absolute), ".ml") or s.endsWith(s.toLowerAscii(absolute), ".ml2")) and t.fastmap_has(collector.seen_files, path_key) == false then
       collector.seen_files = t.fastmap_set(collector.seen_files, path_key, 1)
       collector.files = t.arr_vec_push(collector.files, absolute)
     end if
@@ -813,6 +813,9 @@ function fingerprint(pb, input_path, include_dirs)
     end for
   end if
   collector = ProjectFileCollector(t.arr_vec_new(256), t.fastmap_new(512), t.fastmap_new(256))
+  // An explicit entry may use --syntax with a nonstandard suffix. Always
+  // fingerprint it and its quoted imports, independently of broad discovery.
+  collector = _collector_add_import_file(collector, input_path, pb.cache_dir)
   for ri = 0 to len(roots) - 1
     collector = _collect_ml_files(roots[ri], pb.cache_dir, collector)
   end for

@@ -16,7 +16,7 @@ def generate():
     source = (ROOT / "mlc/minilang_parser.ml").read_text(encoding="utf-8")
     nodes = []
     for name, body in re.findall(r"^struct (\w+)\s*\n(.*?)^end struct", source, re.M | re.S):
-        fields = re.findall(r"^\s*([A-Za-z_]\w*)\s*,\s*$", body, re.M)
+        fields = re.findall(r"^\s*([A-Za-z_]\w*)\s*(?:=[^\r\n]*)?,\s*$", body, re.M)
         if "node_kind" in fields:
             nodes.append((name, fields))
     out = '''// Copyright 2026 Nils Kopal. Licensed under the Apache License, Version 2.0.

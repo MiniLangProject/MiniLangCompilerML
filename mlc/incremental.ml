@@ -60,9 +60,9 @@ end function
 
 /// Load a source- and compiler-specific packed token arena, if present.
 /// @internal
-function loadTokens(source)
+function loadTokens(source, dialect = "classic")
   if enabled() == false then return void end if
-  key = codec.key([_cache.options, "tokens-ml-v1", source])
+  key = codec.key([_cache.options, "tokens-ml-v2", dialect, source])
   if key == "" then return void end if
   path = project._join(_cache.directory, key + ".mtok")
   if fs.isFile(path) == false then return void end if
@@ -78,9 +78,9 @@ end function
 
 /// Publish only primitive token columns; never deserialize executable ASTs.
 /// @internal
-function storeTokens(source, record)
+function storeTokens(source, record, dialect = "classic")
   if enabled() == false then return end if
-  key = codec.key([_cache.options, "tokens-ml-v1", source])
+  key = codec.key([_cache.options, "tokens-ml-v2", dialect, source])
   if key == "" then return end if
   payload = codec.encode(record)
   if typeof(payload) != "bytes" or len(payload) > 65000000 then return end if
@@ -260,8 +260,8 @@ end function
 /// Re-reading later could publish old machine code under a newly saved file's key.
 /// @param filename Canonical source path recorded by the frontend.
 /// @param source Exact text read for parsing this module.
-function recordSource(filename, source)
-  if enabled() then _cache.files = t.fastmap_set(_cache.files, filename, codec.key([source])) end if
+function recordSource(filename, source, dialect = "classic")
+  if enabled() then _cache.files = t.fastmap_set(_cache.files, filename, codec.key([dialect, source])) end if
 end function
 
 /// Start a fragment transaction and return its validated record, if any.

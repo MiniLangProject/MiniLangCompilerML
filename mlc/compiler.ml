@@ -494,7 +494,7 @@ end function
 function _usage()
   print "MiniLang self-hosted compiler " + COMPILER_VERSION
   print "Usage:"
-  print "  mlc_win64.exe <input.ml> <output.exe> [compiler options]"
+  print "  mlc_win64.exe <input.ml|input.ml2> <output.exe> [compiler options]"
   print "  mlc_win64.exe --project <minilang.toml> [compiler options]"
   print "  --incremental-cache DIR   reuse validated native function fragments"
   print "  mlc_win64.exe <ignored> <output.exe> --link-obj-dir <tmp-dir> [compiler options]"
@@ -523,6 +523,7 @@ function _usage()
   print "  --strict-types       reject provable mismatches at direct calls and typed returns"
   print "  --target TARGET      windows-x64 (default), linux-x64 or minux-x64"
   print "  --emit MODE          program (default) or library"
+  print "  --syntax MODE        auto (by suffix), classic or modern; entry file only"
   print "  --gc-concurrent     Windows background SATB collection (no heap shrink)"
   print "  --gc-lock-profile   Instrument concurrent GC heap-monitor waits and holds"
   print "Conditional compilation:"
@@ -559,6 +560,28 @@ function _get_emit_mode(args)
       continue
     end if
     if mode != "program" and mode != "library" then return "" end if
+    i = i + 1
+  end while
+  return mode
+end function
+
+/// Select an explicit entry grammar; imported modules keep their own suffix.
+function _get_syntax(args)
+  mode = "auto"
+  i = 2
+  while i < len(args)
+    arg = args[i]
+    if arg == "--syntax" then
+      i = i + 1
+      if i >= len(args) then return "" end if
+      mode = args[i]
+    else if s.startsWith(arg, "--syntax=") then
+      mode = stringSlice(arg, 9, len(arg) - 9)
+    else
+      i = i + 1
+      continue
+    end if
+    if mode != "auto" and mode != "classic" and mode != "modern" then return "" end if
     i = i + 1
   end while
   return mode
@@ -1548,7 +1571,9 @@ function _path_to_package(rel_path)
   end while
   if _startsWith(rp, "../") then return "" end if
   if s.contains(rp, "/../") then return "" end if
-  if _endsWith(rp, ".ml") then
+  if _endsWith(s.toLowerAscii(rp), ".ml2") then
+    rp = s.substr(rp, 0, len(rp) - 4)
+  else if _endsWith(s.toLowerAscii(rp), ".ml") then
     rp = s.substr(rp, 0, len(rp) - 3)
   end if
   if rp == "" then return "" end if
@@ -1773,7 +1798,7 @@ end function
 
 /// Perform the resolve import compiler phase.
 /// @internal
-function _resolve_import(requested, base_dir, include_dirs)
+function _resolve_import(requested, base_dir, include_dirs, module_name = "")
   tried_seen = t.fastmap_new(128)
   matches_seen = t.fastmap_new(128)
   tried_b = t.arr_chunk_new(64)
@@ -1781,69 +1806,52 @@ function _resolve_import(requested, base_dir, include_dirs)
   resolved = ""
   resolved_kind = ""
   resolved_root = ""
-  if _is_abs_path(requested) then
-    cpath = requested
-    cnp = _path_norm_cached(cpath)
-    if t.fastmap_has(tried_seen, cnp) == false then
-      tried_seen = t.fastmap_set(tried_seen, cnp, 1)
-      tried_b = t.arr_chunk_push(tried_b, cpath)
-    end if
-    if fs.exists(cpath) and t.fastmap_has(matches_seen, cnp) == false then
-      matches_seen = t.fastmap_set(matches_seen, cnp, 1)
-      matches_b = t.arr_chunk_push(matches_b, cpath)
-      resolved = cpath
-      resolved_kind = "abs"
-      resolved_root = ""
-    end if
-  else
-    cpath = fs.joinPath(base_dir, requested)
-    cnp = _path_norm_cached(cpath)
-    if t.fastmap_has(tried_seen, cnp) == false then
-      tried_seen = t.fastmap_set(tried_seen, cnp, 1)
-      tried_b = t.arr_chunk_push(tried_b, cpath)
-    end if
-    if fs.exists(cpath) and t.fastmap_has(matches_seen, cnp) == false then
-      matches_seen = t.fastmap_set(matches_seen, cnp, 1)
-      matches_b = t.arr_chunk_push(matches_b, cpath)
-      if resolved == "" then
-        resolved = cpath
-        resolved_kind = "rel"
-        resolved_root = base_dir
+  variants = [requested]
+  // Dotted imports identify a module, not a preferred surface grammar.
+  // Explicit filenames continue to resolve only their requested suffix.
+  if typeof(module_name) == "string" and module_name != "" then
+    stem = s.replaceAll(module_name, ".", "/")
+    variants = [stem + ".ml", stem + ".ml2"]
+  end if
+  for vi = 0 to len(variants) - 1
+    candidate = variants[vi]
+    roots = [base_dir]
+    kinds = ["rel"]
+    if _is_abs_path(candidate) then
+      roots = [""]
+      kinds = ["abs"]
+    else
+      if len(include_dirs) > 0 then
+        for ri = 0 to len(include_dirs) - 1
+          roots = roots + [include_dirs[ri]]
+          kinds = kinds + ["include"]
+        end for
       end if
     end if
-
-    if len(include_dirs) > 0 then
-      for i = 0 to len(include_dirs) - 1
-        cpath = fs.joinPath(include_dirs[i], requested)
-        cnp = _path_norm_cached(cpath)
-        if t.fastmap_has(tried_seen, cnp) == false then
-          tried_seen = t.fastmap_set(tried_seen, cnp, 1)
-          tried_b = t.arr_chunk_push(tried_b, cpath)
+    for ri = 0 to len(roots) - 1
+      cpath = candidate
+      if kinds[ri] != "abs" then cpath = fs.joinPath(roots[ri], candidate) end if
+      cnp = _path_norm_cached(cpath)
+      if t.fastmap_has(tried_seen, cnp) == false then
+        tried_seen = t.fastmap_set(tried_seen, cnp, 1)
+        tried_b = t.arr_chunk_push(tried_b, cpath)
+      end if
+      if fs.exists(cpath) and t.fastmap_has(matches_seen, cnp) == false then
+        matches_seen = t.fastmap_set(matches_seen, cnp, 1)
+        matches_b = t.arr_chunk_push(matches_b, cpath)
+        if resolved == "" then
+          resolved = cpath
+          resolved_kind = kinds[ri]
+          resolved_root = roots[ri]
         end if
-        if fs.exists(cpath) and t.fastmap_has(matches_seen, cnp) == false then
-          matches_seen = t.fastmap_set(matches_seen, cnp, 1)
-          matches_b = t.arr_chunk_push(matches_b, cpath)
-          if resolved == "" then
-            resolved = cpath
-            resolved_kind = "include"
-            resolved_root = include_dirs[i]
-          end if
-        end if
-      end for
-    end if
-  end if
-
-  // GetFullPathNameW canonicalizes mixed module-style separators to the
-  // backslash form produced by Python's pathlib on Windows. Keep that display
-  // path on AST nodes as well as using the case-folded form for lookup keys.
+      end if
+    end for
+  end for
   if resolved != "" then
     resolved_abs = _path_abspath(resolved)
     if resolved_abs != "" then resolved = resolved_abs end if
   end if
-
-  tried = t.arr_chunk_finish(tried_b)
-  matches = t.arr_chunk_finish(matches_b)
-  return ResolveResult(resolved, tried, matches, resolved_kind, resolved_root)
+  return ResolveResult(resolved, t.arr_chunk_finish(tried_b), t.arr_chunk_finish(matches_b), resolved_kind, resolved_root)
 end function
 
 /// Perform the resolve import cache key compiler phase.
@@ -1860,15 +1868,16 @@ end function
 
 /// Perform the resolve import cached compiler phase.
 /// @internal
-function _resolve_import_cached(requested, base_dir, include_dirs)
+function _resolve_import_cached(requested, base_dir, include_dirs, module_name = "")
   /// Current front resolve cache used by this routine.
   /// @internal
   global _front_resolve_cache
   if typeof(_front_resolve_cache) != "struct" then _front_resolve_cache = t.fastmap_new(2048) end if
   key = _resolve_import_cache_key(requested, base_dir)
+  if typeof(module_name) == "string" and module_name != "" then key = key + "|module:" + module_name end if
   hit = t.fastmap_get(_front_resolve_cache, key, 0)
   if typeof(hit) == "struct" then return hit end if
-  rr = _resolve_import(requested, base_dir, include_dirs)
+  rr = _resolve_import(requested, base_dir, include_dirs, module_name)
   _front_resolve_cache = t.fastmap_set(_front_resolve_cache, key, rr)
   return rr
 end function
@@ -1964,7 +1973,7 @@ end function
 
 /// Perform the module visit compiler phase.
 /// @internal
-function _module_visit(path, entry_path, include_dirs, stack, visited, modules, aliases, parsed_modules, diags, keep_going, max_errors)
+function _module_visit(path, entry_path, include_dirs, stack, visited, modules, aliases, parsed_modules, diags, keep_going, max_errors, entry_syntax = "auto")
   if len(diags) >= max_errors then
     return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
   end if
@@ -1984,10 +1993,12 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
   end if
 
   parsed = 0
+  module_syntax = "auto"
+  if _path_eq(path, entry_path) then module_syntax = entry_syntax end if
   if keep_going then
-    parsed = frontend.parse_program_keepgoing(path, max_errors)
+    parsed = frontend.parse_program_keepgoing(path, max_errors - len(diags), module_syntax)
   else
-    parsed = frontend.parse_program(path)
+    parsed = frontend.parse_program(path, module_syntax)
   end if
 
   if typeof(parsed) != "struct" then
@@ -2077,7 +2088,7 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
         continue
       end if
 
-      rr = _resolve_import_cached(req, base_dir, include_dirs)
+      rr = _resolve_import_cached(req, base_dir, include_dirs, st.module)
       if rr.resolved == "" then
         diags = _add_diag_from_stmt(diags, "CompileError", st, path, "Import file not found: " + req)
         if keep_going == false then
@@ -2086,14 +2097,14 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
         continue
       end if
       if len(rr.matches) > 1 then
-        diags = _add_diag_from_stmt(diags, "CompileError", st, path, "Ambiguous import: " + req)
+        diags = _add_diag_from_stmt(diags, "CompileError", st, path, "Ambiguous import: " + req + "\nMatches:\n  - " + s.join(rr.matches, "\n  - "))
         if keep_going == false then
           return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
         end if
         continue
       end if
 
-      sub = _module_visit(rr.resolved, entry_path, include_dirs, stack2, visited, modules, aliases, parsed_modules, diags, keep_going, max_errors)
+      sub = _module_visit(rr.resolved, entry_path, include_dirs, stack2, visited, modules, aliases, parsed_modules, diags, keep_going, max_errors, entry_syntax)
       diags = sub.diagnostics
       visited = sub.visited
       modules = sub.modules
@@ -2259,7 +2270,7 @@ end function
 
 /// Perform the run frontcheck compiler phase.
 /// @internal
-function _run_frontcheck(entry, include_dirs, keep_going, max_errors)
+function _run_frontcheck(entry, include_dirs, keep_going, max_errors, syntax = "auto")
   /// Current path norm cache used by this routine.
   /// @internal
   global _path_norm_cache, _front_visited_set, _front_resolve_cache
@@ -2304,7 +2315,8 @@ function _run_frontcheck(entry, include_dirs, keep_going, max_errors)
     t.fastmap_new(256),
     [],
     keep_going,
-    max_errors
+    max_errors,
+    syntax
   )
   scan_paths = _visited_finish(res.visited, entry_abs)
   needs_async_pool = false
@@ -2318,11 +2330,13 @@ function _run_frontcheck(entry, include_dirs, keep_going, max_errors)
     end for
   end if
   if needs_async_pool then
-    pool_resolve = _resolve_import_cached("std/concurrent/thread_pool.ml", d0, dirs)
+    pool_resolve = _resolve_import_cached("std/concurrent/thread_pool.ml", d0, dirs, "std.concurrent.thread_pool")
     if pool_resolve.resolved == "" then
-      res.diagnostics = _add_diag(res.diagnostics, "CompileError", entry_abs, 0, "Import file not found: std/concurrent/thread_pool.ml")
+      res.diagnostics = _add_diag(res.diagnostics, "CompileError", entry_abs, 0, "Import file not found: std.concurrent.thread_pool")
+    else if len(pool_resolve.matches) > 1 then
+      res.diagnostics = _add_diag(res.diagnostics, "CompileError", entry_abs, 0, "Ambiguous async support module: std.concurrent.thread_pool\nMatches:\n  - " + s.join(pool_resolve.matches, "\n  - "))
     else
-      res = _module_visit(pool_resolve.resolved, entry_abs, dirs, 0, res.visited, res.modules, res.aliases, res.parsed_modules, res.diagnostics, keep_going, max_errors)
+      res = _module_visit(pool_resolve.resolved, entry_abs, dirs, 0, res.visited, res.modules, res.aliases, res.parsed_modules, res.diagnostics, keep_going, max_errors, syntax)
     end if
   end if
   return FrontCheckResult(res.diagnostics, _visited_finish(res.visited, entry_abs), res.modules, _alias_to_array(res.aliases), res.parsed_modules)
@@ -2330,7 +2344,7 @@ end function
 
 /// Perform the print diag compiler phase.
 /// @internal
-function _print_diag(d)
+function _print_diag(d, entry_path = "", syntax = "auto")
   if typeof(d) != "struct" then
     print "CompileError: invalid diagnostic"
     return
@@ -2346,9 +2360,10 @@ function _print_diag(d)
   if typeof(kind) != "string" then kind = "CompileError" end if
 
   if fs.exists(fn) then
-    src = fs.readAllText(fn)
+    module_syntax = "auto"
+    if entry_path != "" and _path_eq(fn, entry_path) then module_syntax = syntax end if
+    src = frontend.read_source(fn, module_syntax)
     if typeof(src) == "string" then
-      src = frontend.normalize_code_for_tokenizer(src)
       print parser.format_error(src, fn, pos, msg, kind)
       return
     end if
@@ -2659,7 +2674,7 @@ function _auto_import_request(line)
   end if
   stop = len(text)
   for i = 0 to len(text) - 1
-    if text[i] == " " or text[i] == "\t" or text[i] == "\r" then
+    if text[i] == " " or text[i] == "\t" or text[i] == "\r" or text[i] == ";" then
       stop = i
       break
     end if
@@ -2687,7 +2702,13 @@ function _auto_object_pipeline_score_visit(path, include_dirs, seen, score)
     for i = 0 to len(lines) - 1
       request = _auto_import_request(lines[i])
       if request == "" then continue end if
-      rr = _resolve_import(request, _dirname(absolute), include_dirs)
+      module_name = ""
+      import_text = s.trim(lines[i])
+      import_text = s.trim(s.substr(import_text, 7, len(import_text) - 7))
+      if len(import_text) > 0 and import_text[0] != "\"" then
+        module_name = s.replaceAll(s.substr(request, 0, len(request) - 3), "/", ".")
+      end if
+      rr = _resolve_import(request, _dirname(absolute), include_dirs, module_name)
       if typeof(rr) == "struct" and typeof(rr.resolved) == "string" and rr.resolved != "" then
         visited = _auto_object_pipeline_score_visit(rr.resolved, include_dirs, seen, score)
         score = visited[0]
@@ -6208,14 +6229,14 @@ end function
 
 /// Returns load program for codegen.
 /// @internal
-function _load_program_for_codegen(entry, include_dirs, keep_going, max_errors)
+function _load_program_for_codegen(entry, include_dirs, keep_going, max_errors, syntax = "auto")
   entry_abs = _path_abspath(entry)
   if entry_abs == "" then entry_abs = entry end if
   // Each compilation owns one compact AST arena. Reset before parsing so a
   // preceding frontcheck in the same process cannot retain obsolete NodeIds.
   t.ast_leaf_reset()
   _heap_probe("load:start")
-  check = _run_frontcheck(entry_abs, include_dirs, keep_going, max_errors)
+  check = _run_frontcheck(entry_abs, include_dirs, keep_going, max_errors, syntax)
   _heap_probe("load:frontcheck_done")
   diags = check.diagnostics
   if len(diags) > 0 then
@@ -6264,10 +6285,8 @@ function _load_program_for_codegen(entry, include_dirs, keep_going, max_errors)
   end for
 
   if entry_source == "" and fs.exists(entry_abs) then
-    src = fs.readAllText(entry_abs)
-    if typeof(src) == "string" then
-      entry_source = frontend.normalize_code_for_tokenizer(src)
-    end if
+    src = frontend.read_source(entry_abs, syntax)
+    if typeof(src) == "string" then entry_source = src end if
   end if
 
   merged = t.arr_chunk_finish(merged_b)
@@ -6772,7 +6791,7 @@ end function
 
 /// Perform the link obj dir in fresh process compiler phase.
 /// @internal
-function _link_obj_dir_in_fresh_process(input_ml, obj_dir, output_exe, subsystem, runtime_config)
+function _link_obj_dir_in_fresh_process(input_ml, obj_dir, output_exe, subsystem, runtime_config, syntax = "auto")
   /// Current dump labels path used by this routine.
   /// @internal
   global _dump_labels_path
@@ -6789,7 +6808,8 @@ function _link_obj_dir_in_fresh_process(input_ml, obj_dir, output_exe, subsystem
     input_ml, output_exe,
     "--link-obj-dir", obj_dir,
     "--subsystem", _subsystem_cli_name(subsystem),
-    "--target", _compile_target
+    "--target", _compile_target,
+    "--syntax", syntax
   ]
 
   compiler_gc_limit = _fresh_link_gc_limit_from_config(runtime_config)
@@ -7036,7 +7056,7 @@ end function
 /// @param call_profile Value supplied for `call_profile`.
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
-function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem)
+function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
   /// Current dump labels path used by this routine.
   /// @internal
   global _dump_labels_path
@@ -7055,7 +7075,7 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   input_abs = _path_abspath(input_ml)
   if input_abs == "" then input_abs = input_ml end if
   _compiler_profile_phase("loading modules")
-  load = _load_program_for_codegen(input_abs, include_dirs, keep_going, max_errors)
+  load = _load_program_for_codegen(input_abs, include_dirs, keep_going, max_errors, syntax)
   // Code generation can allocate enough temporary objects to trigger an
   // automatic collection inside deeply nested emitter calls.  Keep the full
   // parsed program reachable independently of compiler-stack liveness until
@@ -7065,7 +7085,7 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   _heap_probe("compile:load_program_done")
   if len(load.diagnostics) > 0 then
     for i = 0 to len(load.diagnostics) - 1
-      _print_diag(load.diagnostics[i])
+      _print_diag(load.diagnostics[i], input_abs, syntax)
     end for
     if len(load.diagnostics) >= max_errors then
       print "Note: stopped after " + len(load.diagnostics) + " diagnostics (max-errors)."
@@ -7773,7 +7793,7 @@ end function
 /// @param call_profile Value supplied for `call_profile`.
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
-function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem)
+function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
   /// Current dump labels path used by this routine.
   /// @internal
   global _dump_labels_path
@@ -7796,12 +7816,12 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
   input_abs = _path_abspath(input_ml)
   if input_abs == "" then input_abs = input_ml end if
   _progress_phase("loading modules")
-  load = _load_program_for_codegen(input_abs, include_dirs, keep_going, max_errors)
+  load = _load_program_for_codegen(input_abs, include_dirs, keep_going, max_errors, syntax)
   _compile_codegen_keepalive = load
   _heap_probe("compile:load_program_done")
   if len(load.diagnostics) > 0 then
     for i = 0 to len(load.diagnostics) - 1
-      _print_diag(load.diagnostics[i])
+      _print_diag(load.diagnostics[i], input_abs, syntax)
     end for
     if len(load.diagnostics) >= max_errors then
       print "Note: stopped after " + len(load.diagnostics) + " diagnostics (max-errors)."
@@ -8204,7 +8224,7 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
 
   if _link_should_use_fresh_process(obj_paths) then
     gc_collect()
-    fresh_link = _link_obj_dir_in_fresh_process(input_abs, tmp_dir, output_exe, subsystem, runtime_config)
+    fresh_link = _link_obj_dir_in_fresh_process(input_abs, tmp_dir, output_exe, subsystem, runtime_config, syntax)
     if fresh_link != -1 then return fresh_link end if
   end if
   _progress_phase("linking in current compiler process")
@@ -8221,18 +8241,18 @@ end function
 /// @param call_profile Value supplied for `call_profile`.
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
-function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem)
+function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
   if _object_pipeline_enabled then
-    return compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem)
+    return compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
   end if
-  return compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem)
+  return compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
 end function
 
 /// Compile with default include, diagnostic, runtime and subsystem options.
 /// @param input_ml Value supplied for `input_ml`.
 /// @param output_exe Value supplied for `output_exe`.
-function compile_to_exe(input_ml, output_exe)
-  return compile_to_exe_opts(input_ml, output_exe, [], false, 20, [], false, false, 3)
+function compile_to_exe(input_ml, output_exe, syntax = "auto")
+  return compile_to_exe_opts(input_ml, output_exe, [], false, 20, [], false, false, 3, syntax)
 end function
 
 /// Link an existing object directory without parsing source again.
@@ -8427,6 +8447,11 @@ function run_cli(args)
 
   inp = args[0]
   out_path = args[1]
+  syntax_mode = _get_syntax(args)
+  if syntax_mode == "" then
+    print "CompileOptionError: --syntax expects auto, classic or modern"
+    return 2
+  end if
   emit_mode = _get_emit_mode(args)
   if emit_mode == "" then
     print "CompileOptionError: --emit expects program or library"
@@ -8445,7 +8470,7 @@ function run_cli(args)
       print "ProjectError: failed to create output directory"
       return 2
     end if
-    lib_rc = library.compile_library(inp, out_path, _compile_target)
+    lib_rc = library.compile_library(inp, out_path, _compile_target, syntax_mode)
     if lib_rc == 0 then
       print "OK: wrote " + out_path + " (native x64 shared library, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
     end if
@@ -8499,10 +8524,10 @@ function run_cli(args)
 
   if self_enabled then
     include_dirs = _collect_include_dirs(args)
-    check = _run_frontcheck(inp, include_dirs, self_keep, self_max)
+    check = _run_frontcheck(inp, include_dirs, self_keep, self_max, syntax_mode)
     if len(check.diagnostics) > 0 then
       for di = 0 to len(check.diagnostics) - 1
-        _print_diag(check.diagnostics[di])
+        _print_diag(check.diagnostics[di], inp, syntax_mode)
       end for
       if len(check.diagnostics) >= self_max then
         print "Note: stopped after " + len(check.diagnostics) + " diagnostics (self-max-errors)."
@@ -8569,7 +8594,7 @@ function run_cli(args)
       incremental_defines = incremental_defines + [option]
     end if
   end for
-  incremental.configure(incremental_dir, [_compile_target, runtime_config, call_profile, trace_calls, subsystem, include_dirs, incremental_defines])
+  incremental.configure(incremental_dir, [_compile_target, runtime_config, call_profile, trace_calls, subsystem, include_dirs, incremental_defines, syntax_mode])
 
   if typeof(project_build) == "struct" and project_build.incremental then
     project_cache_enabled = _asm_listing_enabled == false and _dump_labels_path == "" and self_enabled == false and _has_flag(args, "--link-obj-dir") == false and pack_options.mode == "" and pgo_path == "" and _debug_info_enabled == false
@@ -8633,7 +8658,7 @@ function run_cli(args)
       end if
     end if
   else
-    compile_rc = compile_to_exe_opts(inp, out_path, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem)
+    compile_rc = compile_to_exe_opts(inp, out_path, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax_mode)
   end if
   if compile_rc == 0 and pack_options.mode == "compile" and _object_emit_only == false then
     packed_result = try(packing.transform(_path_abspath(out_path), _path_abspath(out_path), packing_tool, false, true, _run_child_process))

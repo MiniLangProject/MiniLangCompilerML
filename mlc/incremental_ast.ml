@@ -102,6 +102,7 @@ function writeNode(w, node, headers_only)
     write(w, node.callee, headers_only)
     write(w, node.args, headers_only)
     codec.write(w, node.arg_names)
+    codec.write(w, node._modern_new)
     return w
   end if
   if kind == "Index" then
@@ -292,12 +293,28 @@ function writeNode(w, node, headers_only)
     write(w, node.field_defaults, headers_only)
     codec.write(w, node.interfaces)
     codec.write(w, node._extern_field_types)
+    codec.write(w, node.base)
+    codec.write(w, node.is_class)
+    codec.write(w, node.override_methods)
+    codec.write(w, node._class_ancestors)
+    codec.write(w, node.is_abstract)
+    codec.write(w, node.is_final)
+    codec.write(w, node.field_visibility)
+    codec.write(w, node.method_visibility)
+    codec.write(w, node.abstract_methods)
+    codec.write(w, node.final_methods)
+    codec.write(w, node.field_owners)
+    codec.write(w, node.method_hidden_names)
+    codec.write(w, node.qualified_name)
+    codec.write(w, node.constructor_min)
+    codec.write(w, node.constructor_max)
     codec.write(w, node.is_binary)
     return w
   end if
   if kind == "InterfaceDef" then
     codec.write(w, node.name)
     write(w, node.methods, headers_only)
+    codec.write(w, node.bases)
     return w
   end if
   if kind == "EnumDef" then

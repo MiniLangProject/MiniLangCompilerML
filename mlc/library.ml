@@ -151,13 +151,13 @@ function _valid_filename(name)
 end function
 
 /// Emit each top-level function as an unqualified native export.
-function compile_library(input_path, output_path, target)
+function compile_library(input_path, output_path, target, syntax = "auto")
   name = path.fileName(output_path)
   if not _valid_filename(name) then
     print "CompileError: library output requires an ASCII filename using letters, digits, _, . or -"
     return 2
   end if
-  parsed = try(frontend.parse_program(input_path))
+  parsed = try(frontend.parse_program(input_path, syntax))
   if typeof(parsed) == "error" then
     print "CompileError: " + parsed.message
     return 2

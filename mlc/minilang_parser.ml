@@ -293,6 +293,8 @@ struct Call
   _pos,
   /// Filename associated with `Call`.
   _filename,
+  /// Modern constructor spelling requires a statically resolved constructor.
+  _modern_new = false,
 end struct
 
 /// Represents index.
@@ -1418,18 +1420,28 @@ end function
 /// Converts tokenize.
 /// @param code Source code to process.
 function tokenize(code)
+  return _tokenize_surface(code, false)
+end function
+
+/// Tokenize modern spelling directly, preserving every original source offset.
+function tokenize_modern(code)
+  return _tokenize_surface(code, true)
+end function
+
+function _tokenize_surface(code, modern)
   if typeof(code) != "string" then
     return ParseError("tokenize expects source string, got " + _tok_text_part(code), 0, "")
   end if
 
   i = 0
   n = len(code)
+  if modern and s.startsWith(code, "\uFEFF") then i = len("\uFEFF") end if
   token_chunks = _token_arena_new(n)
   token_tail = []
   while i < n
     ch = code[i]
 
-    if ch == " " or ch == "\t" then
+    if ch == " " or ch == "\t" or (modern and (ch == "\r" or ch == "\n")) then
       i = i + 1
       continue
     end if
@@ -1464,7 +1476,7 @@ function tokenize(code)
       i = i + 2
       closed = false
       while i + 1 < n
-        if code[i] == "\n" then
+        if code[i] == "\n" and modern == false then
           app = _token_push(token_chunks, token_tail, TK_NL, "\\n", i)
           token_chunks = app[0]
           token_tail = app[1]
@@ -1548,6 +1560,22 @@ function tokenize(code)
       continue
     end if
 
+    if modern and ch == "@" then
+      start = i
+      i = i + 1
+      if i >= n or _isIdentStart(code[i]) == false then return ParseError("Expected identifier after '@'", start, "") end if
+      word_start = i
+      while i < n and _isIdentPart(code[i])
+        i = i + 1
+      end while
+      name = _substr(code, word_start, i - word_start)
+      if _isKeyword(name) then return ParseError("Escaped identifier must be a valid Classic identifier", start, "") end if
+      app = _token_push(token_chunks, token_tail, TK_IDENT, name, start)
+      token_chunks = app[0]
+      token_tail = app[1]
+      continue
+    end if
+
     if _isIdentStart(ch) then
       start = i
       i = i + 1
@@ -1555,7 +1583,9 @@ function tokenize(code)
         i = i + 1
       end while
       text = _substr(code, start, i - start)
-      if _isKeyword(text) then
+      is_keyword = _isKeyword(text)
+      if modern and (text == "do" or text == "foreach" or text == "dynamic" or text == "checked" or text == "null" or text == "new") then is_keyword = true end if
+      if is_keyword then
         app = _token_push(token_chunks, token_tail, TK_KW, text, start)
         token_chunks = app[0]
         token_tail = app[1]
@@ -1577,7 +1607,7 @@ function tokenize(code)
 
     if i + 2 < n then
       three = ch + code[i + 1] + code[i + 2]
-      if three == "<<=" or three == ">>=" then
+      if three == "<<=" or three == ">>=" or (modern and three == "..=") then
         app = _token_push(token_chunks, token_tail, TK_OP, three, i)
         token_chunks = app[0]
         token_tail = app[1]
@@ -1588,6 +1618,15 @@ function tokenize(code)
 
     if i + 1 < n then
       two = ch + code[i + 1]
+      if modern and (two == "&&" or two == "||") then
+        logical = "and"
+        if two == "||" then logical = "or" end if
+        app = _token_push(token_chunks, token_tail, TK_KW, logical, i)
+        token_chunks = app[0]
+        token_tail = app[1]
+        i = i + 2
+        continue
+      end if
       if two == "==" or two == "!=" or two == ">=" or two == "<=" or two == "<<" or two == ">>" or two == "=>" or two == "??" or two == "?." or two == "+=" or two == "-=" or two == "*=" or two == "/=" or two == "%=" or two == "&=" or two == "|=" or two == "^=" then
         app = _token_push(token_chunks, token_tail, TK_OP, two, i)
         token_chunks = app[0]
@@ -1597,6 +1636,20 @@ function tokenize(code)
       end if
     end if
 
+    if modern and ch == "!" then
+      app = _token_push(token_chunks, token_tail, TK_KW, "not", i)
+      token_chunks = app[0]
+      token_tail = app[1]
+      i = i + 1
+      continue
+    end if
+    if modern and (ch == "{" or ch == "}" or ch == ":") then
+      app = _token_push(token_chunks, token_tail, TK_OP, ch, i)
+      token_chunks = app[0]
+      token_tail = app[1]
+      i = i + 1
+      continue
+    end if
     if ch == "." then
       app = _token_push(token_chunks, token_tail, TK_DOT, ".", i)
       token_chunks = app[0]
@@ -1736,7 +1789,7 @@ function format_error(source, filename, pos, message, kind)
   if pos > len(source) then pos = len(source) end if
   lc = _line_col(source, pos)
   line_no = lc[0]
-  col_no = lc[1]
+  col_no = 1
 
   line_start = pos
   while line_start > 0 and source[line_start - 1] != "\n"
@@ -1748,6 +1801,14 @@ function format_error(source, filename, pos, message, kind)
   end while
 
   line_text = _substr(source, line_start, line_end - line_start)
+  // Parser positions are UTF-8 byte offsets. User-facing columns count code
+  // points, as in the Python frontend: continuation bytes occupy no column.
+  if pos > line_start then
+    line_bytes = bytes(line_text)
+    for byte_index = 0 to pos - line_start - 1
+      if (line_bytes[byte_index] & 192) != 128 then col_no = col_no + 1 end if
+    end for
+  end if
   caret = _repeat(" ", col_no - 1) + "^"
 
   return kind + ": " + message + "\n" +"  at " + filename + ":" + line_no + ":" + col_no + "\n" +"  " + line_text + "\n" +"  " + caret
@@ -1755,6 +1816,11 @@ end function
 
 /// Track tokens compiler state.
 _tokens =[]
+/// Current surface grammar; every parse entry resets this state.
+_modern_mode = false
+_modern_pending_close = false
+_modern_split_index = -1
+_modern_constructor_syntax_seen = false
 /// Track i compiler state.
 _i = 0
 /// Track source compiler state.
@@ -1811,6 +1877,7 @@ end function
 /// Parse or represent inline in the MiniLang front end.
 /// @internal
 function inline _tok_value(tok)
+  if _modern_mode and tok == _modern_split_index then return ">" end if
   /// Current tokens used by this routine.
   /// @internal
   global _tokens
@@ -1826,6 +1893,7 @@ end function
 /// Parse or represent inline in the MiniLang front end.
 /// @internal
 function inline _tok_pos(tok)
+  if _modern_mode and tok == _modern_split_index then return _token_pos_read(_tokens.positions, tok) + 1 end if
   /// Current tokens used by this routine.
   /// @internal
   global _tokens
@@ -1869,6 +1937,10 @@ function _reset(tokens, source, filename, collect_errors, max_errors)
   /// Current tokens used by this routine.
   /// @internal
   global _tokens, _i, _source, _filename, _func_depth, _ns_depth, _seen_package, _seen_nonpackage_toplevel_stmt, _collect_errors, _max_errors, _errors
+  global _modern_mode, _modern_pending_close, _modern_split_index
+  _modern_mode = false
+  _modern_pending_close = false
+  _modern_split_index = -1
   _tokens = tokens
   _i = 0
   _source = source
@@ -1910,6 +1982,8 @@ end function
 /// Parse or represent advance in the MiniLang front end.
 /// @internal
 function _advance()
+  global _modern_pending_close
+  if _modern_pending_close and _i == _modern_split_index then _modern_pending_close = false end if
   /// Current tokens used by this routine.
   /// @internal
   global _tokens, _i
@@ -2017,6 +2091,13 @@ function _decode_string_raw(raw, pos)
   i = 0
   while i < len(raw)
     ch = raw[i]
+    // Classic frontend normalization folds physical CRLF even in literals.
+    // Preserve that value contract without changing Modern source offsets.
+    if _modern_mode and ch == "\r" and i + 1 < len(raw) and raw[i + 1] == "\n" then
+      decoded.appendString("\n")
+      i = i + 2
+      continue
+    end if
     if ch != "\\" then
       decoded.appendString(ch)
       i = i + 1
@@ -2027,6 +2108,11 @@ function _decode_string_raw(raw, pos)
       return
     end if
     esc = raw[i + 1]
+    if _modern_mode and esc == "\r" and i + 2 < len(raw) and raw[i + 2] == "\n" then
+      decoded.appendString("\n")
+      i = i + 3
+      continue
+    end if
     if esc == "n" then decoded.appendString("\n") ; i = i + 2 ; continue end if
     if esc == "r" then decoded.appendString("\r") ; i = i + 2 ; continue end if
     if esc == "t" then decoded.appendString("\t") ; i = i + 2 ; continue end if
@@ -2227,6 +2313,14 @@ end function
 /// @internal
 function _parse_primary()
   tok = _peek()
+  if _modern_mode then
+    if _modern_lambda_ahead() then return _modern_parse_lambda() end if
+    if _tok_kind_id(tok) == TK_KW and _tok_value(tok) == "null" then
+      _advance()
+      return t.ast_leaf_new("VoidLit", 0, _tok_pos(tok), _filename)
+    end if
+    if _tok_kind_id(tok) == TK_KW and _tok_value(tok) == "new" then return _modern_parse_new() end if
+  end if
 
   // Only recognize the angle-bracket form when it introduces a call.
   if _tok_kind_id(tok) == TK_IDENT and _tok_value(tok) == "array" and _tok_value(_peek2()) == "<" then
@@ -2268,7 +2362,7 @@ function _parse_primary()
     return ArrayLit("ArrayLit", items, false, sp, _filename)
   end if
 
-  if _tok_kind_id(tok) == TK_KW and _tok_value(tok) == "function" then
+  if _modern_mode == false and _tok_kind_id(tok) == TK_KW and _tok_value(tok) == "function" then
     sp = _tok_pos(tok)
     _advance()
     _expect_kind(TK_LPAREN)
@@ -2348,7 +2442,7 @@ function _parse_primary()
     return t.ast_leaf_new("Bool", value == "true", sp, _filename)
   end if
 
-  if _tok_kind_id(tok) == TK_KW and _tok_value(tok) == "void" then
+  if _modern_mode == false and _tok_kind_id(tok) == TK_KW and _tok_value(tok) == "void" then
     sp = _tok_pos(tok)
     _advance()
     return t.ast_leaf_new("VoidLit", 0, sp, _filename)
@@ -2367,6 +2461,7 @@ end function
 /// Parse a typed symbolic inline x64 block.
 /// @internal
 function _parse_asm_expr()
+  if _modern_mode then return _modern_parse_asm() end if
   start = _tok_pos(_expect_value(TK_IDENT, "asm"))
   if _has_error() then return end if
   unsafe = false
@@ -2459,6 +2554,10 @@ end function
 /// @internal
 function _parse_type_ref()
   tok = _peek()
+  if _modern_mode and _modern_type_token(tok) == false then
+    _set_error("Expected a type name (dynamic is only an omitted contract)", _tok_pos(tok))
+    return
+  end if
   if _tok_kind_id(tok) != TK_IDENT and _tok_kind_id(tok) != TK_KW then
     _set_error("Expected type name", _tok_pos(tok))
     return
@@ -2471,7 +2570,8 @@ function _parse_type_ref()
   end while
   name = _parse_array_type_suffix(name)
   if _has_error() then return end if
-  optional = _match_value(TK_OP, "?")
+  optional = false
+  if _modern_pending_close == false then optional = _match_value(TK_OP, "?") end if
   return [name, optional]
 end function
 
@@ -2488,7 +2588,9 @@ function _parse_array_type_suffix(name)
   end if
   suffix = ""
   if _match_value(TK_OP, "?") then suffix = "?" end if
-  if _match_value(TK_OP, ">") == false then
+  closed_type = false
+  if _modern_mode then closed_type = _modern_type_close() else closed_type = _match_value(TK_OP, ">") end if
+  if closed_type == false then
     _set_error("Expected '>' after array element type", _tok_pos(_peek()))
     return ""
   end if
@@ -2529,6 +2631,7 @@ end function
 /// Returns parse parameter list.
 /// @internal
 function _parse_parameter_list()
+  if _modern_mode then return _modern_parameters() end if
   names_chunks = []
   names_tail = []
   types_chunks = []
@@ -2615,11 +2718,13 @@ function _parse_call_arguments()
   names_chunks = []
   names_tail = []
   named_seen = false
+  named_symbol = "="
+  if _modern_mode then named_symbol = ":" end if
   _skip_newlines()
   if _match_kind(TK_RPAREN) then return CallArguments([], []) end if
   while true
     arg_name = void
-    if _tok_kind_id(_peek()) == TK_IDENT and _tok_kind_id(_peek2()) == TK_OP and _tok_value(_peek2()) == "=" then
+    if _tok_kind_id(_peek()) == TK_IDENT and _tok_kind_id(_peek2()) == TK_OP and _tok_value(_peek2()) == named_symbol then
       arg_name = _tok_value(_advance())
       _advance()
       named_seen = true
@@ -2749,6 +2854,10 @@ function _parse_unary()
     return Unary("Unary", "~", r, sp, _filename)
   end if
   if _tok_kind_id(t) == TK_KW and _tok_value(t) == "not" then
+    if _modern_mode and _source[_tok_pos(t)] != "!" then
+      _set_error("Use '!' for unary negation in Modern syntax", _tok_pos(t))
+      return
+    end if
     sp = _tok_pos(t)
     _advance()
     _skip_newlines()
@@ -2794,6 +2903,10 @@ function _parse_expr(min_prec)
     if _tok_kind_id(tok) == TK_OP then op = _tok_value(tok) end if
     if _tok_kind_id(tok) == TK_KW and(_tok_value(tok) == "and" or _tok_value(tok) == "or" or _tok_value(tok) == "is" or _tok_value(tok) == "div") then op = _tok_value(tok) end if
     if op == "" then break end if
+    if _modern_mode and (op == "and" or op == "or") and _source[_tok_pos(tok)] != "&" and _source[_tok_pos(tok)] != "|" then
+      _set_error("Use '&&' or '||' in Modern expressions", _tok_pos(tok))
+      return
+    end if
     prec = _precedence(op)
     if prec < min_prec or prec < 0 then break end if
     _advance()
@@ -2803,12 +2916,14 @@ function _parse_expr(min_prec)
       is_start = _tok_pos(tok)
       is_not = false
       if _tok_kind_id(_peek()) == TK_KW and _tok_value(_peek()) == "not" then
+        if _modern_mode and _source[_tok_pos(_peek())] == "!" then _set_error("A negated type test uses 'is not Type'", _tok_pos(_peek())) return end if
         is_not = true
         _advance()
         _skip_newlines()
       end if
 
       ty_tok = _peek()
+      if _modern_mode and _modern_type_token(ty_tok) == false then _set_error("Expected type name after 'is'", _tok_pos(ty_tok)) return end if
       if _tok_kind_id(ty_tok) != TK_IDENT and _tok_kind_id(ty_tok) != TK_KW then
         _set_error("Expected type name after 'is'", _tok_pos(ty_tok))
         return
@@ -3284,6 +3399,7 @@ end function
 /// Returns parse stmt.
 /// @internal
 function _parse_stmt()
+  if _modern_mode then return _modern_statement() end if
   /// Current func depth used by this routine.
   /// @internal
   global _func_depth, _ns_depth, _seen_package, _seen_nonpackage_toplevel_stmt
@@ -4647,13 +4763,15 @@ end function
 /// Returns parse expression.
 /// @param source Source value to process.
 /// @param filename Value supplied for `filename`.
-function parse_expression(source, filename)
-  toks = tokenize(source)
+function parse_expression(source, filename, modern = false)
+  global _modern_mode
+  toks = _tokenize_surface(source, modern)
   if typeof(toks) == "struct" and typeof(try(toks.message)) == "string" then
     toks.filename = filename
     return toks
   end if
   _reset(toks, source, filename, false, 50)
+  _modern_mode = modern
   _skip_newlines()
   e = _parse_expr(0)
   if _has_error() then return _last_error end if
@@ -4907,8 +5025,8 @@ end function
 
 /// Parse or represent compile eval in the MiniLang front end.
 /// @internal
-function _compile_eval(text, env, filename, base_pos)
-  expr = parse_expression(text, filename)
+function _compile_eval(text, env, filename, base_pos, modern = false)
+  expr = parse_expression(text, filename, modern)
   if _compile_is_error(expr) then
     expr.pos = base_pos + expr.pos
     return expr
@@ -4988,6 +5106,7 @@ end function
 /// @internal
 function _compile_ltrim_index(line)
   i = 0
+  if s.startsWith(line, "\uFEFF") then i = len("\uFEFF") end if
   while i < len(line) and (line[i] == " " or line[i] == "\t")
     i = i + 1
   end while
@@ -5008,14 +5127,15 @@ end function
 
 /// Parse or represent compile block comment state in the MiniLang front end.
 /// @internal
-function _compile_block_comment_state(line, in_block)
+function _compile_lexical_state(line, previous)
   i = 0
-  in_string = false
+  in_block = previous[0]
+  in_string = previous[1]
   escaped = false
   while i < len(line)
     if in_block then
       close_pos = s.indexOf(line, "*/", i)
-      if typeof(close_pos) != "int" or close_pos < 0 then return true end if
+      if typeof(close_pos) != "int" or close_pos < 0 then return [true, in_string] end if
       in_block = false
       i = close_pos + 2
       continue
@@ -5037,7 +5157,7 @@ function _compile_block_comment_state(line, in_block)
       i = i + 1
       continue
     end if
-    if ch == "/" and i + 1 < len(line) and line[i + 1] == "/" then return false end if
+    if ch == "/" and i + 1 < len(line) and line[i + 1] == "/" then return [false, false] end if
     if ch == "/" and i + 1 < len(line) and line[i + 1] == "*" then
       in_block = true
       i = i + 2
@@ -5045,7 +5165,7 @@ function _compile_block_comment_state(line, in_block)
     end if
     i = i + 1
   end while
-  return in_block
+  return [in_block, in_string]
 end function
 
 /// Parse or represent compile frames active in the MiniLang front end.
@@ -5077,7 +5197,8 @@ end function
 
 /// Parse or represent compile option parts in the MiniLang front end.
 /// @internal
-function _compile_option_parts(argument, filename, argument_pos)
+function _compile_option_parts(argument, filename, argument_pos, modern = false)
+  if modern then return _modern_option_parts(argument, filename, argument_pos) end if
   eq = s.indexOf(argument, "=", 0)
   if typeof(eq) != "int" or eq <= 0 or eq + 1 >= len(argument) then
     return ParseError("#option expects NAME: bool|int|string = expression", argument_pos, filename)
@@ -5108,6 +5229,7 @@ function _compile_maybe_has_directive(code)
       before = before - 1
     end while
     if before < 0 or code[before] == "\n" then return true end if
+    if before == len("\uFEFF") - 1 and s.startsWith(code, "\uFEFF") then return true end if
     search_from = pos + 1
   end while
   return false
@@ -5116,7 +5238,7 @@ end function
 /// Evaluate line-oriented directives and retain every original byte offset.
 /// @param code Source code to process.
 /// @param filename Value supplied for `filename`.
-function preprocess_compile_directives(code, filename)
+function preprocess_compile_directives(code, filename, modern = false)
   if typeof(code) != "string" then return "" end if
   if _compile_maybe_has_directive(code) == false then return code end if
   env = _compile_predefined_values()
@@ -5130,7 +5252,7 @@ function preprocess_compile_directives(code, filename)
   chunks = []
   tail = []
   line_start = 0
-  in_block_comment = false
+  lexical_state = [false, false]
   lines = s.split(code, "\n")
   for li = 0 to len(lines) - 1
     line = lines[li]
@@ -5139,7 +5261,7 @@ function preprocess_compile_directives(code, filename)
     active = _compile_frames_active(frames)
     hash_col = _compile_ltrim_index(line)
     stripped = _substr(line, hash_col, len(line) - hash_col)
-    is_directive = len(stripped) > 0 and stripped[0] == "#" and (active == false or in_block_comment == false)
+    is_directive = len(stripped) > 0 and stripped[0] == "#" and (active == false or (lexical_state[0] == false and lexical_state[1] == false))
     blank = _repeat(" ", len(line)) + ending
 
     if is_directive == false then
@@ -5147,7 +5269,7 @@ function preprocess_compile_directives(code, filename)
         app_line = t.arr_chunked_push(chunks, tail, line + ending, 256)
         chunks = app_line[0]
         tail = app_line[1]
-        in_block_comment = _compile_block_comment_state(line, in_block_comment)
+        lexical_state = _compile_lexical_state(line, lexical_state)
       else
         app_blank = t.arr_chunked_push(chunks, tail, blank, 256)
         chunks = app_blank[0]
@@ -5170,7 +5292,7 @@ function preprocess_compile_directives(code, filename)
       parent_active = active
       condition = false
       if parent_active then
-        value_if = _compile_eval(argument, env, filename, argument_pos)
+        value_if = _compile_eval(argument, env, filename, argument_pos, modern)
         if _compile_is_error(value_if) then return value_if end if
         if typeof(value_if) != "bool" then return ParseError("#if expression must produce bool", argument_pos, filename) end if
         condition = value_if
@@ -5183,7 +5305,7 @@ function preprocess_compile_directives(code, filename)
       if frame.else_seen then return ParseError("#elif is not allowed after #else", directive_pos, filename) end if
       condition_elif = false
       if frame.parent_active and frame.taken == false then
-        value_elif = _compile_eval(argument, env, filename, argument_pos)
+        value_elif = _compile_eval(argument, env, filename, argument_pos, modern)
         if _compile_is_error(value_elif) then return value_elif end if
         if typeof(value_elif) != "bool" then return ParseError("#elif expression must produce bool", argument_pos, filename) end if
         condition_elif = value_elif
@@ -5208,7 +5330,7 @@ function preprocess_compile_directives(code, filename)
     else if command == "option" or command == "const" or command == "error" then
       if active then
         if command == "option" then
-          parts = _compile_option_parts(argument, filename, argument_pos)
+          parts = _compile_option_parts(argument, filename, argument_pos, modern)
           if _compile_is_error(parts) then return parts end if
           name_option = parts[0]
           declared_type = parts[1]
@@ -5217,7 +5339,7 @@ function preprocess_compile_directives(code, filename)
           if _compile_env_has(option_names, name_option) then return ParseError("duplicate compile option: " + name_option, argument_pos, filename) end if
           default_offset = s.indexOf(line, default_text, 0)
           if typeof(default_offset) != "int" or default_offset < 0 then default_offset = hash_col end if
-          default_value = _compile_eval(default_text, env, filename, line_start + default_offset)
+          default_value = _compile_eval(default_text, env, filename, line_start + default_offset, modern)
           if _compile_is_error(default_value) then return default_value end if
           option_names = option_names + [CompileValue(name_option, true)]
           selected_value = default_value
@@ -5234,11 +5356,11 @@ function preprocess_compile_directives(code, filename)
           if _compile_env_has(env, name_const) then return ParseError("compile-time value already defined: " + name_const, argument_pos, filename) end if
           value_offset = s.indexOf(line, value_text, 0)
           if typeof(value_offset) != "int" or value_offset < 0 then value_offset = hash_col end if
-          const_value = _compile_eval(value_text, env, filename, line_start + value_offset)
+          const_value = _compile_eval(value_text, env, filename, line_start + value_offset, modern)
           if _compile_is_error(const_value) then return const_value end if
           env = _compile_env_set(env, name_const, const_value)
         else
-          error_value = _compile_eval(argument, env, filename, argument_pos)
+          error_value = _compile_eval(argument, env, filename, argument_pos, modern)
           if _compile_is_error(error_value) then return error_value end if
           if typeof(error_value) != "string" then return ParseError("#error expects a string expression", argument_pos, filename) end if
           return ParseError(error_value, directive_pos, filename)
@@ -7457,4 +7579,1003 @@ function parse_program_keepgoing(source, filename, max_errors)
   end if
 
   return ParseKeepResult(_chunked_finish(stmts_chunks, stmts_tail), _errors)
+end function
+
+// Modern surface grammar. These routines create the same AST nodes as the
+// Classic parser; all binding, type, lowering and runtime passes stay shared.
+function _modern_word(word)
+  tok = _peek()
+  if _tok_value(tok) != word then return false end if
+  pos = _tok_pos(tok)
+  return pos >= len(_source) or _source[pos] != "@"
+end function
+
+function _modern_type_close()
+  global _modern_pending_close, _modern_split_index
+  if _match_value(TK_OP, ">") then return true end if
+  if _tok_kind_id(_peek()) == TK_OP and _tok_value(_peek()) == ">>" then
+    // Consume the first close virtually; the second remains an ordinary '>'
+    // token for either an enclosing type or the shared expression parser.
+    // The cached arena is never mutated.
+    _modern_split_index = _peek()
+    _modern_pending_close = true
+    return true
+  end if
+  return false
+end function
+
+function _modern_require_type_close()
+  if _modern_type_close() == false then _set_error("Expected '>' after type", _tok_pos(_peek())) end if
+end function
+
+function _modern_type_token(tok)
+  if _tok_kind_id(tok) == TK_IDENT then return true end if
+  if _tok_kind_id(tok) != TK_KW then return false end if
+  word = _tok_value(tok)
+  return word == "void" or word == "function" or word == "struct" or word == "enum"
+end function
+
+function _modern_contract()
+  if _tok_kind_id(_peek()) == TK_KW and _tok_value(_peek()) == "dynamic" then
+    _advance()
+    return [void, false]
+  end if
+  return _parse_type_ref()
+end function
+
+// Pure, non-mutating lookahead. No op_symbol table or speculative AST is needed.
+function _modern_type_end(index)
+  kind = _tok_kind_id(index)
+  word = _tok_value(index)
+  if kind != TK_IDENT and (kind != TK_KW or (word != "dynamic" and word != "void" and word != "function" and word != "struct" and word != "enum")) then return -1 end if
+  j = index + 1
+  while _tok_kind_id(j) == TK_DOT
+    if _tok_kind_id(j + 1) != TK_IDENT then return -1 end if
+    j = j + 2
+  end while
+  if word == "array" and _tok_value(j) == "<" then
+    j = j + 1
+    if _tok_kind_id(j) != TK_IDENT and _tok_kind_id(j) != TK_KW then return -1 end if
+    j = j + 1
+    if _tok_value(j) == "?" then j = j + 1 end if
+    if _tok_value(j) != ">" then return -1 end if
+    j = j + 1
+  end if
+  if _tok_value(j) == "?" then j = j + 1 end if
+  return j
+end function
+
+function _modern_lambda_ahead()
+  j = _peek()
+  if _tok_kind_id(j) != TK_LPAREN then
+    j = _modern_type_end(j)
+    if j < 0 or _tok_kind_id(j) != TK_LPAREN then return false end if
+  end if
+  j = j + 1
+  if _tok_kind_id(j) == TK_RPAREN then return _tok_value(j + 1) == "=>" end if
+  while true
+    j = _modern_type_end(j)
+    if j < 0 or _tok_kind_id(j) != TK_IDENT then return false end if
+    j = j + 1
+    if _tok_kind_id(j) == TK_RPAREN then return _tok_value(j + 1) == "=>" end if
+    if _tok_kind_id(j) != TK_COMMA then return false end if
+    j = j + 1
+    if _tok_kind_id(j) == TK_RPAREN then return _tok_value(j + 1) == "=>" end if
+  end while
+end function
+
+function _modern_parameters()
+  names = []
+  types = []
+  optionals = []
+  defaults = []
+  variadic_index = -1
+  saw_default = false
+  if _match_kind(TK_RPAREN) then return ParameterList(names, types, optionals, defaults, -1) end if
+  while true
+    tref = _modern_contract()
+    if _has_error() then return end if
+    variadic = _match_value(TK_OP, "...")
+    name_tok = _expect_kind(TK_IDENT)
+    if _has_error() then return end if
+    name = _tok_value(name_tok)
+    if _contains(names, name) then _set_error("Duplicate function parameter", _tok_pos(name_tok)) return end if
+    if variadic_index >= 0 then _set_error("The variadic parameter must be last", _tok_pos(name_tok)) return end if
+    default_value = void
+    if _match_value(TK_OP, "=") then
+      if variadic then _set_error("A variadic parameter cannot have a default value", _tok_pos(name_tok)) return end if
+      default_value = _parse_expr(0)
+      if _has_error() then return end if
+      saw_default = true
+    else if saw_default and variadic == false then
+      _set_error("Required parameters cannot follow default parameters", _tok_pos(name_tok))
+      return
+    end if
+    if variadic then variadic_index = len(names) end if
+    names = names + [name]
+    types = types + [tref[0]]
+    optionals = optionals + [tref[1]]
+    defaults = defaults + [default_value]
+    if _match_kind(TK_COMMA) then
+      if _match_kind(TK_RPAREN) then break end if
+      continue
+    end if
+    _expect_kind(TK_RPAREN)
+    if _has_error() then return end if
+    break
+  end while
+  return ParameterList(names, types, optionals, defaults, variadic_index)
+end function
+
+function _modern_parse_lambda()
+  start = _tok_pos(_peek())
+  result = [void, false]
+  if _tok_kind_id(_peek()) != TK_LPAREN then result = _modern_contract() end if
+  if _has_error() then return end if
+  _expect_kind(TK_LPAREN)
+  parsed = _modern_parameters()
+  if _has_error() then return end if
+  if parsed.variadic_index >= 0 then _set_error("Lambda parameters cannot be variadic", start) return end if
+  for each default_value in parsed.defaults
+    if typeof(default_value) != "void" then _set_error("Lambda parameters cannot have defaults", start) return end if
+  end for
+  _expect_value(TK_OP, "=>")
+  if _has_error() then return end if
+  value = _parse_expr(0)
+  if _has_error() then return end if
+  if typeof(result[0]) == "string" then value = TypeGuard("TypeGuard", value, result[0], result[1], start, _filename) end if
+  return Lambda("Lambda", parsed.names, [Return("Return", value, start, _filename)], parsed.types, parsed.optionals, parsed.defaults, parsed.variadic_index, result[0], result[1], start, _filename)
+end function
+
+function _modern_parse_new()
+  global _modern_constructor_syntax_seen
+  _modern_constructor_syntax_seen = true
+  start = _tok_pos(_advance())
+  tok = _expect_kind(TK_IDENT)
+  if _has_error() then return end if
+  callee = t.ast_leaf_new("Var", _tok_value(tok), _tok_pos(tok), _filename)
+  while _match_kind(TK_DOT)
+    member = _expect_kind(TK_IDENT)
+    if _has_error() then return end if
+    callee = Member("Member", callee, _tok_value(member), _tok_pos(tok), _filename)
+  end while
+  _expect_kind(TK_LPAREN)
+  if _has_error() then return end if
+  parsed = _parse_call_arguments()
+  if _has_error() then return end if
+  call = Call("Call", callee, parsed.values, parsed.names, start, _filename)
+  call._modern_new = true
+  return call
+end function
+
+function _modern_semicolon()
+  _expect_kind(TK_SEMI)
+end function
+
+function _modern_condition()
+  _expect_kind(TK_LPAREN)
+  if _has_error() then return end if
+  value = _parse_expr(0)
+  if _has_error() then return end if
+  _expect_kind(TK_RPAREN)
+  return value
+end function
+
+function _modern_sync()
+  depth = 0
+  while _tok_kind_id(_peek()) != TK_EOF
+    if _tok_value(_peek()) == "}" and depth == 0 then return end if
+    if _tok_value(_peek()) == "{" then depth = depth + 1 end if
+    if _tok_value(_peek()) == "}" then depth = depth - 1 end if
+    if _tok_kind_id(_advance()) == TK_SEMI and depth == 0 then return end if
+  end while
+end function
+
+function _modern_body(namespace_body = false)
+  _expect_value(TK_OP, "{")
+  if _has_error() then return end if
+  chunks = []
+  tail = []
+  while _match_value(TK_OP, "}") == false
+    if _tok_kind_id(_peek()) == TK_EOF then _set_error("Block is missing '}'", _tok_pos(_peek())) return end if
+    if _match_kind(TK_SEMI) then continue end if
+    start = _tok_pos(_peek())
+    stmt = _modern_statement()
+    if _has_error() == false and namespace_body then
+      kind = stmt.node_kind
+      allowed = kind == "Assign" or kind == "FunctionDef" or kind == "StructDef" or kind == "InterfaceDef" or kind == "EnumDef" or kind == "NamespaceDef" or kind == "ExternFunctionDef" or kind == "ConstDecl"
+      if kind == "FunctionDef" and (stmt.is_async or stmt.is_iterator) then allowed = false end if
+      if allowed == false then _set_error("Inside a namespace, only declarations and global assignments are allowed", start) end if
+    end if
+    if _has_error() then
+      if _collect_errors == false then return end if
+      _record_error(_last_error)
+      _clear_error()
+      _modern_sync()
+      if len(_errors) >= _max_errors then return _chunked_finish(chunks, tail) end if
+    else
+      app = _chunked_push(chunks, tail, stmt, 64)
+      chunks = app[0]
+      tail = app[1]
+    end if
+  end while
+  return _chunked_finish(chunks, tail)
+end function
+
+function _modern_lazy_modifier_ahead()
+  j = _peek() + 1
+  while _tok_kind_id(j) != TK_EOF
+    word = _tok_value(j)
+    if word == "iterator" then return true end if
+    if word != "inline" and word != "synchronized" and word != "async" and word != "lazy" then return false end if
+    j = j + 1
+  end while
+  return false
+end function
+
+function _modern_modifiers()
+  result = []
+  while true
+    word = _tok_value(_peek())
+    is_modifier = _modern_word(word) and (word == "inline" or word == "synchronized" or word == "static" or word == "async" or word == "iterator" or (word == "lazy" and (_contains(result, "iterator") or _modern_lazy_modifier_ahead())) or word == "override" or word == "abstract" or word == "final" or word == "public" or word == "protected" or word == "private")
+    if is_modifier == false then break end if
+    pos = _tok_pos(_advance())
+    if _contains(result, word) then _set_error("Duplicate modifier '" + word + "'", pos) return end if
+    result = result + [word]
+  end while
+  return result
+end function
+
+function _modern_function(start, modifiers, result, name, method = false, signature = false)
+  global _func_depth
+  is_async = _contains(modifiers, "async")
+  is_iterator = _contains(modifiers, "iterator")
+  if _contains(modifiers, "lazy") then
+    if is_iterator == false then _set_error("'lazy' requires 'iterator'", start) return end if
+    is_iterator = 2
+  end if
+  if is_async and is_iterator then _set_error("An async function cannot be an iterator", start) return end if
+  if method and (is_async or is_iterator) then _set_error("Methods cannot be async or iterator", start) return end if
+  if method == false then
+    for each modifier in modifiers
+      if modifier != "inline" and modifier != "synchronized" and modifier != "async" and modifier != "iterator" and modifier != "lazy" then _set_error("Invalid function modifier '" + modifier + "'", start) return end if
+    end for
+  end if
+  _expect_kind(TK_LPAREN)
+  if _has_error() then return end if
+  parsed = _modern_parameters()
+  if _has_error() then return end if
+  if signature then
+    for each item in parsed.defaults
+      if typeof(item) != "void" then _set_error("Interface methods cannot declare default values", start) return end if
+    end for
+  end if
+  body = []
+  if signature or _contains(modifiers, "abstract") then
+    _modern_semicolon()
+  else
+    _func_depth = _func_depth + 1
+    body = _modern_body()
+    _func_depth = _func_depth - 1
+  end if
+  if _has_error() then return end if
+  defaults = parsed.defaults
+  if signature then defaults = [] end if
+  return _new_function_node(name, parsed.names, body, _contains(modifiers, "static"), _contains(modifiers, "inline"), _contains(modifiers, "synchronized"), parsed.types, parsed.optionals, defaults, parsed.variadic_index, result[0], result[1], is_async, is_iterator, start, _filename)
+end function
+
+function _modern_binding(start, result, marker)
+  global _typed_binding_declarations_seen
+  name = _expect_kind(TK_IDENT)
+  if _has_error() then return end if
+  _expect_value(TK_OP, "=")
+  if _has_error() then return end if
+  value = _parse_expr(0)
+  if _has_error() then return end if
+  _modern_semicolon()
+  if _has_error() then return end if
+  if typeof(result[0]) == "string" then
+    value = TypeGuard("TypeGuard", value, result[0], result[1], start, _filename, marker)
+    if marker == 1 then _typed_binding_declarations_seen = true end if
+  end if
+  return Assign("Assign", _tok_value(name), value, result[0], result[1], start, _filename)
+end function
+
+function _modern_assignment(start)
+  value = _parse_postfix()
+  if _has_error() then return end if
+  op_symbol = _tok_value(_peek())
+  compound = _compound_assignment_base(op_symbol)
+  if _tok_kind_id(_peek()) == TK_OP and (op_symbol == "=" or compound != "") then
+    _advance()
+    rhs = _parse_expr(0)
+    if _has_error() then return end if
+    kind = t.ast_kind(value)
+    if compound != "" then
+      if kind != "Var" then _set_error("Compound assignment currently requires a variable target", start) return end if
+      rhs = Bin("Bin", value, compound, rhs, start, _filename)
+    end if
+    _modern_semicolon()
+    if _has_error() then return end if
+    if kind == "Var" then return Assign("Assign", t.ast_name(value), rhs, void, false, start, _filename) end if
+    if kind == "Member" then return SetMember("SetMember", value.target, value.name, rhs, start, _filename) end if
+    if kind == "Index" then return SetIndex("SetIndex", value.target, value.index, rhs, start, _filename) end if
+    _set_error("Invalid assignment target (lvalue)", start)
+    return
+  end if
+  if t.ast_kind(value) != "Call" and t.ast_kind(value) != "AsmExpr" then _set_error("Only assignments or function calls are allowed as a statement", start) return end if
+  _modern_semicolon()
+  if _has_error() then return end if
+  return ExprStmt("ExprStmt", value, start, _filename)
+end function
+
+function _modern_statement()
+  global _func_depth, _ns_depth
+  tok = _peek()
+  start = _tok_pos(tok)
+  word = _tok_value(tok)
+  if _modern_word("if") then
+    _advance()
+    cond = _modern_condition()
+    if _has_error() then return end if
+    yes = _modern_body()
+    if _has_error() then return end if
+    elifs = []
+    no = []
+    while _modern_word("else")
+      _advance()
+      if _modern_word("if") then
+        _advance()
+        ec = _modern_condition()
+        if _has_error() then return end if
+        eb = _modern_body()
+        if _has_error() then return end if
+        elifs = elifs + [[ec, eb]]
+      else
+        no = _modern_body()
+        if _has_error() then return end if
+        break
+      end if
+    end while
+    return If("If", cond, yes, elifs, no, start, _filename)
+  end if
+  if _modern_word("while") then
+    _advance()
+    cond = _modern_condition()
+    if _has_error() then return end if
+    body = _modern_body()
+    if _has_error() then return end if
+    return While("While", cond, body, start, _filename)
+  end if
+  if _modern_word("do") then
+    _advance()
+    body = _modern_body()
+    if _has_error() then return end if
+    _expect_value(TK_KW, "while")
+    if _has_error() then return end if
+    cond = _modern_condition()
+    if _has_error() then return end if
+    _modern_semicolon()
+    if _has_error() then return end if
+    return DoWhile("DoWhile", body, cond, start, _filename)
+  end if
+  if _modern_word("for") or _modern_word("foreach") then
+    is_each = word == "foreach"
+    _advance()
+    _expect_kind(TK_LPAREN)
+    name = _expect_kind(TK_IDENT)
+    if _has_error() then return end if
+    _expect_value(TK_KW, "in")
+    if _has_error() then return end if
+    first = _parse_expr(0)
+    if _has_error() then return end if
+    last = 0
+    if is_each == false then
+      _expect_value(TK_OP, "..=")
+      if _has_error() then return end if
+      last = _parse_expr(0)
+      if _has_error() then return end if
+    end if
+    _expect_kind(TK_RPAREN)
+    if _has_error() then return end if
+    body = _modern_body()
+    if _has_error() then return end if
+    if is_each then return ForEach("ForEach", _tok_value(name), first, body, start, _filename) end if
+    return For("For", _tok_value(name), first, last, body, start, _filename)
+  end if
+  if _modern_word("switch") or (_modern_word("match") and _tok_kind_id(_peek2()) == TK_LPAREN and _modern_match_ahead()) then return _modern_switch(start) end if
+  if _modern_word("package") then
+    node = _parse_stmt_package(start, tok)
+    if _has_error() then return end if
+    _modern_semicolon()
+    return node
+  end if
+  if _modern_word("import") then
+    node = _parse_stmt_import(start, tok)
+    if _has_error() then return end if
+    _modern_semicolon()
+    return node
+  end if
+  if _modern_word("namespace") then
+    if _func_depth > 0 then _set_error("'namespace' is only permitted at the top level", start) return end if
+    _advance()
+    name = _parse_dotted_name()
+    if _has_error() then return end if
+    _ns_depth = _ns_depth + 1
+    body = _modern_body(true)
+    _ns_depth = _ns_depth - 1
+    if _has_error() then return end if
+    return NamespaceDef("NamespaceDef", name, body, start, _filename)
+  end if
+  if _modern_word("const") then
+    node = _parse_stmt_const(start, tok)
+    if _has_error() then return end if
+    _modern_semicolon()
+    return node
+  end if
+  if _modern_word("synchronized") and _tok_kind_id(_peek2()) == TK_LPAREN then
+    _advance()
+    lock_value = _modern_condition()
+    if _has_error() then return end if
+    body = _modern_body()
+    if _has_error() then return end if
+    return SynchronizedBlock("SynchronizedBlock", lock_value, body, 0, start, _filename)
+  end if
+  if _modern_word("synchronized") and _tok_kind_id(_peek2()) == TK_IDENT and _tok_value(_peek3()) == "=" then
+    node = _parse_stmt_synchronized(start, tok)
+    if _has_error() then return end if
+    _modern_semicolon()
+    return node
+  end if
+  if _modern_word("print") then
+    _advance()
+    expr = _modern_condition()
+    if _has_error() then return end if
+    _modern_semicolon()
+    if _has_error() then return end if
+    return Print("Print", expr, start, _filename)
+  end if
+  if _modern_word("break") or _modern_word("continue") or _modern_word("global") or _modern_word("return") or _modern_word("yield") or _modern_word("defer") then
+    node = 0
+    if word == "break" then node = _parse_stmt_break(start, tok) end if
+    if word == "continue" then node = _parse_stmt_continue(start, tok) end if
+    if word == "global" then node = _parse_stmt_global(start, tok) end if
+    if word == "return" then node = _parse_stmt_return(start, tok) end if
+    if word == "yield" then node = _parse_stmt_yield(start, tok) end if
+    if word == "defer" then node = _parse_stmt_defer(start, tok) end if
+    if _has_error() then return end if
+    _modern_semicolon()
+    return node
+  end if
+  if _modern_word("extern") then return _modern_extern(start) end if
+  if _modern_word("struct") or _modern_word("class") or _modern_word("binary") or _modern_word("abstract") or _modern_word("final") then
+    // 'struct' also names a contract; distinguish its declaration header.
+    if word != "struct" or (_tok_kind_id(_peek2()) == TK_IDENT and _tok_value(_peek3()) != "=" and _tok_kind_id(_peek3()) != TK_LPAREN) then return _modern_struct(start) end if
+  end if
+  if _modern_word("interface") then return _modern_interface(start) end if
+  if _modern_word("enum") and _tok_value(_peek3()) == "{" then return _modern_enum(start) end if
+  if _modern_word("checked") then
+    _advance()
+    _expect_value(TK_OP, "<")
+    if _has_error() then return end if
+    result = _parse_type_ref()
+    if _has_error() then return end if
+    _modern_require_type_close()
+    if _has_error() then return end if
+    return _modern_binding(start, result, 0)
+  end if
+  if _tok_kind_id(tok) == TK_IDENT and word == "asm" and (_tok_value(_peek2()) == "x64" or _tok_value(_peek2()) == "unsafe") then
+    expr = _parse_asm_expr()
+    if _has_error() then return end if
+    _modern_semicolon()
+    if _has_error() then return end if
+    return ExprStmt("ExprStmt", expr, start, _filename)
+  end if
+  declaration_end = _modern_type_end(_peek())
+  has_modifiers = _modern_word("inline") or _modern_word("async") or _modern_word("iterator") or _modern_word("synchronized") or (_modern_word("lazy") and _modern_lazy_modifier_ahead())
+  if has_modifiers or (declaration_end >= 0 and _tok_kind_id(declaration_end) == TK_IDENT) then
+    modifiers = []
+    if has_modifiers then modifiers = _modern_modifiers() end if
+    if _has_error() then return end if
+    result = _modern_contract()
+    if _has_error() then return end if
+    if _tok_kind_id(_peek2()) == TK_LPAREN then
+      name = _expect_kind(TK_IDENT)
+      if _has_error() then return end if
+      return _modern_function(start, modifiers, result, _tok_value(name))
+    end if
+    if len(modifiers) > 0 then _set_error("Function modifiers require a function declaration", start) return end if
+    return _modern_binding(start, result, 1)
+  end if
+  if _tok_kind_id(tok) == TK_IDENT or _modern_word("new") then return _modern_assignment(start) end if
+  _set_error("Unknown Modern statement: " + _tok_desc(tok), start)
+end function
+
+function _modern_match_ahead()
+  j = _peek() + 1
+  depth = 0
+  while _tok_kind_id(j) != TK_EOF
+    if _tok_kind_id(j) == TK_LPAREN then depth = depth + 1 end if
+    if _tok_kind_id(j) == TK_RPAREN then
+      depth = depth - 1
+      if depth == 0 then return _tok_value(j + 1) == "{" end if
+    end if
+    j = j + 1
+  end while
+  return false
+end function
+
+function _modern_switch(start)
+  _advance()
+  value = _modern_condition()
+  if _has_error() then return end if
+  _expect_value(TK_OP, "{")
+  if _has_error() then return end if
+  cases = []
+  default_body = []
+  while _match_value(TK_OP, "}") == false
+    if _match_kind(TK_SEMI) then continue end if
+    case_pos = _tok_pos(_peek())
+    if _match_value(TK_KW, "default") then
+      _expect_value(TK_OP, ":")
+      if _has_error() then return end if
+      default_body = _modern_body()
+      if _has_error() then return end if
+      continue
+    end if
+    _expect_value(TK_KW, "case")
+    if _has_error() then return end if
+    first = _parse_expr(0)
+    if _has_error() then return end if
+    kind = "values"
+    values = [first]
+    last = 0
+    if _match_value(TK_OP, "..=") then
+      kind = "range"
+      values = []
+      last = _parse_expr(0)
+      if _has_error() then return end if
+    else
+      while _match_kind(TK_COMMA)
+        if _tok_value(_peek()) == ":" then break end if
+        item = _parse_expr(0)
+        if _has_error() then return end if
+        values = values + [item]
+      end while
+    end if
+    _expect_value(TK_OP, ":")
+    if _has_error() then return end if
+    body = _modern_body()
+    if _has_error() then return end if
+    range_start = 0
+    if kind == "range" then range_start = first end if
+    cases = cases + [SwitchCase("SwitchCase", kind, values, range_start, last, body, case_pos, _filename)]
+  end while
+  return Switch("Switch", value, cases, default_body, start, _filename)
+end function
+
+function _modern_interface(start)
+  if _func_depth > 0 then _set_error("'interface' is only allowed at declaration scope", start) return end if
+  _advance()
+  name = _expect_kind(TK_IDENT)
+  if _has_error() then return end if
+  bases = []
+  if _match_value(TK_KW, "extends") then
+    while true
+      base = _parse_type_ref()
+      if _has_error() then return end if
+      if base[1] then _set_error("A base interface cannot be optional", start) return end if
+      bases = bases + [base[0]]
+      if _match_kind(TK_COMMA) == false then break end if
+    end while
+  end if
+  _expect_value(TK_OP, "{")
+  if _has_error() then return end if
+  methods = []
+  while _match_value(TK_OP, "}") == false
+    if _match_kind(TK_SEMI) then continue end if
+    mpos = _tok_pos(_peek())
+    result = _modern_contract()
+    if _has_error() then return end if
+    method_name = _expect_kind(TK_IDENT)
+    if _has_error() then return end if
+    method = _modern_function(mpos, [], result, _tok_value(method_name), true, true)
+    if _has_error() then return end if
+    methods = methods + [method]
+  end while
+  return InterfaceDef("InterfaceDef", _tok_value(name), methods, start, _filename, bases)
+end function
+
+function _modern_struct(start)
+  is_binary = _match_value(TK_KW, "binary")
+  class_modifier = ""
+  if _modern_word("abstract") or _modern_word("final") then class_modifier = _tok_value(_advance()) end if
+  kind_tok = _advance()
+  kind = _tok_value(kind_tok)
+  is_class = kind == "class"
+  if (kind != "class" and kind != "struct") or (class_modifier != "" and is_class == false) then
+    _set_error("Expected a struct or class declaration", _tok_pos(kind_tok))
+    return
+  end if
+  name_tok = _expect_kind(TK_IDENT)
+  if _has_error() then return end if
+  name = _tok_value(name_tok)
+  base = void
+  if is_class and _match_value(TK_KW, "extends") then
+    tref = _parse_type_ref()
+    if _has_error() then return end if
+    if tref[1] then _set_error("A base class cannot be optional", start) return end if
+    base = tref[0]
+  end if
+  interfaces = []
+  if _match_value(TK_KW, "implements") then
+    while true
+      iface = _parse_type_ref()
+      if _has_error() then return end if
+      if iface[1] then _set_error("An implemented interface cannot be optional", start) return end if
+      interfaces = interfaces + [iface[0]]
+      if _match_kind(TK_COMMA) == false then break end if
+    end while
+  end if
+  _expect_value(TK_OP, "{")
+  if _has_error() then return end if
+  fields = []
+  field_types = []
+  field_optionals = []
+  field_defaults = []
+  field_visibility = []
+  methods = []
+  method_visibility = []
+  overrides = []
+  abstract_methods = []
+  final_methods = []
+  while _match_value(TK_OP, "}") == false
+    if _match_kind(TK_SEMI) then continue end if
+    if _tok_kind_id(_peek()) == TK_EOF then _set_error("Type body is missing '}'", _tok_pos(_peek())) return end if
+    member_pos = _tok_pos(_peek())
+    modifiers = _modern_modifiers()
+    if _has_error() then return end if
+    visibility = "public"
+    visibility_seen = false
+    for each modifier in modifiers
+      if modifier == "public" or modifier == "private" or modifier == "protected" then
+        if visibility_seen then _set_error("Duplicate visibility modifier", member_pos) return end if
+        if is_class == false then _set_error("Visibility modifiers require a class", member_pos) return end if
+        visibility = modifier
+        visibility_seen = true
+      end if
+      if is_class == false and (modifier == "override" or modifier == "abstract" or modifier == "final") then _set_error("'" + modifier + "' is only valid in a class", member_pos) return end if
+    end for
+    result = _modern_contract()
+    if _has_error() then return end if
+    if _match_value(TK_KW, "operator") then
+      if visibility != "public" then _set_error("Operator methods must be public", member_pos) return end if
+      for each modifier in modifiers
+        if modifier != "inline" and modifier != "public" then _set_error("Invalid operator modifier", member_pos) return end if
+      end for
+      node = _modern_operator(member_pos, name, result, modifiers, methods)
+      if _has_error() then return end if
+      methods = methods + [node]
+      continue
+    end if
+    member_tok = _expect_kind(TK_IDENT)
+    if _has_error() then return end if
+    member_name = _tok_value(member_tok)
+    if _tok_kind_id(_peek()) == TK_LPAREN then
+      if s.startsWith(member_name, "__operator_") then _set_error("Method names beginning with '__operator_' are reserved", member_pos) return end if
+      is_override = _contains(modifiers, "override")
+      is_abstract = _contains(modifiers, "abstract")
+      is_final = _contains(modifiers, "final")
+      if is_abstract and (is_final or is_override) then _set_error("An abstract method cannot be final or override", member_pos) return end if
+      if _contains(modifiers, "static") and (is_override or is_abstract) then _set_error("A static method cannot be abstract or override an instance method", member_pos) return end if
+      node = _modern_function(member_pos, modifiers, result, member_name, true)
+      if _has_error() then return end if
+      methods = methods + [node]
+      method_visibility = method_visibility + [[member_name, visibility]]
+      if is_override then overrides = overrides + [member_name] end if
+      if is_abstract then abstract_methods = abstract_methods + [member_name] end if
+      if is_final then final_methods = final_methods + [member_name] end if
+    else
+      for each modifier in modifiers
+        if modifier != "public" and modifier != "private" and modifier != "protected" then _set_error("Invalid field modifier '" + modifier + "'", member_pos) return end if
+      end for
+      default_value = void
+      if _match_value(TK_OP, "=") then
+        default_value = _parse_expr(0)
+        if _has_error() then return end if
+      end if
+      _modern_semicolon()
+      if _has_error() then return end if
+      fields = fields + [member_name]
+      field_types = field_types + [result[0]]
+      field_optionals = field_optionals + [result[1]]
+      field_defaults = field_defaults + [default_value]
+      field_visibility = field_visibility + [visibility]
+    end if
+  end while
+  return StructDef("StructDef", name, fields, methods, field_types, field_optionals, field_defaults, interfaces, [], start, _filename, base, is_class, overrides, [], class_modifier == "abstract", class_modifier == "final", field_visibility, method_visibility, abstract_methods, final_methods, [], [], "", -1, -1, is_binary)
+end function
+
+function _modern_operator(start, owner, result, modifiers, methods)
+  global _func_depth
+  op_tok = _advance()
+  op_symbol = _tok_value(op_tok)
+  if _tok_kind_id(op_tok) != TK_OP and op_symbol != "not" then _set_error("Expected a supported operator", _tok_pos(op_tok)) return end if
+  if op_symbol == "not" and _source[_tok_pos(op_tok)] != "!" then _set_error("Use '!' for the Modern not operator", _tok_pos(op_tok)) return end if
+  _expect_kind(TK_LPAREN)
+  if _has_error() then return end if
+  parsed = _modern_parameters()
+  if _has_error() then return end if
+  base_name = operator_method_name(op_symbol, len(parsed.names))
+  if base_name == "" then _set_error("Operator '" + op_symbol + "' does not support " + len(parsed.names) + " operand(s)", start) return end if
+  if parsed.variadic_index >= 0 then _set_error("Operator parameters cannot be variadic or have default values", start) return end if
+  for i = 0 to len(parsed.names) - 1
+    if typeof(parsed.types[i]) != "string" or parsed.optionals[i] then _set_error("Every operator operand requires a non-optional type", start) return end if
+    if typeof(parsed.defaults[i]) != "void" then _set_error("Operator parameters cannot be variadic or have default values", start) return end if
+  end for
+  first_type = parsed.types[0]
+  dot = s.lastIndexOf(first_type, ".")
+  if dot >= 0 then first_type = s.substr(first_type, dot + 1, len(first_type) - dot - 1) end if
+  if first_type != owner then _set_error("The first operator operand must have the owning struct type '" + owner + "'", start) return end if
+  if typeof(result[0]) != "string" or result[1] then _set_error("Operator declarations require an explicit non-optional return type", start) return end if
+  result_name = s.toLowerAscii(result[0])
+  if result_name == "void" then _set_error("Operator return types cannot be void", start) return end if
+  if (op_symbol == "==" or op_symbol == "!=" or op_symbol == "<" or op_symbol == "<=" or op_symbol == ">" or op_symbol == ">=" or op_symbol == "not") and result_name != "bool" and result_name != "boolean" then _set_error("Operator '" + op_symbol + "' must return bool", start) return end if
+  count = 0
+  for each existing in methods
+    if s.startsWith(existing.name, base_name + "__overload_") then
+      count = count + 1
+      same = len(existing.param_types) == len(parsed.types)
+      if same then
+        for i = 0 to len(parsed.types) - 1
+          if existing.param_types[i] != parsed.types[i] then same = false break end if
+        end for
+      end if
+      if same then _set_error("Duplicate operator '" + op_symbol + "' signature", start) return end if
+    end if
+  end for
+  _func_depth = _func_depth + 1
+  body = _modern_body()
+  _func_depth = _func_depth - 1
+  if _has_error() then return end if
+  return _new_function_node(base_name + "__overload_" + count, parsed.names, body, true, _contains(modifiers, "inline"), false, parsed.types, parsed.optionals, parsed.defaults, -1, result[0], false, false, false, start, _filename)
+end function
+
+function _modern_enum(start)
+  _advance()
+  name = _expect_kind(TK_IDENT)
+  if _has_error() then return end if
+  _expect_value(TK_OP, "{")
+  if _has_error() then return end if
+  variants = []
+  values = []
+  while _match_kind(TK_SEMI)
+  end while
+  if _match_value(TK_OP, "}") == false then
+    while true
+      variant = _expect_kind(TK_IDENT)
+      if _has_error() then return end if
+      value = void
+      if _match_value(TK_OP, "=") then
+        value = _parse_expr(0)
+        if _has_error() then return end if
+      end if
+      variants = variants + [_tok_value(variant)]
+      values = values + [value]
+      while _match_kind(TK_SEMI)
+      end while
+      if _match_value(TK_OP, "}") then break end if
+      _expect_kind(TK_COMMA)
+      if _has_error() then return end if
+      while _match_kind(TK_SEMI)
+      end while
+      if _match_value(TK_OP, "}") then break end if
+    end while
+  end if
+  return EnumDef("EnumDef", _tok_value(name), variants, values, start, _filename)
+end function
+
+function _modern_abi_type()
+  tok = _advance()
+  if _tok_kind_id(tok) != TK_IDENT and _tok_kind_id(tok) != TK_KW then _set_error("Expected ABI type name", _tok_pos(tok)) return end if
+  return _tok_value(tok)
+end function
+
+function _modern_extern(start)
+  if _func_depth > 0 then _set_error("'extern' is only allowed at top-level / inside namespace", start) return end if
+  _advance()
+  if _match_value(TK_KW, "struct") then
+    name = _expect_kind(TK_IDENT)
+    if _has_error() then return end if
+    _expect_value(TK_OP, "{")
+    if _has_error() then return end if
+    fields = []
+    types = []
+    while _match_value(TK_OP, "}") == false
+      if _match_kind(TK_SEMI) then continue end if
+      field_type = _modern_abi_type()
+      if _has_error() then return end if
+      field_name = _expect_kind(TK_IDENT)
+      if _has_error() then return end if
+      _modern_semicolon()
+      if _has_error() then return end if
+      fields = fields + [_tok_value(field_name)]
+      types = types + [field_type]
+    end while
+    return StructDef("StructDef", _tok_value(name), fields, [], [], [], [], [], types, start, _filename, void, false, [], [], false, false, [], [], [], [], [], [], "", -1, -1, false)
+  end if
+  result = _modern_abi_type()
+  if _has_error() then return end if
+  name = _expect_kind(TK_IDENT)
+  if _has_error() then return end if
+  _expect_kind(TK_LPAREN)
+  if _has_error() then return end if
+  params = []
+  if _match_kind(TK_RPAREN) == false then
+    while true
+      is_out = _match_value(TK_KW, "out")
+      ty = _modern_abi_type()
+      if _has_error() then return end if
+      parameter_name = 0
+      if _tok_kind_id(_peek()) == TK_IDENT then parameter_name = _tok_value(_advance()) end if
+      params = params + [ExternParam("ExternParam", parameter_name, ty, is_out)]
+      if _match_kind(TK_COMMA) then
+        if _match_kind(TK_RPAREN) then break end if
+        continue
+      end if
+      _expect_kind(TK_RPAREN)
+      if _has_error() then return end if
+      break
+    end while
+  end if
+  _expect_value(TK_KW, "from")
+  if _has_error() then return end if
+  dll_tok = _expect_kind(TK_STRING)
+  if _has_error() then return end if
+  dll = _decode_string_token(dll_tok)
+  if _has_error() then return end if
+  op_symbol = 0
+  if _match_value(TK_KW, "symbol") then
+    symbol_tok = _expect_kind(TK_STRING)
+    if _has_error() then return end if
+    op_symbol = _decode_string_token(symbol_tok)
+    if _has_error() then return end if
+  end if
+  _modern_semicolon()
+  if _has_error() then return end if
+  return ExternFunctionDef("ExternFunctionDef", _tok_value(name), params, dll, op_symbol, result, start, _filename)
+end function
+
+function _modern_parse_asm()
+  start = _tok_pos(_advance())
+  unsafe = false
+  if _tok_value(_peek()) == "unsafe" then _advance() unsafe = true end if
+  arch = _expect_kind(TK_IDENT)
+  if _has_error() then return end if
+  if _tok_value(arch) != "x64" then _set_error("Inline asm currently supports x64 only", _tok_pos(arch)) return end if
+  result = ["void", false]
+  if _match_value(TK_OP, "<") then
+    result = _parse_type_ref()
+    if _has_error() then return end if
+    _modern_require_type_close()
+    if _has_error() then return end if
+  end if
+  _expect_kind(TK_LPAREN)
+  if _has_error() then return end if
+  args = []
+  names = []
+  types = []
+  optionals = []
+  modes = []
+  if _match_kind(TK_RPAREN) == false then
+    while true
+      mode = _advance()
+      mode_name = _tok_value(mode)
+      if mode_name != "in" and mode_name != "inout" and mode_name != "scratch" then _set_error("asm operand expects 'in', 'inout' or 'scratch'", _tok_pos(mode)) return end if
+      tref = _parse_type_ref()
+      if _has_error() then return end if
+      name_tok = _expect_kind(TK_IDENT)
+      if _has_error() then return end if
+      name = _tok_value(name_tok)
+      if name == "result" or _contains(names, name) then _set_error("duplicate or reserved asm operand name", _tok_pos(name_tok)) return end if
+      if mode_name == "scratch" and ((tref[0] != "int" and tref[0] != "bool" and tref[0] != "float") or tref[1]) then _set_error("asm scratch operands require int, bool or float", _tok_pos(name_tok)) return end if
+      if mode_name == "scratch" then
+        args = args + [t.ast_leaf_new("Int", 0, _tok_pos(name_tok), _filename)]
+      else
+        args = args + [t.ast_leaf_new("Var", name, _tok_pos(name_tok), _filename)]
+      end if
+      names = names + [name]
+      types = types + [tref[0]]
+      optionals = optionals + [tref[1]]
+      modes = modes + [mode_name]
+      if _match_kind(TK_RPAREN) then break end if
+      _expect_kind(TK_COMMA)
+      if _has_error() then return end if
+    end while
+  end if
+  _expect_value(TK_OP, "{")
+  if _has_error() then return end if
+  instructions = []
+  while _match_value(TK_OP, "}") == false
+    op = _advance()
+    if _tok_kind_id(op) != TK_IDENT and _tok_kind_id(op) != TK_KW then _set_error("Expected asm instruction", _tok_pos(op)) return end if
+    if _isIdentStart(_source[_tok_pos(op)]) == false then _set_error("asm instructions use mnemonic names, not expression operators", _tok_pos(op)) return end if
+    operands = []
+    while _tok_kind_id(_peek()) != TK_SEMI
+      parts = ""
+      while _tok_kind_id(_peek()) != TK_COMMA and _tok_kind_id(_peek()) != TK_SEMI
+        if _tok_kind_id(_peek()) == TK_EOF or _tok_value(_peek()) == "}" then _set_error("asm instruction requires ';'", _tok_pos(_peek())) return end if
+        parts = parts + _tok_value(_advance())
+      end while
+      if parts == "" then _set_error("empty asm operand", _tok_pos(_peek())) return end if
+      operands = operands + [parts]
+      if _match_kind(TK_COMMA) == false then break end if
+      if _tok_kind_id(_peek()) == TK_SEMI then _set_error("empty asm operand", _tok_pos(_peek())) return end if
+    end while
+    _modern_semicolon()
+    if _has_error() then return end if
+    if len(operands) > 2 then _set_error("asm instructions support at most two operands", _tok_pos(op)) return end if
+    instructions = instructions + [[_tok_value(op), operands]]
+  end while
+  return AsmExpr("AsmExpr", args, names, types, optionals, modes, result[0], result[1], instructions, unsafe, start, _filename)
+end function
+
+function _modern_option_parts(argument, filename, pos)
+  eq = s.indexOf(argument, "=", 0)
+  if typeof(eq) != "int" or eq <= 0 or eq + 1 >= len(argument) then return ParseError("#option expects bool|int|string NAME = expression", pos, filename) end if
+  left = s.trim(_substr(argument, 0, eq))
+  i = 0
+  while i < len(left) and left[i] != " " and left[i] != "\t"
+    i = i + 1
+  end while
+  ty = _substr(left, 0, i)
+  name = s.trim(_substr(left, i, len(left) - i))
+  value = s.trim(_substr(argument, eq + 1, len(argument) - eq - 1))
+  if (ty != "bool" and ty != "int" and ty != "string") or _compile_valid_name(name) == false or value == "" then return ParseError("#option expects bool|int|string NAME = expression", pos, filename) end if
+  return [name, ty, value]
+end function
+
+function parse_modern_program_tokens(source, filename, tokens, collect_errors = false, max_errors = 50)
+  global _modern_mode, _seen_nonpackage_toplevel_stmt, _i
+  if typeof(tokens) == "struct" and typeof(try(tokens.message)) == "string" then
+    tokens.filename = filename
+    if collect_errors then return ParseKeepResult([], [tokens]) end if
+    return tokens
+  end if
+  limit = max_errors
+  if typeof(limit) != "int" or limit <= 0 then limit = 50 end if
+  _reset(tokens, source, filename, collect_errors, limit)
+  _modern_mode = true
+  chunks = []
+  tail = []
+  while _tok_kind_id(_peek()) != TK_EOF
+    if _match_kind(TK_SEMI) then continue end if
+    before = _i
+    stmt = _modern_statement()
+    if _has_error() then
+      if collect_errors == false then
+        _modern_mode = false
+        return _last_error
+      end if
+      _record_error(_last_error)
+      _clear_error()
+      _modern_sync()
+      if _i == before or _tok_value(_peek()) == "}" then _advance() end if
+      if len(_errors) >= limit then break end if
+    else
+      app = _chunked_push(chunks, tail, stmt, 128)
+      chunks = app[0]
+      tail = app[1]
+      if stmt.node_kind != "NamespaceDecl" then _seen_nonpackage_toplevel_stmt = true end if
+    end if
+  end while
+  _modern_mode = false
+  program = _chunked_finish(chunks, tail)
+  if collect_errors then return ParseKeepResult(program, _errors) end if
+  return program
+end function
+
+/// Report constructor syntax requiring validation before optimization.
+function has_modern_constructors()
+  return _modern_constructor_syntax_seen
 end function

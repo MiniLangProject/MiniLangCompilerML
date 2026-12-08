@@ -117,6 +117,13 @@ object pipeline are outside this mode.
 
 ## Build the compiler from source
 
+The development sources also support [MiniLang Modern (`.ml2`)](docs/ML2.md):
+braces, mandatory semicolons, type-first functions and `&&`/`||`/`!`, with the
+same MiniLang semantics as Classic `.ml`. Both dialects can import each other.
+`--syntax auto|classic|modern` optionally overrides the entry file. This feature
+is unreleased; build from source before compiling
+[examples/hello.ml2](examples/hello.ml2).
+
 A fresh checkout needs a bootstrap compiler. Put
 [MiniLangCompilerPy](https://github.com/MiniLangProject/MiniLangCompilerPy)
 beside this repository or pass an existing native compiler to the build script.
