@@ -2,6 +2,20 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.23 - 2026-12-09
+
+- Dispatch user-defined methods named `Status`, `Stop`, `Close` and the other
+  native Thread methods through their actual receiver type, including generated
+  semantic adapters for imported DLLs/SOs. Check Thread signatures only after
+  identifying a native Thread receiver.
+- Preserve exactly-once, left-to-right evaluation and GC roots while falling
+  back to ordinary member dispatch. Retain named/default arguments for known
+  user types and the existing Thread lifecycle and timeout checks.
+- Add source and source-free cross-compiler regressions covering all ten names,
+  application-defined types, mixed Thread/user receivers and invalid receivers.
+  Linux execution and Windows cross-compilation are reported separately in the
+  [1.3.23 release notes](RELEASE_NOTES_1.3.23.md).
+
 ## 1.3.22 - 2026-12-09
 
 - Build full-runtime Windows/Linux libraries with normal MiniLang function

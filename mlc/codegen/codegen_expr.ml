@@ -7096,10 +7096,10 @@ function _emit_method_candidate_search(state, candidates, first, last, fid, fail
   return state
 end function
 /// @internal
-function _emit_expr_call(state, expr)
+function _emit_expr_call(state, expr, skip_thread_method = false)
   // Keep callsite line current so runtime-created errors carry correct origin.
   state = core.emit_dbg_line(state, expr)
-  state.call_total_count = state.call_total_count + 1
+  if not skip_thread_method then state.call_total_count = state.call_total_count + 1 end if
   cal = try(expr.callee)
   if t.ast_is_node(cal) == false then cal = try(expr.func) end if
   args = try(expr.args)
@@ -7321,7 +7321,7 @@ function _emit_expr_call(state, expr)
 
   // Native Thread object methods. They intentionally share member-call syntax
   // with user structs, but dispatch through the reserved OBJ_THREAD header.
-  if t.ast_kind(cal) == "Member" and member_runtime then
+  if t.ast_kind(cal) == "Member" and member_runtime and not skip_thread_method then
     mname_th = _coerce_name(try(cal.name))
     if mname_th == "" then mname_th = _coerce_name(try(cal.field)) end if
     helper_th = ""
@@ -7347,26 +7347,18 @@ function _emit_expr_call(state, expr)
     end if
     if mname_th == "Result" then helper_th = "fn_thread_result" end if
     if mname_th == "Close" then helper_th = "fn_thread_close" end if
-    if helper_th != "" then
+    tgt_th = try(cal.target)
+    if t.ast_is_node(tgt_th) == false then tgt_th = try(cal.obj) end if
+    known_type_th = _opt_expr_known_type(state, tgt_th)
+    // Concrete user types retain normal named/default argument normalization.
+    if helper_th != "" and not s.startsWith(known_type_th, "struct:") then
       arg_names_th = try(expr.arg_names)
+      named_th = false
       if typeof(arg_names_th) == "array" and len(arg_names_th) > 0 then
         for ani_th = 0 to len(arg_names_th) - 1
-          if typeof(arg_names_th[ani_th]) == "string" then
-            state.diagnostics = state.diagnostics + ["Thread." + mname_th + " does not accept named arguments"]
-            state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
-            return state
-          end if
+          if typeof(arg_names_th[ani_th]) == "string" then named_th = true end if
         end for
       end if
-      if nargs < min_args_th or nargs > max_args_th then
-        allowed_th = "" + min_args_th
-        if max_args_th != min_args_th then allowed_th = allowed_th + " or " + max_args_th end if
-        state.diagnostics = state.diagnostics + ["Thread." + mname_th + " expects " + allowed_th + " arguments, got " + nargs]
-        state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
-        return state
-      end if
-      tgt_th = try(cal.target)
-      if t.ast_is_node(tgt_th) == false then tgt_th = try(cal.obj) end if
       total_th = nargs + 1
       base_th = core.alloc_expr_temps(state, total_th * 8)
       state = cg_emit_expr(state, tgt_th)
@@ -7379,53 +7371,77 @@ function _emit_expr_call(state, expr)
       end if
 
       fid_th = _next_lid(state)
-      l_fail_th = "thread_method_fail_" + fid_th
+      l_fallback_th = "thread_method_fallback_" + fid_th
       l_bad_timeout_th = "thread_method_bad_timeout_" + fid_th
       l_done_th = "thread_method_done_" + fid_th
       state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", base_th)
       state.asm = a.mov_r64_r64(state.asm, "r11", "rcx")
       state.asm = a.and_r64_imm(state.asm, "r11", 7)
       state.asm = a.cmp_r64_imm(state.asm, "r11", c.TAG_PTR)
-      state.asm = a.jcc(state.asm, "ne", l_fail_th)
+      state.asm = a.jcc(state.asm, "ne", l_fallback_th)
+      state.asm = a.test_r64_r64(state.asm, "rcx", "rcx")
+      state.asm = a.jcc(state.asm, "e", l_fallback_th)
       state.asm = a.mov_r32_membase_disp(state.asm, "r11d", "rcx", 0)
       state.asm = a.cmp_r32_imm(state.asm, "r11d", c.OBJ_THREAD)
-      state.asm = a.jcc(state.asm, "ne", l_fail_th)
+      state.asm = a.jcc(state.asm, "ne", l_fallback_th)
 
-      if mname_th == "Start" then
-        if nargs == 1 then
-          state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", base_th + 8)
-          state.asm = a.mov_r32_imm32(state.asm, "r8d", 1)
-        else
-          state.asm = a.mov_r64_imm64(state.asm, "rdx", t.enc_void())
-          state.asm = a.xor_r32_r32(state.asm, "r8d", "r8d")
+      // A member's spelling does not establish its receiver type. Enforce
+      // Thread's signature only after the runtime header proves OBJ_THREAD.
+      valid_arity_th = nargs >= min_args_th and nargs <= max_args_th
+      if named_th then
+        state = _emit_make_error_const(state, c.ERR_CALL_NOT_CALLABLE, "Thread." + mname_th + " does not accept named arguments")
+      else if not valid_arity_th then
+        allowed_th = "" + min_args_th
+        if max_args_th != min_args_th then allowed_th = allowed_th + " or " + max_args_th end if
+        state = _emit_make_error_const(state, c.ERR_CALL_NOT_CALLABLE, "Thread." + mname_th + " expects " + allowed_th + " arguments, got " + nargs)
+      else
+        if mname_th == "Start" then
+          if nargs == 1 then
+            state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", base_th + 8)
+            state.asm = a.mov_r32_imm32(state.asm, "r8d", 1)
+          else
+            state.asm = a.mov_r64_imm64(state.asm, "rdx", t.enc_void())
+            state.asm = a.xor_r32_r32(state.asm, "r8d", "r8d")
+          end if
         end if
-      end if
-      if mname_th == "SetLogicalId" then
-        state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", base_th + 8)
-      end if
-      if mname_th == "Join" then
-        if nargs == 1 then
+        if mname_th == "SetLogicalId" then
           state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", base_th + 8)
-          state.asm = a.mov_r64_r64(state.asm, "r11", "rdx")
-          state.asm = a.and_r64_imm(state.asm, "r11", 7)
-          state.asm = a.cmp_r64_imm(state.asm, "r11", c.TAG_INT)
-          state.asm = a.jcc(state.asm, "ne", l_bad_timeout_th)
-          state.asm = a.sar_r64_imm8(state.asm, "rdx", 3)
-          state.asm = a.cmp_r64_imm(state.asm, "rdx", 0)
-          state.asm = a.jcc(state.asm, "l", l_bad_timeout_th)
-          state.asm = a.cmp_r64_imm(state.asm, "rdx", 0x7FFFFFFF)
-          state.asm = a.jcc(state.asm, "g", l_bad_timeout_th)
-        else
-          state.asm = a.mov_r32_imm32(state.asm, "edx", 0xFFFFFFFF)
         end if
+        if mname_th == "Join" then
+          if nargs == 1 then
+            state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", base_th + 8)
+            state.asm = a.mov_r64_r64(state.asm, "r11", "rdx")
+            state.asm = a.and_r64_imm(state.asm, "r11", 7)
+            state.asm = a.cmp_r64_imm(state.asm, "r11", c.TAG_INT)
+            state.asm = a.jcc(state.asm, "ne", l_bad_timeout_th)
+            state.asm = a.sar_r64_imm8(state.asm, "rdx", 3)
+            state.asm = a.cmp_r64_imm(state.asm, "rdx", 0)
+            state.asm = a.jcc(state.asm, "l", l_bad_timeout_th)
+            state.asm = a.cmp_r64_imm(state.asm, "rdx", 0x7FFFFFFF)
+            state.asm = a.jcc(state.asm, "g", l_bad_timeout_th)
+          else
+            state.asm = a.mov_r32_imm32(state.asm, "edx", 0xFFFFFFFF)
+          end if
+        end if
+        state.asm = a.call(state.asm, helper_th)
       end if
-      state.asm = a.call(state.asm, helper_th)
       state.asm = a.jmp(state.asm, l_done_th)
       state.asm = a.mark(state.asm, l_bad_timeout_th)
       state = _emit_make_error_const(state, c.ERR_CALL_NOT_CALLABLE, "Thread.Join timeout must be an integer in range 0..2147483647")
       state.asm = a.jmp(state.asm, l_done_th)
-      state.asm = a.mark(state.asm, l_fail_th)
-      state = _emit_make_error_const(state, c.ERR_METHOD_NOT_FOUND, "No matching Thread method '" + mname_th + "' for receiver")
+      state.asm = a.mark(state.asm, l_fallback_th)
+      // Reuse ordinary user/native-member dispatch without evaluating the
+      // receiver or arguments twice. These slots remain published GC roots.
+      receiver_th = ml.DeferredCapture("DeferredCapture", base_th, t.ast_pos(cal), t.ast_filename(cal))
+      fallback_args_th = []
+      if nargs > 0 then
+        for ai_th = 0 to nargs - 1
+          fallback_args_th = fallback_args_th + [ml.DeferredCapture("DeferredCapture", base_th + (ai_th + 1) * 8, t.ast_pos(expr), t.ast_filename(expr))]
+        end for
+      end if
+      fallback_member_th = ml.Member("Member", receiver_th, mname_th, t.ast_pos(cal), t.ast_filename(cal))
+      fallback_call_th = ml.Call("Call", fallback_member_th, fallback_args_th, arg_names_th, t.ast_pos(expr), t.ast_filename(expr))
+      state = _emit_expr_call(state, fallback_call_th, true)
       state.asm = a.mark(state.asm, l_done_th)
       state = _emit_auto_errprop(state)
       state = core.free_expr_temps(state, total_th * 8)
