@@ -222,12 +222,14 @@ function prepare_program(program, input_path, target)
   native_lib = "libc.so.6"
   native_copy_lib = native_lib
   native_copy = "memmove"
+  native_copy_result = "ptr"
   if target == "windows-x64" then
     native_lib = "msvcrt.dll"
     native_copy_lib = "kernel32.dll"
     native_copy = "RtlMoveMemory"
+    native_copy_result = "void"
   end if
-  prefix = "extern function __ml_lib_memmove(destination as ptr, source as ptr, count as u64) from \"" + native_copy_lib + "\" symbol \"" + native_copy + "\" returns ptr\n"
+  prefix = "extern function __ml_lib_memmove(destination as ptr, source as ptr, count as u64) from \"" + native_copy_lib + "\" symbol \"" + native_copy + "\" returns " + native_copy_result + "\n"
   prefix = prefix + "extern function __ml_lib_strlen(value as ptr) from \"" + native_lib + "\" symbol \"strlen\" returns u64\n"
   generated = parser.parse_program(prefix + support.source_text() + "\n" + s.join(dispatch, "\n"), "<native-library-support>")
   if typeof(generated) != "array" then

@@ -52,6 +52,18 @@ end function
 /// Operate on portable AST data, so compact arena nodes remain untouched.
 function _canonical(value, filename)
   if typeof(value) != "array" then return value end if
+  // The items array is a payload, not another tagged record. In particular,
+  // ordinary names such as ["node", "x", "y"] must not become an AST node.
+  if len(value) == 2 and value[0] == "array" then
+    items = value[1]
+    result = array(len(items))
+    if len(items) > 0 then
+      for i = 0 to len(items) - 1
+        result[i] = _canonical(items[i], filename)
+      end for
+    end if
+    return ["array", result]
+  end if
   if len(value) == 3 and value[0] == "node" then
     fields = value[2]
     result = array(len(fields))
@@ -146,6 +158,21 @@ end function
 /// The real native parser applies these later, during language lowering.
 function _source_contracts(value, in_interface = false)
   if typeof(value) != "array" then return value end if
+  // Traverse each array element in its own record context. Interpreting the
+  // payload container as a node corrupts three-parameter/field name lists
+  // beginning with "node" and can also rewrite their content identities.
+  if len(value) == 2 and value[0] == "array" then
+    items = value[1]
+    result = array(len(items))
+    if len(items) > 0 then
+      for i = 0 to len(items) - 1
+        child = try(_source_contracts(items[i], in_interface))
+        if typeof(child) == "error" then return child end if
+        result[i] = child
+      end for
+    end if
+    return ["array", result]
+  end if
   if len(value) == 3 and value[0] == "node" then
     kind = value[1]
     fields = value[2]

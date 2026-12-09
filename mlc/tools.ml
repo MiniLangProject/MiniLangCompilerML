@@ -41,7 +41,7 @@ end function
 #if TARGET_OS == "windows"
 /// Provide the copy native bytes compiler utility operation.
 /// @internal
-extern function _copy_native_bytes(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function _copy_native_bytes(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
 #else
 /// Provide the copy native bytes compiler utility operation.
 /// @internal

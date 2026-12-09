@@ -2,6 +2,20 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.24 - 2026-12-09
+
+- Declare Windows `RtlMoveMemory` as returning `void` in generated library
+  support and native compiler utilities. Retain Linux `memmove`'s pointer
+  return, so correct application extern declarations no longer conflict.
+- Preserve ordinary field and parameter name arrays in the self-hosted
+  compiler's native metadata traversal. Names such as `node`, `x`, `y` must
+  remain data when computing content identities and declaration contracts.
+- Add focused source-free regressions for platform copy signatures and
+  tag-shaped names, covering both compiler directions on Linux and Windows.
+  Linux execution, Windows cross-compilation and the observed mixed-compiler
+  source-identity limitation are distinguished in the
+  [1.3.24 release notes](RELEASE_NOTES_1.3.24.md).
+
 ## 1.3.23 - 2026-12-09
 
 - Dispatch user-defined methods named `Status`, `Stop`, `Close` and the other

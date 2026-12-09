@@ -8,7 +8,12 @@ This compiler is written in MiniLang and compiles Classic `.ml` and Modern `.ml2
 itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniLangCompilerPy)
 provides the bootstrap implementation and a second code-generation path.
 
-Source version 1.3.23 fixes user-defined member names that overlap native
+Source version 1.3.24 corrects Windows copy signatures used by DLL support and
+preserves ordinary field and parameter names in compiled-module metadata.
+See the [1.3.24 release notes](RELEASE_NOTES_1.3.24.md) for the focused
+source-free checks and compatibility scope.
+
+Version 1.3.23 fixes user-defined member names that overlap native
 Thread methods, including `Status`, `Stop` and `Close` in imported DLLs/SOs.
 See the [1.3.23 release notes](RELEASE_NOTES_1.3.23.md) for the correction and
 the source-free compiler interoperability checks.
