@@ -307,6 +307,12 @@ struct CgState
   /// Validated field stores keyed by member name, and constructors by arity.
   field_write_contracts,
   indirect_struct_contracts,
+  /// Whether this image is a loadable library with a returning initialization entry.
+  library_mode,
+  /// Native export records: public symbol, generated text label, code size.
+  library_exports,
+  /// Source and ABI metadata retained for native wrappers and the C header.
+  library_specs,
 end struct
 
 /// Compatibility lookup records used where older compiler images pass arrays.
@@ -769,8 +775,12 @@ function cg_core_new(source, filename, import_aliases, extern_sigs, extern_struc
   false,
   void,
   void,
-  void
+  void,
+  false,
+  [],
+  []
   )
+  cg.library_mode = mem._heap_cfg_get_bool(cg, "library_mode", false)
   cg = _seed_rdata(cg)
   cg = _seed_data(cg)
   cg = _add_extern_imports(cg)

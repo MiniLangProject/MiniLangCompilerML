@@ -831,7 +831,25 @@ function _emit_native_callback_wndproc(state, fn_qn)
   state.asm = a.push_reg(state.asm, "r13")
   state.asm = a.push_reg(state.asm, "r14")
   state.asm = a.push_reg(state.asm, "r15")
-  state.asm = a.sub_rsp_imm8(state.asm, 40)
+  if state.library_mode then
+    state.asm = a.sub_rsp_imm32(state.asm, 296)
+    callback_args = ["rcx", "rdx", "r8", "r9"]
+    for callback_i = 0 to 3
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 32 + callback_i * 8, callback_args[callback_i])
+    end for
+    for callback_xmm = 6 to 15
+      state.asm = a.movdqu_membase_disp_xmm(state.asm, "rsp", 128 + (callback_xmm - 6) * 16, "xmm" + callback_xmm)
+    end for
+    state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 64)
+    state.asm = a.call(state.asm, "ml_library_enter")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "ne", cb_lbl + "_enter_failed")
+    for callback_i = 0 to 3
+      state.asm = a.mov_r64_membase_disp(state.asm, callback_args[callback_i], "rsp", 32 + callback_i * 8)
+    end for
+  else
+    state.asm = a.sub_rsp_imm8(state.asm, 40)
+  end if
 
   // Convert WNDPROC(HWND, UINT, WPARAM, LPARAM) to MiniLang int values.
   state.asm = a.shl_r64_imm8(state.asm, "rcx", 3)
@@ -848,7 +866,20 @@ function _emit_native_callback_wndproc(state, fn_qn)
   state = _emit_native_callback_ret_lresult(state, ret_zero_lbl, ret_done_lbl)
 
   state.asm = a.mark(state.asm, ret_done_lbl)
-  state.asm = a.add_rsp_imm8(state.asm, 40)
+  if state.library_mode then
+    state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 64)
+    state.asm = a.call(state.asm, "ml_library_leave")
+    state.asm = a.jmp(state.asm, cb_lbl + "_restore")
+    state.asm = a.mark(state.asm, cb_lbl + "_enter_failed")
+    state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+    state.asm = a.mark(state.asm, cb_lbl + "_restore")
+    for callback_xmm = 6 to 15
+      state.asm = a.movdqu_xmm_membase_disp(state.asm, "xmm" + callback_xmm, "rsp", 128 + (callback_xmm - 6) * 16)
+    end for
+    state.asm = a.add_rsp_imm32(state.asm, 296)
+  else
+    state.asm = a.add_rsp_imm8(state.asm, 40)
+  end if
   state.asm = a.pop_reg(state.asm, "r15")
   state.asm = a.pop_reg(state.asm, "r14")
   state.asm = a.pop_reg(state.asm, "r13")
@@ -2875,6 +2906,13 @@ function _emit_expr_type_guard(state, expr, failure = "")
   primitive = canonical == "int" or canonical == "float" or canonical == "bool" or canonical == "string" or canonical == "array" or canonical == "bytes" or canonical == "function" or canonical == "struct" or canonical == "enum" or canonical == "error" or canonical == "thread" or canonical == "void" or canonical == "unknown"
   if array_code != 0 then
     state = _emit_typed_array_test(state, loaded, array_code)
+  else if canonical == "__ml_native_number" and state.library_mode then
+    numeric_done = "library_numeric_guard_" + lid
+    state = _emit_typeof_literal_check(state, loaded, "int")
+    state.asm = a.cmp_rax_imm8(state.asm, t.enc_bool(true))
+    state.asm = a.jcc(state.asm, "e", numeric_done)
+    state = _emit_typeof_literal_check(state, loaded, "float")
+    state.asm = a.mark(state.asm, numeric_done)
   else if expr.binding_write != 0 and primitive then
     if canonical == "error" or canonical == "unknown" then
       state = cg_emit_expr(state, loaded)
@@ -2983,6 +3021,25 @@ function _emit_expr_is_type(state, expr)
   if typeof(expr.negated) == "bool" and expr.negated then neg = true end if
   array_code = ml.typed_array_code(ty_raw)
   if array_code != 0 then return _emit_typed_array_test(state, expr.expr, array_code, neg) end if
+  if state.library_mode and (ty_raw == "int" or ty_raw == "float" or ty_raw == "__ml_native_number") then
+    off = core.alloc_expr_temps(state, 8)
+    state = cg_emit_expr(state, expr.expr)
+    state.asm = a.mov_rsp_disp32_rax(state.asm, off)
+    loaded = ml.DeferredCapture("DeferredCapture", off, -1, "")
+    if ty_raw == "__ml_native_number" then
+      numeric_done = "library_is_number_" + _next_lid(state)
+      state = _emit_typeof_literal_check(state, loaded, "int")
+      state.asm = a.cmp_rax_imm8(state.asm, t.enc_bool(true))
+      state.asm = a.jcc(state.asm, "e", numeric_done)
+      state = _emit_typeof_literal_check(state, loaded, "float")
+      state.asm = a.mark(state.asm, numeric_done)
+    else
+      state = _emit_typeof_literal_check(state, loaded, ty_raw)
+    end if
+    state = core.free_expr_temps(state, 8)
+    if neg then state.asm = a.xor_r64_imm8(state.asm, "rax", 8) end if
+    return state
+  end if
 
   ty_q = ty_raw
   if s.contains(ty_q, ".") then
@@ -11888,7 +11945,7 @@ function _emit_auto_errprop(state)
     for cleanup_i = 1 to sync_cleanup_depth
       state.asm = a.call(state.asm, "fn_sync_leave")
     end for
-    if state.in_function and typeof(state.func_ret_label) == "string" and state.func_ret_label != "" then
+    if (state.in_function or state.library_mode) and typeof(state.func_ret_label) == "string" and state.func_ret_label != "" then
       state.asm = a.jmp(state.asm, state.func_ret_label)
     else
       state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
@@ -11897,7 +11954,7 @@ function _emit_auto_errprop(state)
   else if core.defer_cold_block(state, l_cold, _emit_auto_errprop_cold_block) then
     state.asm = a.jmp(state.asm, l_cold)
   else
-    if state.in_function and typeof(state.func_ret_label) == "string" and state.func_ret_label != "" then
+    if (state.in_function or state.library_mode) and typeof(state.func_ret_label) == "string" and state.func_ret_label != "" then
       state.asm = a.jmp(state.asm, state.func_ret_label)
     else
       state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
@@ -11912,7 +11969,7 @@ end function
 /// Lower emit auto errprop cold block expression behavior to native x64.
 /// @internal
 function _emit_auto_errprop_cold_block(state)
-  if state.in_function and typeof(state.func_ret_label) == "string" and state.func_ret_label != "" then
+  if (state.in_function or state.library_mode) and typeof(state.func_ret_label) == "string" and state.func_ret_label != "" then
     state.asm = a.jmp(state.asm, state.func_ret_label)
   else
     state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")

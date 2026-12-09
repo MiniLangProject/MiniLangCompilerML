@@ -60,6 +60,12 @@ function prepare_dynamic_imports(state)
   runtime_libraries = ["libpthread.so.0", "libpthread.so.0", "libdl.so.2", "libdl.so.2", "libdl.so.2"]
   runtime_symbols = ["pthread_create", "pthread_join", "dlopen", "dlsym", "dlclose"]
   runtime_labels = ["elfiat_runtime_pthread_create", "elfiat_runtime_pthread_join", "elfiat_runtime_dlopen", "elfiat_runtime_dlsym", "elfiat_runtime_dlclose"]
+  if state.library_mode then
+    // Foreign libraries can hide this worker's GS; identify its own context.
+    runtime_libraries = runtime_libraries + ["libpthread.so.0"]
+    runtime_symbols = runtime_symbols + ["pthread_self"]
+    runtime_labels = runtime_labels + ["elfiat_runtime_pthread_self"]
+  end if
   for i = 0 to len(runtime_symbols) - 1
     loader_label = runtime_labels[i]
     if d.data_has_label(state.data, loader_label) == false then

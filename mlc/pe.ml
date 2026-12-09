@@ -651,3 +651,44 @@ function build_dll(text, name, exports)
   pe.reloc_size = len(reloc.data)
   return build(pe)
 end function
+
+/// Serialize named entry points for a full-runtime DLL.
+/// @param name DLL basename recorded in the export directory.
+/// @param exports Entries containing name, text-relative offset and code size.
+/// @param text_rva RVA of the executable section.
+/// @param base_rva RVA of the export directory.
+function build_exports(name, exports, text_rva, base_rva)
+  return _exports(name, sort.sortBy(exports, _export_name_before), text_rva, base_rva)
+end function
+
+/// Compare two absolute relocation RVAs.
+/// @internal
+function _relocation_before(left, right)
+  return left < right
+end function
+
+/// Serialize page-grouped DIR64 fixups for absolute pointers in DLL data.
+/// @param relocations RVAs of 64-bit pointers requiring loader rebasing.
+function build_base_relocations(relocations)
+  addresses = sort.sortBy(relocations, _relocation_before)
+  if len(addresses) == 0 then return t.u32(0) + t.u32(12) + t.u32(0) end if
+  blocks = bytes(0)
+  index = 0
+  previous = -1
+  while index < len(addresses)
+    page = addresses[index] & -4096
+    entries = bytes(0)
+    while index < len(addresses) and (addresses[index] & -4096) == page
+      address = addresses[index]
+      if address < 0 or address > 0xFFFFFFF8 then
+        return error(1, "PE base relocation lies outside the image RVA range")
+      end if
+      if address != previous then entries = entries + t.u16(0xA000 | (address - page)) end if
+      previous = address
+      index = index + 1
+    end while
+    if len(entries) % 4 != 0 then entries = entries + t.u16(0) end if
+    blocks = blocks + t.u32(page) + t.u32(8 + len(entries)) + entries
+  end while
+  return blocks
+end function

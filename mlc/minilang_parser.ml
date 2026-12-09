@@ -6395,7 +6395,9 @@ function _lang_await_helper()
   /// Current language await pos used by this routine.
   /// @internal
   global _language_await_pos, _language_await_file
-  node = _new_function_node("__ml_await", ["value"], [], false, false, false, [], [], [], -1, 0, false, false, false, _language_await_pos, _language_await_file)
+  // This global helper precedes the merged modules. It must not belong to an
+  // importing user's file, whose package directive still has to come first.
+  node = _new_function_node("__ml_await", ["value"], [], false, false, false, [], [], [], -1, 0, false, false, false, 0, "__ml_generated__")
   value = _lang_var("value", node)
   cond = t.ast_bin_new(_lang_call("typeof", [value], node), "==", t.ast_leaf_new("Str", "thread", 0, "__ml_generated__"), 0, "__ml_generated__")
   is_job = IsType("IsType", value, "std.concurrent.thread_pool.ThreadPoolJob", false, 0, "__ml_generated__")
@@ -6413,7 +6415,7 @@ function _lang_select_helper()
   /// Current language select pos used by this routine.
   /// @internal
   global _language_select_pos, _language_select_file
-  node = _new_function_node("__ml_select", ["handles"], [], false, false, false, [], [], [], -1, 0, false, false, false, _language_select_pos, _language_select_file)
+  node = _new_function_node("__ml_select", ["handles"], [], false, false, false, [], [], [], -1, 0, false, false, false, 0, "__ml_generated__")
   handles = _lang_var("handles", node)
   idx = _lang_var("__ml_select_i", node)
   handle = _lang_var("__ml_select_handle", node)

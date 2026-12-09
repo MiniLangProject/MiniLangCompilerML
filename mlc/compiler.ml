@@ -523,6 +523,7 @@ function _usage()
   print "  --strict-types       reject provable mismatches at direct calls and typed returns"
   print "  --target TARGET      windows-x64 (default), linux-x64 or minux-x64"
   print "  --emit MODE          program (default) or library"
+  print "                       win-lib/windows-lib and linux-lib select native libraries"
   print "  --syntax MODE        auto (by suffix), classic or modern; entry file only"
   print "  --gc-concurrent     Windows background SATB collection (no heap shrink)"
   print "  --gc-lock-profile   Instrument concurrent GC heap-monitor waits and holds"
@@ -548,6 +549,7 @@ end function
 /// @internal
 function _get_emit_mode(args)
   mode = "program"
+  target_alias = s.toLowerAscii(s.trim(_get_flag_value(args, "--target")))
   i = 2
   while i < len(args)
     arg = args[i]
@@ -564,6 +566,8 @@ function _get_emit_mode(args)
     if mode != "program" and mode != "library" then return "" end if
     i = i + 1
   end while
+  // A library target alias selects the full output mode after flag validation.
+  if target_alias == "win-lib" or target_alias == "windows-lib" or target_alias == "linux-lib" then mode = "library" end if
   return mode
 end function
 
@@ -2554,6 +2558,19 @@ function _cfg_get_int(cfg, key, defaultv)
   return defaultv
 end function
 
+/// Read a boolean compiler/runtime option without treating integer values as flags.
+/// @internal
+function _cfg_get_bool(cfg, key, defaultv)
+  if typeof(cfg) != "array" then return defaultv end if
+  for each item in cfg
+    if typeof(item) == "array" and len(item) >= 2 and item[0] == key then
+      if typeof(item[1]) == "bool" then return item[1] end if
+      return defaultv
+    end if
+  end for
+  return defaultv
+end function
+
 /// Read the textual callStats() profile. Counts saturate at the hot threshold.
 /// @internal
 function _read_pgo_calls(path)
@@ -3543,6 +3560,8 @@ function _get_target(args)
     if args[i] == "--target" then
       if i + 1 >= len(args) then return [false, "windows-x64"] end if
       value = s.toLowerAscii(s.trim(args[i + 1]))
+      if value == "win-lib" or value == "windows-lib" then value = "windows-x64" end if
+      if value == "linux-lib" then value = "linux-x64" end if
       if value == "windows-x64" or value == "linux-x64" or value == "minux-x64" then return [true, value] end if
       return [false, value]
     end if
@@ -6886,10 +6905,39 @@ function _finish_module_mlo(tmp_dir, obj_index, module_file, entry_label, mod_cg
   return [0, "", helper_union, module_obj_paths_b, label_id]
 end function
 
-/// Compile and link one complete program in memory.
+/// Resolve the library's public symbol records to text-relative offsets.
+/// @internal
+function _library_image_exports(state)
+  exports = []
+  if typeof(state.library_exports) != "array" then return exports end if
+  for each record in state.library_exports
+    if typeof(record) != "array" or len(record) < 2 then return error(1, "invalid native library export record") end if
+    offset = t.fastmap_get(state.asm.label_pos_map, record[1], -1)
+    if typeof(offset) != "int" or offset < 0 then return error(1, "missing native library export label: " + record[1]) end if
+    code_size = 0
+    if len(record) >= 3 then code_size = record[2] end if
+    exports = exports + [[record[0], offset, code_size]]
+  end for
+  return exports
+end function
+
+/// Compile and link one complete program or runtime library in memory.
 /// @internal
 function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf, output_exe, dynamic_imports)
-  layout = elf.plan_for_target(len(text_buf), len(rdata_buf), len(data_buf), elf.dynamic_size_for_target(dynamic_imports, _compile_target), _compile_target)
+  library_mode = st.library_mode
+  library_name = _basename(output_exe)
+  exports = []
+  relative_relocations = []
+  layout = 0
+  if library_mode then
+    exports = try(_library_image_exports(st))
+    if typeof(exports) == "error" then print "CompileError: " + exports.message; return 2 end if
+    relocation_count = len(d.rdata_get_patches(st.rdata)) + len(d.data_get_patches(st.data))
+    dynamic_size = elf.shared_dynamic_size(library_name, exports, dynamic_imports, relocation_count)
+    layout = elf.plan_shared_elf64(len(text_buf), len(rdata_buf), len(data_buf), dynamic_size)
+  else
+    layout = elf.plan_for_target(len(text_buf), len(rdata_buf), len(data_buf), elf.dynamic_size_for_target(dynamic_imports, _compile_target), _compile_target)
+  end if
   use_combined_label_map = typeof(asm_labels) == "array" and len(asm_labels) > 0
   rdlabels = d.rdata_get_labels(st.rdata)
   dtlabels = d.data_get_labels(st.data)
@@ -6935,6 +6983,30 @@ function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf
         direct_relocation_map = t.fastmap_set(direct_relocation_map, lb4.name, layout.bss_off + lb4.offset)
       end if
     end for
+  end if
+
+  if typeof(_dump_labels_path) == "string" and _dump_labels_path != "" then
+    dump_builder = sb.StringBuilder.withCapacity(1048576)
+    dump_builder.appendLine("[section] .text raw=" + len(text_buf))
+    dump_builder.appendLine("[section] .rdata raw=" + len(rdata_buf))
+    dump_builder.appendLine("[section] .data raw=" + len(data_buf))
+    for each text_label in asm_labels
+      dump_builder.appendLine("[label] " + text_label.name + " " + (layout.text_off + text_label.pos))
+    end for
+    section_labels = [[rdlabels, layout.rdata_off], [dtlabels, layout.data_off]]
+    if typeof(st.bss) == "struct" and typeof(st.bss.labels) == "array" then
+      section_labels = section_labels + [[st.bss.labels, layout.bss_off]]
+    end if
+    for each section_record in section_labels
+      for each data_label in section_record[0]
+        dump_builder.appendLine("[label] " + data_label.name + " " + (section_record[1] + data_label.offset))
+      end for
+    end for
+    wrdump = fs.writeAllText(_dump_labels_path, dump_builder.toString())
+    if typeof(wrdump) == "error" then
+      print "CompileError: writeAllText failed for ELF label dump: " + _dump_labels_path
+      return 2
+    end if
   end if
 
   if typeof(patches) == "array" and len(patches) > 0 then
@@ -6990,6 +7062,11 @@ function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf
         end if
         b8 = t.u64(layout.base + trg)
         for bi = 0 to 7 blob[pt.offset + bi] = b8[bi] end for
+        if library_mode then
+          relocation_rva = layout.rdata_off + pt.offset
+          if psi == 1 then relocation_rva = layout.data_off + pt.offset end if
+          relative_relocations = relative_relocations + [[relocation_rva, trg]]
+        end if
       end for
     end if
     if psi == 0 then rdata_buf = blob else data_buf = blob end if
@@ -7005,7 +7082,12 @@ function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf
     if typeof(entry_text_off) == "int" and entry_text_off >= 0 then entry_rva = layout.text_off + entry_text_off end if
   end if
   entry = entry_rva - layout.text_off
-  image = elf.build_for_target(text_buf, rdata_buf, data_buf, bss_size, entry, dynamic_imports, _compile_target)
+  image = []
+  if library_mode then
+    image = elf.build_runtime_shared_elf64(text_buf, rdata_buf, data_buf, bss_size, library_name, exports, dynamic_imports, relative_relocations)
+  else
+    image = elf.build_for_target(text_buf, rdata_buf, data_buf, bss_size, entry, dynamic_imports, _compile_target)
+  end if
   if typeof(image) == "error" then
     print "CompileError: failed to build ELF image: " + image.message
     return 2
@@ -7019,17 +7101,25 @@ function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf
     print "CompileError: writeAllBytes failed"
     return 2
   end if
-  executable_result = _make_linux_output_executable(output_exe)
-  if typeof(executable_result) == "error" then
-    print "CompileError: " + executable_result.message
-    return 2
+  if not library_mode then
+    executable_result = _make_linux_output_executable(output_exe)
+    if typeof(executable_result) == "error" then
+      print "CompileError: " + executable_result.message
+      return 2
+    end if
   end if
   listing_result = try(_write_elf_asm_listing_if_enabled(output_exe, layout, text_buf, rdata_buf, data_buf))
   if typeof(listing_result) == "error" then
     print "CompileError: failed to write assembly listing"
     return 2
   end if
-  print "OK: wrote " + output_exe + " (native x64 ELF, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+  image_kind = "native x64 ELF"
+  if library_mode then
+    header_result = try(library.write_header(st.library_specs, output_exe))
+    if typeof(header_result) == "error" then print "CompileError: " + header_result.message; return 2 end if
+    image_kind = "native x64 ELF shared library"
+  end if
+  print "OK: wrote " + output_exe + " (" + image_kind + ", MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
   return 0
 end function
 
@@ -7097,7 +7187,14 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
     return 2
   end if
 
-  prepared_program = ml.prepare_language_features(load.program)
+  library_specs = []
+  if _cfg_get_bool(runtime_config, "library_mode", false) then
+    library_program = try(library.prepare_program(load.program, input_abs, _compile_target))
+    if typeof(library_program) == "error" then print "CompileError: " + library_program.message; return 2 end if
+    load.program = library_program.program
+    library_specs = library_program.specs
+  end if
+  prepared_program = parser.prepare_language_features(load.program)
   if typeof(prepared_program) == "error" then
     print "CompileError: " + prepared_program.message
     return 2
@@ -7120,6 +7217,7 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   end if
   _compiler_profile_phase("initializing code generator")
   cg = codegen.newCodegenForTarget(load.source, input_abs, load.aliases, extern_sigs, extern_struct_names, _compile_target, runtime_config)
+  cg.state.library_specs = library_specs
   cg = codegen.set_target(cg, _compile_target)
   if typeof(cg) == "struct" and typeof(cg.state) == "struct" then
     cg.state.asm.debug_enabled = _debug_info_enabled
@@ -7131,7 +7229,7 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   // The monolithic/default path needs the same synthetic callStat metadata as
   // the object pipeline before member access is planned.
   cg = codegen.enable_call_profile_metadata(cg)
-  if (_compile_target == "linux-x64" or _compile_target == "minux-x64") then cg.state = _target_emit_startup(cg.state) end if
+  if (_compile_target == "linux-x64" or _compile_target == "minux-x64") and not cg.state.library_mode then cg.state = _target_emit_startup(cg.state) end if
   _compile_codegen_keepalive = [load, cg]
   _compiler_profile_phase("emitting program")
   cg = codegen.emit_program(cg, load.program)
@@ -7267,11 +7365,25 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   _compiler_profile_phase("building PE layout")
   p = pe.newPEBuilder()
   p.subsystem = subsystem
+  library_mode = st.library_mode
+  library_exports = []
+  library_relocations = []
+  library_name = _basename(output_exe)
+  if library_mode then
+    library_exports = try(_library_image_exports(st))
+    if typeof(library_exports) == "error" then print "CompileError: " + library_exports.message; return 2 end if
+    p.is_dll = true
+    p.image_base = 0x180000000
+  end if
   p = pe.add_section(p, ".text", text_buf, 0x60000020)
   p = pe.add_section(p, ".rdata", rdata_buf, 0x40000040)
   p = pe.add_section(p, ".data", data_buf, 0xC0000040)
   p = pe.add_section(p, ".bss", bytes(0), 0xC0000080)
   p = pe.add_section(p, ".idata", bytes(0), 0xC0000040)
+  if library_mode then
+    p = pe.add_section(p, ".edata", pe.build_exports(library_name, library_exports, 0, 0), 0x40000040)
+    p = pe.add_section(p, ".reloc", bytes(0), 0x42000040)
+  end if
 
   if len(p.sections) > 3 then
     bs = p.sections[3]
@@ -7307,6 +7419,16 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   data_rva = p.sections[2].virt_addr
   bss_rva = p.sections[3].virt_addr
   p.entry_rva = text_rva
+  if library_mode then
+    // Runtime initialization is lazy in the exports and never runs under the
+    // Windows loader lock. The DLL therefore has no DllMain entrypoint.
+    p.entry_rva = 0
+    export_section = p.sections[5]
+    export_section.data = pe.build_exports(library_name, library_exports, text_rva, export_section.virt_addr)
+    p.sections[5] = export_section
+    p.export_rva = export_section.virt_addr
+    p.export_size = len(export_section.data)
+  end if
 
   _compiler_profile_phase("resolving labels and patches")
   rdata_label_list = []
@@ -7567,6 +7689,11 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
       for bi = 0 to 7
         blob[pt2.offset + bi] = b8[bi]
       end for
+      if library_mode then
+        relocation_rva = rdata_rva + pt2.offset
+        if psi == 1 then relocation_rva = data_rva + pt2.offset end if
+        library_relocations = library_relocations + [relocation_rva]
+      end if
     end for
 
     if psi == 0 then
@@ -7614,6 +7741,14 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   dt = p.sections[2]
   dt.data = st.data.data
   p.sections[2] = dt
+  if library_mode then
+    relocation_section = p.sections[6]
+    relocation_section.data = pe.build_base_relocations(library_relocations)
+    p.sections[6] = relocation_section
+    p = pe.layout(p)
+    p.reloc_rva = p.sections[6].virt_addr
+    p.reloc_size = len(p.sections[6].data)
+  end if
 
   if _debug_info_enabled then
     debug_sections = debug_info.build(st.asm, p.image_base + text_rva)
@@ -7658,7 +7793,13 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   _pe_state_keepalive = 0
   _compile_codegen_keepalive = 0
 
-  print "OK: wrote " + output_exe + " (native x64 PE, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+  image_kind = "native x64 PE"
+  if library_mode then
+    header_result = try(library.write_header(st.library_specs, output_exe))
+    if typeof(header_result) == "error" then print "CompileError: " + header_result.message; return 2 end if
+    image_kind = "native x64 DLL"
+  end if
+  print "OK: wrote " + output_exe + " (" + image_kind + ", MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
   return 0
 end function
 
@@ -7835,7 +7976,7 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
   end if
 
 
-  prepared_program = ml.prepare_language_features(load.program)
+  prepared_program = parser.prepare_language_features(load.program)
   if typeof(prepared_program) == "error" then
     print "CompileError: " + prepared_program.message
     return 2
@@ -8477,15 +8618,23 @@ function run_cli(args)
       print "ProjectError: failed to create output directory"
       return 2
     end if
-    lib_rc = library.compile_library(inp, out_path, _compile_target, syntax_mode)
-    if lib_rc == 0 then
-      print "OK: wrote " + out_path + " (native x64 shared library, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+    // Keep the existing runtime-free MinUX mode until its loader/runtime
+    // boundary has the same host-thread contract as Windows and Linux.
+    if _compile_target == "minux-x64" then
+      lib_rc = library.compile_library(inp, out_path, _compile_target, syntax_mode)
+      if lib_rc == 0 then
+        print "OK: wrote " + out_path + " (runtime-free x64 shared library, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+      end if
+      return lib_rc
     end if
-    return lib_rc
   end if
   include_dirs = _collect_include_dirs(args)
   force_object_pipeline = _has_flag(args, "--object-pipeline")
   force_monolithic = _has_flag(args, "--no-object-pipeline")
+  if emit_mode == "library" then
+    force_monolithic = true
+    _object_pipeline_enabled = false
+  end if
   if _debug_info_enabled and (force_object_pipeline or _has_flag(args, "--link-obj-dir")) then
     print "CompileOptionError: --debug-info currently requires the monolithic pipeline"
     return 2
@@ -8544,6 +8693,7 @@ function run_cli(args)
   end if
 
   runtime_config = _collect_runtime_config(args)
+  if emit_mode == "library" then runtime_config = _cfg_set(runtime_config, "library_mode", true) end if
   pgo_path = _get_flag_value(args, "--pgo-profile")
   if _has_flag(args, "--pgo-profile") and pgo_path == "" then
     print "CompileOptionError: --pgo-profile expects a file"
@@ -8586,7 +8736,7 @@ function run_cli(args)
       args = args + ["--no-incremental"]
     end if
   end if
-  if _asm_listing_enabled or _dump_labels_path != "" or self_enabled or _has_flag(args, "--link-obj-dir") or _has_flag(args, "--no-incremental") or _debug_info_enabled then incremental_dir = "" end if
+  if _asm_listing_enabled or _dump_labels_path != "" or self_enabled or _has_flag(args, "--link-obj-dir") or _has_flag(args, "--no-incremental") or _debug_info_enabled or emit_mode == "library" then incremental_dir = "" end if
   if incremental_dir != "" then
     incremental_dir = _path_abspath(incremental_dir)
     // Child emitters receive expanded arguments, not the parent manifest.
@@ -8604,7 +8754,7 @@ function run_cli(args)
   incremental.configure(incremental_dir, [_compile_target, runtime_config, call_profile, trace_calls, subsystem, include_dirs, incremental_defines, syntax_mode])
 
   if typeof(project_build) == "struct" and project_build.incremental then
-    project_cache_enabled = _asm_listing_enabled == false and _dump_labels_path == "" and self_enabled == false and _has_flag(args, "--link-obj-dir") == false and pack_options.mode == "" and pgo_path == "" and _debug_info_enabled == false
+    project_cache_enabled = _asm_listing_enabled == false and _dump_labels_path == "" and self_enabled == false and _has_flag(args, "--link-obj-dir") == false and pack_options.mode == "" and pgo_path == "" and _debug_info_enabled == false and emit_mode == "program"
     if project_cache_enabled then
       project_digest = project.fingerprint(project_build, inp, include_dirs)
       if typeof(project_digest) == "error" then

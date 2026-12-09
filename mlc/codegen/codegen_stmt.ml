@@ -31,6 +31,8 @@ import mlc.codegen.codegen_core as core
 import mlc.codegen.codegen_memory as mem
 import mlc.codegen.codegen_threads as th
 import mlc.incremental as incremental
+import mlc.library as library
+import mlc.library_boundary as library_boundary
 
 // Explicit native-GC calls inside the self-hosted compiler need a process root
 // for the large codegen graph.  The generated liveness map is intentionally
@@ -8877,7 +8879,7 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
         state.diagnostics = state.diagnostics +["function name '" + base_name + "' is reserved"]
       end if
 
-      if base_name == "main" then
+      if base_name == "main" and not state.library_mode then
         if pref != "" then
           state.diagnostics = state.diagnostics +["main(args) must be declared at top-level"]
         end if
@@ -8889,7 +8891,7 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
       end if
 
       qname = base_name
-      if pref != "" and base_name != "main" then qname = pref + base_name end if
+      if pref != "" and (base_name != "main" or state.library_mode) then qname = pref + base_name end if
       if _user_function_has(state, qname) then
         state.diagnostics = state.diagnostics +["duplicate function: " + qname]
         continue
@@ -10145,8 +10147,10 @@ function _emit_program_via_objects(state, program)
   max_call_args_main = prep[2]
   main_name = _program_main_name(state)
 
+  if state.library_mode then state = library_boundary.prepare(state) end if
   state = emit_entry_object(state, module_init_recs, max_call_args_main, main_name)
   module_init_recs = []
+  if state.library_mode then state = library.emit_runtime_exports(state) end if
   state = _emit_program_functions_all(state)
   state = _clear_program_function_state(state)
   state = exprmod.emit_extern_stubs(state)
@@ -10605,7 +10609,7 @@ function prepare_program_for_objects(state, program)
   incremental.prepare(program)
   // Imported modules are part of program, so this closed-program scan safely
   // removes TLS/GC polling and heap synchronization when Thread is unreachable.
-  state.native_threads_possible = _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false)
+  state.native_threads_possible = state.library_mode or _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false)
   stats_requested = _stmts_use_gc_stats(program)
   frame_requested = _stmts_reference_builtin("gc_frame_step", program)
   if typeof(state.heap_config) != "array" then state.heap_config = [] end if
@@ -10779,7 +10783,14 @@ function prepare_program_for_objects(state, program)
 
   state.file_prefix_map = decl_file_prefixes
   state = exprmod.validate_modern_constructors(state, program)
-  state.dead_functions = opt.unused_functions(state)
+  // A library's entry file declares externally reachable functions. Their
+  // callers are outside this compilation unit, so closed-program DCE cannot
+  // discard them or their callable metadata.
+  if state.library_mode then
+    state.dead_functions = t.fastmap_new(16)
+  else
+    state.dead_functions = opt.unused_functions(state)
+  end if
   state.nested_user_functions = []
   state = _closure_analyze_program(state, program)
   if typeof(state.user_functions) == "array" and len(state.user_functions) > 0 then
@@ -11040,6 +11051,12 @@ end function
 /// @param max_call_args_main Value supplied for `max_call_args_main`.
 /// @param main_name Value supplied for `main_name`.
 function emit_entry_object(state, module_init_recs, max_call_args_main, main_name)
+  library_mode = state.library_mode
+  previous_return_label = state.func_ret_label
+  if library_mode then
+    main_name = ""
+    state.func_ret_label = "__ml_library_init_return"
+  end if
   out_stack_args = max_call_args_main - 4
   if out_stack_args < 0 then out_stack_args = 0 end if
   out_reserve = out_stack_args * 8
@@ -11054,9 +11071,16 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
   root_rec_off = main_frame - 0x20
 
   state.asm = a.mark(state.asm, "__ml_entry")
+  if library_mode then
+    // Initialization is called by the native boundary. Preserve the same
+    // nonvolatile register set as ordinary generated functions.
+    for each saved_register in ["rbx", "rbp", "rsi", "rdi", "r12", "r13", "r14", "r15"]
+      state.asm = a.push_reg(state.asm, saved_register)
+    end for
+  end if
   state.asm = a.sub_rsp_imm32(state.asm, main_frame)
 
-  if state.is_windows_subsystem then
+  if state.is_windows_subsystem and not library_mode then
     state.asm = a.mov_rax_rip_qword(state.asm, "iat_FreeConsole")
     state.asm = a.call_rax(state.asm)
   end if
@@ -11066,7 +11090,7 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
   state.asm = a.call_rax(state.asm)
   state.asm = a.mov_r64_r64(state.asm, "rbx", "rax")
 
-  if state.is_windows_subsystem == false then
+  if state.is_windows_subsystem == false and not library_mode then
     state.asm = a.mov_rcx_imm32(state.asm, 65001)
     state.asm = a.mov_rax_rip_qword(state.asm, "iat_SetConsoleOutputCP")
     state.asm = a.call_rax(state.asm)
@@ -11167,9 +11191,22 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
     state.asm = a.call_rax(state.asm)
   end if
 
-  state.asm = a.xor_ecx_ecx(state.asm)
-  state.asm = a.mov_rax_rip_qword(state.asm, "iat_ExitProcess")
-  state.asm = a.call_rax(state.asm)
+  if library_mode then
+    // Return the initializer's value/error to the native boundary. A loaded
+    // image must not call main or terminate the embedding process.
+    state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+    state.asm = a.mark(state.asm, "__ml_library_init_return")
+    state = mem.emit_gc_pop_root_frame(state, root_rec_off)
+    state.asm = a.add_rsp_imm32(state.asm, main_frame)
+    for each saved_register in ["r15", "r14", "r13", "r12", "rdi", "rsi", "rbp", "rbx"]
+      state.asm = a.pop_reg(state.asm, saved_register)
+    end for
+    state.asm = a.ret(state.asm)
+  else
+    state.asm = a.xor_ecx_ecx(state.asm)
+    state.asm = a.mov_rax_rip_qword(state.asm, "iat_ExitProcess")
+    state.asm = a.call_rax(state.asm)
+  end if
   state = core.emit_deferred_cold_blocks(state)
   if state.asm.debug_enabled then
     entry_debug_end = "__ml_entry_debug_end"
@@ -11177,6 +11214,7 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
     state.asm = a.add_debug_function(state.asm, "__ml_entry", entry_debug_end, "__ml_entry", state.filename, 1, "__ml_entry", -1)
   end if
   core.pop_cold_block_scope(state)
+  state.func_ret_label = previous_return_label
   return state
 end function
 

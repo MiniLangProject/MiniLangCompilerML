@@ -440,3 +440,220 @@ function build_shared_elf64(text, name, exports)
   copyBytes(image, sections_off, sections, 0, len(sections))
   return image
 end function
+
+/// Loader metadata and its section offsets for a full-runtime shared object.
+struct SharedDynamicBlob
+  data,
+  table_offset,
+  table_size,
+  strings_offset,
+  strings_size,
+  symbols_offset,
+  symbols_size,
+  hash_offset,
+  hash_size,
+  rela_offset,
+  rela_size,
+end struct
+
+/// Plan a shared image with image-relative addresses and the normal section order.
+/// @param text_size Size of executable code.
+/// @param rdata_size Size of constants and constant pointer tables.
+/// @param data_size Size of initialized writable data.
+/// @param dynamic_size Size of loader metadata.
+function plan_shared_elf64(text_size, rdata_size, data_size, dynamic_size)
+  result = plan_for_target(text_size, rdata_size, data_size, dynamic_size, "linux-x64")
+  result.base = 0
+  return result
+end function
+
+/// Serialize shared-library exports, native imports and relative pointer fixups.
+/// @internal
+function _shared_dynamic_blob(name, exports, imports, relative_relocations, text_off, data_off, blob_off, init_offset)
+  libraries = []
+  imported_symbols = []
+  if len(imports) > 0 then
+    for i = 0 to len(imports) - 1
+      item = imports[i]
+      if not _array_has(libraries, item.library) then libraries = libraries + [item.library] end if
+      if not _array_has(imported_symbols, item.symbol_name) then imported_symbols = imported_symbols + [item.symbol_name] end if
+    end for
+  end if
+  values = [name] + libraries
+  if len(exports) > 0 then
+    for i = 0 to len(exports) - 1 values = values + [exports[i][0]] end for
+  end if
+  values = values + imported_symbols
+  strings = bytes(1, 0)
+  offsets = []
+  for i = 0 to len(values) - 1
+    value = values[i]
+    if _string_offset(offsets, value) >= 0 then continue end if
+    if s.indexOf(value, "\0", 0) >= 0 then return error(1, "ELF names cannot contain NUL") end if
+    offsets = offsets + [StringOffset(value, len(strings))]
+    strings = strings + bytes(value) + bytes(1, 0)
+  end for
+  blob = t.byte_pages_new()
+  blob = t.byte_pages_append(blob, _pad_blob(strings, 8))
+  symbols_off = t.byte_pages_len(blob)
+  blob = t.byte_pages_append(blob, bytes(24, 0))
+  if len(exports) > 0 then
+    for i = 0 to len(exports) - 1
+      item = exports[i]
+      symbol_blob = t.u32(_string_offset(offsets, item[0])) + bytes([0x12, 0]) + t.u16(1)
+      symbol_blob = symbol_blob + t.u64(text_off + item[1]) + t.u64(item[2])
+      blob = t.byte_pages_append(blob, symbol_blob)
+    end for
+  end if
+  if len(imported_symbols) > 0 then
+    for i = 0 to len(imported_symbols) - 1
+      symbol_blob = t.u32(_string_offset(offsets, imported_symbols[i])) + bytes([0x12, 0]) + t.u16(0)
+      symbol_blob = symbol_blob + t.u64(0) + t.u64(0)
+      blob = t.byte_pages_append(blob, symbol_blob)
+    end for
+  end if
+  symbols_size = t.byte_pages_len(blob) - symbols_off
+  hash_off = t.byte_pages_len(blob)
+  hash_table = _sysv_hash(len(exports) + len(imported_symbols))
+  blob = t.byte_pages_append(blob, hash_table)
+  aligned = t.align_up(t.byte_pages_len(blob), 8)
+  if aligned > t.byte_pages_len(blob) then blob = t.byte_pages_append(blob, bytes(aligned - t.byte_pages_len(blob), 0)) end if
+  rela_off = t.byte_pages_len(blob)
+  if len(relative_relocations) > 0 then
+    for i = 0 to len(relative_relocations) - 1
+      item = relative_relocations[i]
+      blob = t.byte_pages_append(blob, t.u64(item[0]) + t.u64(8) + t.u64(item[1]))
+    end for
+  end if
+  if len(imports) > 0 then
+    for i = 0 to len(imports) - 1
+      item = imports[i]
+      symbol_index = 0
+      for si = 0 to len(imported_symbols) - 1
+        if imported_symbols[si] == item.symbol_name then symbol_index = len(exports) + si + 1 end if
+      end for
+      blob = t.byte_pages_append(blob, t.u64(data_off + item.slot_offset) + t.u64((symbol_index << 32) | 6) + t.u64(0))
+    end for
+  end if
+  rela_size = t.byte_pages_len(blob) - rela_off
+  table_off = t.byte_pages_len(blob)
+  tags = []
+  if len(libraries) > 0 then
+    for i = 0 to len(libraries) - 1 tags = tags + [[1, _string_offset(offsets, libraries[i])]] end for
+  end if
+  tags = tags + [[4, blob_off + hash_off], [5, blob_off], [6, blob_off + symbols_off],
+                 [10, len(strings)], [11, 24], [14, _string_offset(offsets, name)],
+                 [7, blob_off + rela_off], [8, rela_size], [9, 24]]
+  if len(relative_relocations) > 0 then tags = tags + [[0x6FFFFFF9, len(relative_relocations)]] end if
+  if init_offset >= 0 then tags = tags + [[12, text_off + init_offset]] end if
+  tags = tags + [[0, 0]]
+  for i = 0 to len(tags) - 1
+    blob = t.byte_pages_append(blob, t.u64(tags[i][0]) + t.u64(tags[i][1]))
+  end for
+  return SharedDynamicBlob(t.byte_pages_to_bytes(blob), table_off, len(tags) * 16, 0,
+                           len(strings), symbols_off, symbols_size, hash_off, len(hash_table), rela_off, rela_size)
+end function
+
+/// Measure loader metadata before section RVAs and pointer addends are known.
+/// @param name Shared-object basename.
+/// @param exports Export entries with name, text-relative offset and code size.
+/// @param imports Dynamic imports using initialized-data pointer slots.
+/// @param relative_count Number of absolute pointers in initialized data.
+/// @param init_offset Optional no-argument native initializer, or -1.
+function shared_dynamic_size(name, exports, imports, relative_count, init_offset = -1)
+  if relative_count < 0 then return error(1, "negative ELF relative relocation count") end if
+  result = _shared_dynamic_blob(name, exports, imports, [], 0, 0, 0, init_offset)
+  if result is error then return result end if
+  size = len(result.data) + relative_count * 24
+  if relative_count > 0 then size = size + 16 end if
+  return size
+end function
+
+/// Build an ET_DYN library with imports, exports, full runtime data and loader rebasing.
+/// Executable code stays RX. Constants are RW only until PT_GNU_RELRO applies
+/// after the loader has initialized absolute pointers; no text relocation is used.
+/// @param text Position-independent executable code.
+/// @param rdata Constants and constant pointer tables.
+/// @param data Initialized writable storage.
+/// @param bss_size Zero-initialized storage size.
+/// @param name Shared-object basename.
+/// @param exports Entries containing name, text-relative offset and size.
+/// @param imports Native imports with initialized-data slot offsets.
+/// @param relative_relocations Pairs of pointer RVA and target RVA.
+/// @param init_offset Optional native initializer offset, or -1.
+function build_runtime_shared_elf64(text, rdata, data, bss_size, name, exports, imports, relative_relocations, init_offset = -1)
+  dyn_size = shared_dynamic_size(name, exports, imports, len(relative_relocations), init_offset)
+  if dyn_size is error then return dyn_size end if
+  layout = plan_shared_elf64(len(text), len(rdata), len(data), dyn_size)
+  dynamic = _shared_dynamic_blob(name, exports, imports, relative_relocations,
+                                 layout.text_off, layout.data_off, layout.dynamic_off, init_offset)
+  if dynamic is error then return dynamic end if
+  if len(relative_relocations) > 0 then
+    for i = 0 to len(relative_relocations) - 1
+      offset = relative_relocations[i][0]
+      in_rdata = offset >= layout.rdata_off and offset <= layout.rdata_off + len(rdata) - 8
+      in_data = offset >= layout.data_off and offset <= layout.data_off + len(data) - 8
+      if not (in_rdata or in_data) then return error(1, "ELF relative relocation must reference an initialized data pointer") end if
+    end for
+  end if
+  if len(imports) > 0 then
+    for i = 0 to len(imports) - 1
+      if imports[i].slot_offset < 0 or imports[i].slot_offset > len(data) - 8 then
+        return error(1, "ELF import slot lies outside initialized data")
+      end if
+    end for
+  end if
+  if len(exports) > 0 then
+    for i = 0 to len(exports) - 1
+      item = exports[i]
+      if item[1] < 0 or item[2] < 0 or item[1] + item[2] > len(text) then
+        return error(1, "ELF export lies outside executable text")
+      end if
+    end for
+  end if
+  if init_offset >= len(text) then return error(1, "ELF initializer lies outside executable text") end if
+
+  data_filesz = layout.bss_off - layout.data_off
+  segments = [[1, 4, 0, layout.text_off, layout.text_off, 0x1000],
+              [1, 5, layout.text_off, len(text), len(text), 0x1000]]
+  if len(rdata) > 0 then segments = segments + [[1, 6, layout.rdata_off, len(rdata), len(rdata), 0x1000]] end if
+  segments = segments + [[1, 6, layout.data_off, data_filesz, data_filesz + bss_size, 0x1000],
+                         [2, 6, layout.dynamic_off + dynamic.table_offset, dynamic.table_size, dynamic.table_size, 8],
+                         [0x6474E551, 6, 0, 0, 0, 16]]
+  if len(rdata) > 0 then
+    relro_size = layout.data_off - layout.rdata_off
+    segments = segments + [[0x6474E552, 4, layout.rdata_off, relro_size, relro_size, 1]]
+  end if
+  section_names = "\0.text\0.rdata\0.data\0.bss\0.dynstr\0.dynsym\0.hash\0.rela.dyn\0.dynamic\0.shstrtab\0"
+  section_names_off = layout.bss_off
+  sections_off = t.align_up(section_names_off + len(bytes(section_names)), 8)
+  sections = bytes(64, 0)
+  sections = sections + _shared_section(section_names, ".text", 1, 6, layout.text_off, len(text), 16, 0, 0, 0)
+  sections = sections + _shared_section(section_names, ".rdata", 1, 2, layout.rdata_off, len(rdata), 8, 0, 0, 0)
+  sections = sections + _shared_section(section_names, ".data", 1, 3, layout.data_off, len(data), 8, 0, 0, 0)
+  sections = sections + _shared_section(section_names, ".bss", 8, 3, layout.bss_off, bss_size, 16, 0, 0, 0)
+  sections = sections + _shared_section(section_names, ".dynstr", 3, 2, layout.dynamic_off, dynamic.strings_size, 1, 0, 0, 0)
+  sections = sections + _shared_section(section_names, ".dynsym", 11, 2, layout.dynamic_off + dynamic.symbols_offset, dynamic.symbols_size, 8, 5, 1, 24)
+  sections = sections + _shared_section(section_names, ".hash", 5, 2, layout.dynamic_off + dynamic.hash_offset, dynamic.hash_size, 4, 6, 0, 4)
+  sections = sections + _shared_section(section_names, ".rela.dyn", 4, 2, layout.dynamic_off + dynamic.rela_offset, dynamic.rela_size, 8, 6, 0, 24)
+  sections = sections + _shared_section(section_names, ".dynamic", 6, 3, layout.dynamic_off + dynamic.table_offset, dynamic.table_size, 8, 5, 0, 16)
+  sections = sections + _shared_section(section_names, ".shstrtab", 3, 0, section_names_off, len(bytes(section_names)), 1, 0, 0, 0)
+
+  ident = bytes([0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  header = ident + t.u16(3) + t.u16(62) + t.u32(1) + t.u64(0) + t.u64(64) + t.u64(sections_off) + t.u32(0)
+  header = header + t.u16(64) + t.u16(56) + t.u16(len(segments)) + t.u16(64) + t.u16(11) + t.u16(10)
+  for i = 0 to len(segments) - 1
+    item = segments[i]
+    header = header + _ph(item[0], item[1], item[2], item[3], item[4], 0, item[5])
+  end for
+  if len(header) > layout.text_off then return error(1, "ELF headers overlap .text") end if
+  image = bytes(sections_off + len(sections), 0)
+  copyBytes(image, 0, header, 0, len(header))
+  copyBytes(image, layout.text_off, text, 0, len(text))
+  copyBytes(image, layout.rdata_off, rdata, 0, len(rdata))
+  copyBytes(image, layout.data_off, data, 0, len(data))
+  copyBytes(image, layout.dynamic_off, dynamic.data, 0, len(dynamic.data))
+  copyBytes(image, section_names_off, bytes(section_names), 0, len(bytes(section_names)))
+  copyBytes(image, sections_off, sections, 0, len(sections))
+  return image
+end function
