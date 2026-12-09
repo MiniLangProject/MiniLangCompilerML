@@ -18,7 +18,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', required=True, type=Path)
     parser.add_argument('--platform', required=True, choices=['windows-x64', 'linux-x64', 'minux-x64'])
-    parser.add_argument('--version', default='1.3.21')
+    parser.add_argument('--version', default='1.3.22')
     parser.add_argument('--mlfmt', type=Path, help='verified formatter executable for the selected platform')
     parser.add_argument('--mltest', type=Path, help='verified test-tool executable for the selected platform')
     parser.add_argument('--third-party', action='append', default=[], type=Path)
@@ -105,6 +105,7 @@ def main() -> int:
         for document in ('DEBUGGING.md', 'EXECUTABLE_PACKING.md', 'INCREMENTAL_BUILDS.md',
                          'ML2.md', 'ML2_GRAMMAR.ebnf', 'reports/ML2_VALIDATION.md',
                          'LANGUAGE_REFERENCE.md', 'MEMORY_SPACES.md', 'NATIVE_PRIMITIVES.md',
+                         'NATIVE_LIBRARIES.md',
                          'MINUX.md',
                          'PLATFORM_SERVICES.md', 'OOP.md',
                          'reports/NATIVE_COPY_AND_LENGTH_2026-11-25.md',
