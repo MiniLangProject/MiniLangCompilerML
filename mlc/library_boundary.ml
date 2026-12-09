@@ -364,6 +364,12 @@ function _emit_shutdown_prepare(state)
     state = _epilogue(state, 40)
     return state
   end if
+  if state.native_module_mode then
+    // Recheck with the entry lock held, after any concurrent first-call init.
+    state.asm = a.mov_rax_rip_qword(state.asm, "ml_native_roots_head")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "ne", "ml_library_shutdown_busy")
+  end if
   state.asm = a.test_r64_r64(state.asm, "rdx", "rdx")
   state.asm = a.jcc(state.asm, "ne", "ml_library_shutdown_busy")
   state.asm = a.mov_r64_membase_disp(state.asm, "rax", "r12", 8)
@@ -499,6 +505,20 @@ function emit_lifecycle(state, live_slot_label)
   state.library_exports = state.library_exports + [["ml_library_status", "ml_library_status", (a.pos(state.asm) - start)]]
   start = a.pos(state.asm)
   state.asm = a.mark(state.asm, "ml_library_shutdown")
+  if state.native_module_mode then
+    state.asm = a.mov_rax_rip_qword(state.asm, "ml_native_attached_host")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "ne", "ml_library_shutdown_shared_busy")
+    // An owning C-loaded image must retain its heap while any attached native
+    // dependency can still hold roots, handles or initialized module state.
+    state.asm = a.mov_rax_rip_qword(state.asm, "ml_native_roots_head")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", "ml_library_shutdown_private")
+    state.asm = a.mark(state.asm, "ml_library_shutdown_shared_busy")
+    state.asm = a.mov_r32_imm32(state.asm, "eax", 1)
+    state.asm = a.ret(state.asm)
+    state.asm = a.mark(state.asm, "ml_library_shutdown_private")
+  end if
   saves = ["rbx", "rbp", "rsi", "rdi", "r12", "r13", "r14", "r15"]
   for each reg in saves
     state.asm = a.push_reg(state.asm, reg)

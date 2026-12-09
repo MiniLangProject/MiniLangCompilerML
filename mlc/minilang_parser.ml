@@ -597,6 +597,10 @@ struct FunctionDef
   _filename,
   /// Cached variadic escape proof; void until analyzed, retained after body release.
   _ml_stack_variadic_safe,
+  /// Canonical native function entry; assigned only after validated import metadata.
+  _ml_native_key = void,
+  /// Descriptor owning the imported implementation; never serialized as AST data.
+  _ml_native_owner = void,
 end struct
 
 /// Represents return.
@@ -6346,6 +6350,14 @@ function has_typed_binding_declarations()
   return _typed_binding_declarations_seen
 end function
 
+/// Metadata imports replace parser visits, so retain their runtime contracts.
+function enable_native_import_contracts()
+  global _typed_binding_declarations_seen, _typed_array_syntax_seen
+  _typed_binding_declarations_seen = true
+  _typed_array_syntax_seen = true
+  return
+end function
+
 /// Apply contracts to variables scoped to a module initializer block.
 /// @internal
 function apply_module_binding_contracts(program)
@@ -6624,6 +6636,8 @@ _language_expanded_classes = []
 _language_current_base = void
 _language_current_class = void
 _language_current_receiver_types = []
+/// Import aliases used while resolving class and interface declarations.
+_language_import_aliases = []
 
 /// Membership helper for declaration names.
 /// @internal
@@ -6637,34 +6651,70 @@ end function
 
 /// Parse or represent lang collect contracts in the MiniLang front end.
 /// @internal
-function _lang_collect_contracts(body, prefix)
+function _lang_collect_contracts(body, prefix, packages = void, nested = false)
   /// Current language interfaces used by this routine.
   /// @internal
   global _language_interfaces, _language_structs
   if typeof(body) != "array" or len(body) <= 0 then return end if
+  if typeof(packages) == "void" then
+    packages = t.fastmap_new(32)
+    for pi = 0 to len(body) - 1
+      declaration = body[pi]
+      if t.ast_kind(declaration) == "NamespaceDecl" then
+        packages = t.fastmap_set(packages, t.ast_filename(declaration), declaration.name + ".")
+      end if
+    end for
+  end if
   for i = 0 to len(body) - 1
     st = body[i]
     kind = t.ast_kind(st)
+    scope = prefix
+    if not nested then scope = t.fastmap_get(packages, t.ast_filename(st), "") end if
     if kind == "NamespaceDef" then
-      _lang_collect_contracts(st.body, prefix + st.name + ".")
+      _lang_collect_contracts(st.body, scope + st.name + ".", packages, true)
     else if kind == "InterfaceDef" then
-      _language_interfaces = _language_interfaces + [[prefix + st.name, st]]
+      _language_interfaces = _language_interfaces + [[scope + st.name, st]]
     else if kind == "StructDef" then
-      st.qualified_name = prefix + st.name
-      _language_structs = _language_structs + [[prefix + st.name, prefix, st]]
+      st.qualified_name = scope + st.name
+      _language_structs = _language_structs + [[scope + st.name, scope, st]]
     end if
   end for
+end function
+
+/// Resolve declaration aliases with the same bounded expansion as codegen.
+/// @internal
+function _lang_resolve_import_alias(name)
+  if typeof(name) != "string" or len(_language_import_aliases) <= 0 then return name end if
+  for step = 0 to 7
+    dot = s.indexOf(name, ".", 0)
+    if typeof(dot) != "int" or dot < 0 then break end if
+    first = s.substr(name, 0, dot)
+    target = ""
+    for ai = 0 to len(_language_import_aliases) - 1
+      alias = _language_import_aliases[ai]
+      if alias.key == first then target = alias.value break end if
+    end for
+    if target == "" then break end if
+    name = target + s.substr(name, dot, len(name) - dot)
+  end for
+  return name
 end function
 
 /// Find a class or struct declaration using the same namespace preference as interfaces.
 /// @internal
 function _lang_find_struct_item(raw_name, prefix)
+  raw_name = _lang_resolve_import_alias(raw_name)
   local_name = prefix + raw_name
   unique = void
   if len(_language_structs) <= 0 then return void end if
   for i = 0 to len(_language_structs) - 1
+    if _language_structs[i][0] == local_name then return _language_structs[i] end if
+  end for
+  for i = 0 to len(_language_structs) - 1
+    if _language_structs[i][0] == raw_name then return _language_structs[i] end if
+  end for
+  for i = 0 to len(_language_structs) - 1
     item = _language_structs[i]
-    if item[0] == local_name or item[0] == raw_name then return item end if
     full = item[0]
     last_dot = s.lastIndexOf(full, ".")
     simple = full
@@ -7137,11 +7187,17 @@ end function
 /// @internal
 function _lang_find_interface(raw_name, prefix)
   if len(_language_interfaces) <= 0 then return void end if
+  raw_name = _lang_resolve_import_alias(raw_name)
   local_name = prefix + raw_name
   unique = void
   for i = 0 to len(_language_interfaces) - 1
+    if _language_interfaces[i][0] == local_name then return _language_interfaces[i][1] end if
+  end for
+  for i = 0 to len(_language_interfaces) - 1
+    if _language_interfaces[i][0] == raw_name then return _language_interfaces[i][1] end if
+  end for
+  for i = 0 to len(_language_interfaces) - 1
     item = _language_interfaces[i]
-    if item[0] == local_name or item[0] == raw_name then return item[1] end if
     full = item[0]
     simple = full
     last_dot = s.lastIndexOf(full, ".")
@@ -7157,12 +7213,18 @@ end function
 /// Resolve an interface reference to its qualified declaration name.
 /// @internal
 function _lang_interface_qname(raw_name, prefix)
+  raw_name = _lang_resolve_import_alias(raw_name)
   local_name = prefix + raw_name
   unique = ""
   if len(_language_interfaces) <= 0 then return "" end if
   for i = 0 to len(_language_interfaces) - 1
+    if _language_interfaces[i][0] == local_name then return local_name end if
+  end for
+  for i = 0 to len(_language_interfaces) - 1
+    if _language_interfaces[i][0] == raw_name then return raw_name end if
+  end for
+  for i = 0 to len(_language_interfaces) - 1
     full = _language_interfaces[i][0]
-    if full == local_name or full == raw_name then return full end if
     simple = full
     last_dot = s.lastIndexOf(full, ".")
     if typeof(last_dot) == "int" and last_dot >= 0 then simple = s.substr(full, last_dot + 1, len(full) - last_dot - 1) end if
@@ -7483,10 +7545,10 @@ end function
 
 /// Parse or represent prepare language features in the MiniLang front end.
 /// @param program Value supplied for `program`.
-function prepare_language_features(program)
+function prepare_language_features(program, import_aliases = void)
   /// Current language serial used by this routine.
   /// @internal
-  global _language_serial, _language_needs_await, _language_needs_select, _language_needs_async_pool, _language_async_pool_name, _language_await_pos, _language_await_file, _language_select_pos, _language_select_file, _language_failure, _language_current_base, _language_current_class, _language_current_receiver_types
+  global _language_serial, _language_needs_await, _language_needs_select, _language_needs_async_pool, _language_async_pool_name, _language_await_pos, _language_await_file, _language_select_pos, _language_select_file, _language_failure, _language_current_base, _language_current_class, _language_current_receiver_types, _language_import_aliases
   _language_serial = 0
   _language_needs_await = false
   _language_needs_select = false
@@ -7499,6 +7561,8 @@ function prepare_language_features(program)
   _language_current_base = void
   _language_current_class = void
   _language_current_receiver_types = []
+  _language_import_aliases = import_aliases
+  if typeof(_language_import_aliases) != "array" then _language_import_aliases = [] end if
   validation = _lang_expand_classes(program)
   if validation != "" then return error(1600, validation) end if
   validation = _lang_validate_interfaces(program)

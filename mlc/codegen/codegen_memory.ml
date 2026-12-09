@@ -2007,6 +2007,29 @@ function emit_gc_collect_function(state)
     end for
   end if
 
+  // Module-private roots are registered before any module initializer runs.
+  if d.data_has_label(state.data, "ml_native_roots_head") then
+    state.asm = a.mov_rax_rip_qword(state.asm, "ml_native_roots_head")
+    state.asm = a.mov_r64_r64(state.asm, "r13", "rax")
+    state.asm = a.mark(state.asm, L_BODY + "_native_roots")
+    state.asm = a.test_r64_r64(state.asm, "r13", "r13")
+    state.asm = a.jcc(state.asm, "e", L_ROOT_FRAMES)
+    state.asm = a.mov_r64_membase_disp(state.asm, "r14", "r13", 8)
+    state.asm = a.mov_r64_membase_disp(state.asm, "rbx", "r13", 16)
+    state.asm = a.mark(state.asm, L_BODY + "_native_root_slot")
+    state.asm = a.test_r64_r64(state.asm, "rbx", "rbx")
+    state.asm = a.jcc(state.asm, "e", L_BODY + "_native_roots_next")
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "r14", 0)
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rax", 0)
+    state.asm = a.call(state.asm, L_MARK_VALUE)
+    state.asm = a.add_r64_imm(state.asm, "r14", 8)
+    state.asm = a.dec_r64(state.asm, "rbx")
+    state.asm = a.jmp(state.asm, L_BODY + "_native_root_slot")
+    state.asm = a.mark(state.asm, L_BODY + "_native_roots_next")
+    state.asm = a.mov_r64_membase_disp(state.asm, "r13", "r13", 0)
+    state.asm = a.jmp(state.asm, L_BODY + "_native_roots")
+  end if
+
   state.asm = a.mark(state.asm, L_ROOT_FRAMES)
   if threaded_gc then
     state.asm = a.mov_rax_rip_qword(state.asm, "thread_contexts_head")

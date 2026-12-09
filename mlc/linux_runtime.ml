@@ -75,6 +75,15 @@ function prepare_dynamic_imports(state)
     rec = d.data_label_record(state.data, loader_label)
     imports = imports + [sysv.DynamicImport(runtime_libraries[i], runtime_symbols[i], rec.offset)]
   end for
+  for each item in state.native_dynamic_imports
+    loader_label = item[2]
+    if d.data_has_label(state.data, loader_label) == false then
+      state.data = d.data_pad_align(state.data, 8)
+      state.data = d.data_add_u64(state.data, loader_label, 0)
+    end if
+    rec = d.data_label_record(state.data, loader_label)
+    imports = imports + [sysv.DynamicImport(item[0], item[1], rec.offset)]
+  end for
   xs = state.extern_sigs
   if typeof(xs) != "array" or len(xs) <= 0 then return sysv.DynamicImportsResult(state, imports) end if
   for i = 0 to len(xs) - 1

@@ -33,6 +33,7 @@ import mlc.codegen.codegen_threads as th
 import mlc.incremental as incremental
 import mlc.library as library
 import mlc.library_boundary as library_boundary
+import mlc.native_link as native_link
 
 // Explicit native-GC calls inside the self-hosted compiler need a process root
 // for the large codegen graph.  The generated liveness map is intentionally
@@ -568,7 +569,9 @@ function _clone_function_node_for_emit(fn_node)
     try(fn_node._ml_env_hop),
     try(fn_node._pos),
     _coerce_name(try(fn_node._filename)),
-    try(fn_node._ml_stack_variadic_safe)
+    try(fn_node._ml_stack_variadic_safe),
+    try(fn_node._ml_native_key),
+    try(fn_node._ml_native_owner)
   )
 end function
 
@@ -2500,7 +2503,7 @@ function _emit_storage_stmt(state, stmt, k)
         gnm = _coerce_name(stmt.names[gi])
         if gnm == "" then continue end if
         gq = _resolve_global_target(state, gnm)
-        state = scope.declare_function_global(state, gnm, gq)
+        state = scope.declare_function_global(state, gnm, gq, stmt)
       end for
     end if
     return state
@@ -2656,6 +2659,10 @@ function _emit_storage_stmt(state, stmt, k)
       state = exprmod.cg_emit_expr(state, value)
       state = scope.emit_store_existing_global(state, full)
       return state
+    end if
+
+    if exprmod.native_semantics_active(state) then
+      return exprmod.emit_native_semantic_call(state, "set:" + field, [obj_expr, stmt.expr], stmt)
     end if
 
     known_struct_sm = exprmod._opt_expr_known_type(state, obj_expr)
@@ -6990,7 +6997,7 @@ function _analysis_scan_stmt(state, st)
         // later implicit read resolve to an uninitialized global instead of
         // the module global written by the explicitly declared writer.
         gq = _resolve_global_target_scan(state, gnm, state.current_qname_prefix, state.current_file_prefix)
-        state = scope.declare_function_global(state, gnm, gq)
+        state = scope.declare_function_global(state, gnm, gq, st)
       end for
     end if
     return state
@@ -8879,7 +8886,8 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
         state.diagnostics = state.diagnostics +["function name '" + base_name + "' is reserved"]
       end if
 
-      if base_name == "main" and not state.library_mode then
+      imported_function = typeof(try(st._ml_native_key)) == "string" and st._ml_native_key != ""
+      if base_name == "main" and not state.library_mode and not imported_function then
         if pref != "" then
           state.diagnostics = state.diagnostics +["main(args) must be declared at top-level"]
         end if
@@ -8891,7 +8899,9 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
       end if
 
       qname = base_name
-      if pref != "" and (base_name != "main" or state.library_mode) then qname = pref + base_name end if
+      // Constructor helper names already encode the full class name. Their
+      // source-file identity still supplies context for default expressions.
+      if pref != "" and (base_name != "main" or state.library_mode or imported_function) and not s.startsWith(base_name, "__ml_ctor$") then qname = pref + base_name end if
       if _user_function_has(state, qname) then
         state.diagnostics = state.diagnostics +["duplicate function: " + qname]
         continue
@@ -9016,6 +9026,7 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
 
           mfn.name = qfn
           mfn.params = params_new
+          if typeof(try(mfn._ml_native_key)) == "string" then mfn._ml_native_key = qfn end if
 
           if _user_function_has(state, qfn) then
             state.diagnostics = state.diagnostics +["method name conflicts with function: " + qfn]
@@ -9695,6 +9706,13 @@ function _declare_top_level_global_bindings(state, program)
     st = program[i]
     if typeof(st) != "struct" then continue end if
     k = _coerce_name(st.node_kind)
+    // Imported declarations describe storage whose initializer executes in
+    // the DLL/SO. Reserve that shared host slot even though its body is skipped.
+    if s.startsWith(_st_file(st), "<native:") and (k == "Assign" or k == "SynchronizedDecl") then
+      qn = _coerce_name(st.name)
+      if qn != "" then state = scope.declare_global_binding_root(state, qn, st, false, void) end if
+      continue
+    end if
     // Only constants need an early root binding for the fixed-point constexpr
     // pass below.  Predeclaring ordinary assignments changes lexical shadowing:
     // a later top-level `x = ...` would otherwise capture an earlier block's
@@ -10049,6 +10067,7 @@ function _program_main_name(state)
     for i = 0 to len(state.user_functions) - 1
       it = state.user_functions[i]
       if typeof(it) == "array" and len(it) == 2 and it[0] == "main" then
+        if typeof(try(it[1]._ml_native_key)) == "string" then continue end if
         return "main"
       end if
     end for
@@ -10123,6 +10142,8 @@ end function
 /// Releases or resets clear program function state.
 /// @internal
 function _clear_program_function_state(state)
+  // Descriptor emission still needs callable ownership and canonical init IDs.
+  if state.native_module_mode or state.native_host_mode then return state end if
   state.user_functions = []
   state.nested_user_functions = []
   state.user_function_index = t.fastmap_new(16)
@@ -10435,6 +10456,31 @@ end function
 /// Creates build module init recs.
 /// @internal
 function _build_module_init_recs(state, program)
+  if (state.native_module_mode or state.native_host_mode) and typeof(program) == "array" then
+    // Hoisted constructors can append declarations from an earlier file.
+    // One canonical file must still have one initializer and one shared guard.
+    native_groups = t.fastmap_new(64)
+    native_group_order = []
+    for each native_stmt in program
+      native_file = _st_file(native_stmt)
+      if native_file == "" then native_file = "<module:entry>" end if
+      native_items = t.fastmap_get(native_groups, native_file, void)
+      if typeof(native_items) != "struct" then
+        native_group_order = native_group_order + [native_file]
+        native_items = t.arr_chunk_new(64)
+      end if
+      native_items = t.arr_chunk_push(native_items, native_stmt)
+      native_groups = t.fastmap_set(native_groups, native_file, native_items)
+    end for
+    native_program = t.arr_chunk_new(256)
+    for each native_file in native_group_order
+      native_items = t.arr_chunk_finish(t.fastmap_get(native_groups, native_file, void))
+      for each native_stmt in native_items
+        native_program = t.arr_chunk_push(native_program, native_stmt)
+      end for
+    end for
+    program = t.arr_chunk_finish(native_program)
+  end if
   module_init_recs_b = t.arr_chunk_new(64)
   cur_mod_file = ""
   cur_mod_items_b = t.arr_chunk_new(64)
@@ -10609,9 +10655,9 @@ function prepare_program_for_objects(state, program)
   incremental.prepare(program)
   // Imported modules are part of program, so this closed-program scan safely
   // removes TLS/GC polling and heap synchronization when Thread is unreachable.
-  state.native_threads_possible = state.library_mode or _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false)
-  stats_requested = _stmts_use_gc_stats(program)
-  frame_requested = _stmts_reference_builtin("gc_frame_step", program)
+  state.native_threads_possible = state.library_mode or state.native_host_mode or _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false)
+  stats_requested = state.native_host_mode or state.native_module_mode or _stmts_use_gc_stats(program)
+  frame_requested = state.native_host_mode or state.native_module_mode or _stmts_reference_builtin("gc_frame_step", program)
   if typeof(state.heap_config) != "array" then state.heap_config = [] end if
   stats_configured = false
   stats_at = 0
@@ -10786,7 +10832,7 @@ function prepare_program_for_objects(state, program)
   // A library's entry file declares externally reachable functions. Their
   // callers are outside this compilation unit, so closed-program DCE cannot
   // discard them or their callable metadata.
-  if state.library_mode then
+  if state.library_mode or state.native_host_mode or state.native_module_mode then
     state.dead_functions = t.fastmap_new(16)
   else
     state.dead_functions = opt.unused_functions(state)
@@ -10820,6 +10866,7 @@ function prepare_program_for_objects(state, program)
     end for
   end if
   state = _closure_assign_env_layout(state, state.nested_user_functions)
+  state = native_link.plan(state)
   state = _mem_probe(state, "closure_done")
   state.typename_struct_by_id = []
   state.typename_struct_by_qname = []
@@ -11098,10 +11145,18 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
 
   // Install the main managed-thread context before heap initialization;
   // GC temporary roots are per-thread and route through gs:[0x28].
+  if library_mode and state.native_module_mode then
+    state.asm = a.mov_rax_rip_qword(state.asm, "ml_native_attached_host")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "ne", "ml_native_entry_runtime_ready")
+  end if
   state = th.emit_sync_init(state)
   // Initialize the one process-wide managed heap and collector metadata.
   state = mem.emit_heap_init(state, 0)
   state.asm = a.call(state.asm, "fn_cpu_init")
+  if library_mode and state.native_module_mode then
+    state.asm = a.mark(state.asm, "ml_native_entry_runtime_ready")
+  end if
 
   // Top-level module initializers execute inline in this entry frame and use
   // its expression-temp arena. Publish that arena before any initializer can
@@ -11117,6 +11172,7 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
   state = _mem_probe(state, "static_globals_done")
 
   state = core.push_cold_block_scope(state)
+  state = native_link.emit_startup(state)
   if typeof(module_init_recs) == "array" and len(module_init_recs) > 0 then
     // .mlo is a spill representation of the canonical monolithic stream.
     // Keep module bodies inline in __ml_entry so partitioning cannot add call
@@ -11125,6 +11181,7 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
       mr = module_init_recs[mri]
       if typeof(mr) != "array" or len(mr) < 5 then continue end if
       mfile = _coerce_name(mr[0])
+      if s.startsWith(mfile, "<native:") then continue end if
       mstmts = mr[1]
       fn_lbl2 = _coerce_name(mr[2])
       flag_lbl2 = _coerce_name(mr[3])
@@ -11555,6 +11612,9 @@ function emit_user_function(state, fn_node, analysis_scratch)
   qn = _coerce_name(fn_node.name)
   code_name = _fn_codegen_name(state, fn_node)
   if code_name == "" then return state end if
+  if typeof(try(fn_node._ml_native_key)) == "string" and fn_node._ml_native_key != "" then
+    return native_link.emit_function(state, fn_node, code_name)
+  end if
   // Still lower unused bodies for semantic diagnostics and deterministic
   // metadata/inline budgets; only their instruction fragment is discarded.
   retained_asm = void
@@ -12407,6 +12467,7 @@ function max_calls_expr(state, ex, owner = void, seen_defaults = void)
     args = _analysis_call_args(ex)
     cal = _analysis_call_callee(ex)
     m = len(args)
+    if try(state.native_module_mode) == true then m = m + 1 end if
     declarations = []
     raw = _member_qname(cal)
     if raw != "" then

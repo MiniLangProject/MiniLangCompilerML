@@ -32,6 +32,7 @@ import std.io.file as fileio
 import std.checksum.crc32 as crc32
 import std.checksum.crc32c as crc32c
 import mlc.tools as t
+import mlc.native_module as native_module
 
 #if TARGET_OS == "windows"
 /// Returns get full path name w.
@@ -94,6 +95,8 @@ struct ProjectBuild
   incremental,
   /// Expanded args associated with `ProjectBuild`.
   expanded_args,
+  /// Fingerprinting records whether a restored program may need DLL/SO deployment.
+  native_inputs = false,
 end struct
 
 /// Success/error envelope for command-line manifest expansion.
@@ -124,6 +127,8 @@ struct ProjectFileCollector
   seen_files,
   /// Seen dirs associated with `ProjectFileCollector`.
   seen_dirs,
+  /// The current build artifact must not invalidate its own cache entry.
+  output_path = "",
 end struct
 
 /// Resolve dirname during project and module loading.
@@ -499,9 +504,10 @@ function _collect_ml_files_inner(path, excluded, collector, follow_directory_lin
   // directory entry adds syscall overhead without changing the key.
   absolute = path
   path_key = _path_key(absolute)
-  if path_key == _path_key(excluded) then return collector end if
+  if path_key == _path_key(excluded) or path_key == collector.output_path then return collector end if
   if fs.isFile(absolute) then
-    if (s.endsWith(s.toLowerAscii(absolute), ".ml") or s.endsWith(s.toLowerAscii(absolute), ".ml2")) and t.fastmap_has(collector.seen_files, path_key) == false then
+    suffix = s.toLowerAscii(absolute)
+    if (s.endsWith(suffix, ".ml") or s.endsWith(suffix, ".ml2") or s.endsWith(suffix, ".dll") or s.endsWith(suffix, ".so")) and t.fastmap_has(collector.seen_files, path_key) == false then
       collector.seen_files = t.fastmap_set(collector.seen_files, path_key, 1)
       collector.files = t.arr_vec_push(collector.files, absolute)
     end if
@@ -648,7 +654,7 @@ function _collector_add_import_file(collector, path, excluded)
 #else
   separator = "\\"
 #endif
-  if key == excluded_key or s.startsWith(key, excluded_key + separator) then return collector end if
+  if key == excluded_key or key == collector.output_path or s.startsWith(key, excluded_key + separator) then return collector end if
   if fs.isFile(absolute) and t.fastmap_has(collector.seen_files, key) == false then
     collector.seen_files = t.fastmap_set(collector.seen_files, key, 1)
     collector.files = t.arr_vec_push(collector.files, absolute)
@@ -663,9 +669,24 @@ function _collect_import_dependencies(collector, include_dirs, excluded)
   while scan_index < t.arr_vec_count(collector.files)
     importer = t.arr_vec_get(collector.files, scan_index, "")
     scan_index = scan_index + 1
-    source = fs.readAllText(importer)
-    if typeof(source) != "string" then continue end if
-    requests = _quoted_import_paths(source)
+    suffix = s.toLowerAscii(importer)
+    requests = []
+    if s.endsWith(suffix, ".dll") or s.endsWith(suffix, ".so") then
+      // Quoted libraries can live outside every broad root. Hash each sibling
+      // dependency as well; ordinary foreign images have no module footer.
+      metadata = try(native_module.read_module(importer))
+      if typeof(metadata) == "array" and len(metadata) == 7 and metadata[0] == "MiniLang-native-module" and metadata[1] == 1 and typeof(metadata[6]) == "array" and len(metadata[6]) == 6 and typeof(metadata[6][4]) == "array" then
+        for each dependency in metadata[6][4]
+          if typeof(dependency) == "array" and len(dependency) == 4 and typeof(dependency[0]) == "string" and dependency[0] != "" and not s.contains(dependency[0], "/") and not s.contains(dependency[0], "\\") and not s.contains(dependency[0], "\0") then
+            requests = requests + [dependency[0]]
+          end if
+        end for
+      end if
+    else
+      source = fs.readAllText(importer)
+      if typeof(source) != "string" then continue end if
+      requests = _quoted_import_paths(source)
+    end if
     if len(requests) <= 0 then continue end if
     for request_index = 0 to len(requests) - 1
       requested = requests[request_index]
@@ -794,6 +815,7 @@ end function
 /// @param input_path Value supplied for `input_path`.
 /// @param include_dirs Value supplied for `include_dirs`.
 function fingerprint(pb, input_path, include_dirs)
+  pb.native_inputs = false
   h = ProjectHash(2166136261, 3266489917)
   h = _hash_text(h, "MiniLang-project-cache-v2")
   for ai = 0 to len(pb.expanded_args) - 1
@@ -813,6 +835,7 @@ function fingerprint(pb, input_path, include_dirs)
     end for
   end if
   collector = ProjectFileCollector(t.arr_vec_new(256), t.fastmap_new(512), t.fastmap_new(256))
+  if len(pb.expanded_args) > 1 then collector.output_path = _path_key(_abspath(pb.expanded_args[1])) end if
   // An explicit entry may use --syntax with a nonstandard suffix. Always
   // fingerprint it and its quoted imports, independently of broad discovery.
   collector = _collector_add_import_file(collector, input_path, pb.cache_dir)
@@ -824,6 +847,8 @@ function fingerprint(pb, input_path, include_dirs)
   unique_files = sort.sortBy(unique_files, _string_less)
   if len(unique_files) > 0 then
     for fi = 0 to len(unique_files) - 1
+      suffix = s.toLowerAscii(unique_files[fi])
+      if s.endsWith(suffix, ".dll") or s.endsWith(suffix, ".so") then pb.native_inputs = true end if
       data = fs.readAllBytes(unique_files[fi])
       if typeof(data) == "error" then return data end if
       h = _hash_byte(h, 0)

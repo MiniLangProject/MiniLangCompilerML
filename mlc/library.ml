@@ -173,7 +173,7 @@ function prepare_program(program, input_path, target)
     if fn.is_async or fn.is_iterator then result_abi = "handle" end if
     specs = specs + [[export_name, qname, parameter_abi, result_abi, fn.params + []]]
   end for
-  if len(specs) == 0 then return error(1, "library requires at least one exported function") end if
+  if len(specs) == 0 and target == "minux-x64" then return error(1, "library requires at least one exported function") end if
   if len(specs) + len(runtime_specs) > 65536 then return error(1, "library supports at most 65536 exports") end if
   types.reset_arity()
   types.normalize(program)

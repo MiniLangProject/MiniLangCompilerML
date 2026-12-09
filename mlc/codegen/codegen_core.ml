@@ -29,6 +29,7 @@ import mlc.codegen.codegen_memory as mem
 import mlc.codegen.codegen_builtins_alloc as bal
 import mlc.codegen.codegen_threads as th
 import mlc.codegen.codegen_concurrent_gc as cgc
+import mlc.shared_runtime as shared_runtime_abi
 
 /// Complete mutable state threaded through every backend emission function. Collection fields use indexed/capacity-backed representations on hot paths.
 struct CgState
@@ -313,6 +314,23 @@ struct CgState
   library_exports,
   /// Source and ABI metadata retained for native wrappers and the C header.
   library_specs,
+  /// Native module binding metadata; ordinary programs retain empty values.
+  native_module_config,
+  native_data_symbols,
+  native_call_symbols,
+  native_type_slots,
+  native_semantic_requests,
+  native_module_mode,
+  native_semantic_host,
+  native_host_mode,
+  native_host_helpers_emitted,
+  native_imports,
+  native_function_bindings,
+  native_descriptor_imports,
+  native_dynamic_imports,
+  native_semantic_catalog,
+  /// Active emitted function; semantic bridges must use their local lowering.
+  _debug_current_function = "",
 end struct
 
 /// Compatibility lookup records used where older compiler images pass arrays.
@@ -778,6 +796,20 @@ function cg_core_new(source, filename, import_aliases, extern_sigs, extern_struc
   void,
   false,
   [],
+  [],
+  void,
+  [],
+  [],
+  t.fastmap_new(16),
+  t.fastmap_new(16),
+  false,
+  false,
+  false,
+  false,
+  [],
+  t.fastmap_new(64),
+  t.fastmap_new(16),
+  [],
   []
   )
   cg.library_mode = mem._heap_cfg_get_bool(cg, "library_mode", false)
@@ -1095,6 +1127,9 @@ end function
 /// @internal
 function _current_function_prefix(state)
   if typeof(state.current_qname_prefix) == "string" and state.current_qname_prefix != "" then
+    if s.startsWith(state.current_qname_prefix, "__ml_ctor$") then
+      return s.substr(state.current_qname_prefix, 10, len(state.current_qname_prefix) - 10)
+    end if
     return state.current_qname_prefix
   end if
   return _current_file_package_prefix(state)
@@ -2293,6 +2328,11 @@ end function
 /// Emit emit used helpers as shared native-codegen support.
 /// @param state Value supplied for `state`.
 function emit_used_helpers(state)
+  if state.native_host_mode then
+    for each helper in shared_runtime_abi.supported_runtime_helpers(state)
+      state.used_helpers = _append_unique(state.used_helpers, helper)
+    end for
+  end if
   if typeof(state.emitted_helpers) != "array" then state.emitted_helpers = [] end if
 
   // Helper discovery is iterative because emitting one helper can reference

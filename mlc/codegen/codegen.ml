@@ -443,7 +443,25 @@ function _clone_state_for_object(base, seed_runtime)
   st.mutable_user_functions = base.mutable_user_functions
   st.typeflow_function = void
 
+  st.native_module_config = base.native_module_config
+  st.native_data_symbols = base.native_data_symbols
+  st.native_call_symbols = base.native_call_symbols
+  st.native_type_slots = base.native_type_slots
+  st.native_semantic_requests = base.native_semantic_requests
+  st.native_module_mode = base.native_module_mode
+  st.native_semantic_host = base.native_semantic_host
+  st.native_host_mode = base.native_host_mode
+  st.native_host_helpers_emitted = base.native_host_helpers_emitted
+  st.native_imports = base.native_imports
+  st.native_function_bindings = base.native_function_bindings
+  st.native_descriptor_imports = base.native_descriptor_imports
+  st.native_dynamic_imports = base.native_dynamic_imports
+  st.native_semantic_catalog = base.native_semantic_catalog
+  st._debug_current_function = base._debug_current_function
+
   st.asm = a.newCodegenAsmBuilder()
+  st.asm.shared_data_slots = base.asm.shared_data_slots
+  st.asm.shared_call_slots = base.asm.shared_call_slots
   if seed_runtime then
     st.data = _copy_data_builder(base.data)
     st.bss = _copy_bss_builder(base.bss)
@@ -471,7 +489,10 @@ end function
 function start_object_fragment(cg)
   if typeof(cg) != "struct" then return cg end if
   if typeof(cg.state) != "struct" then return cg end if
+  old_asm = cg.state.asm
   cg.state.asm = a.newCodegenAsmBuilder()
+  cg.state.asm.shared_data_slots = old_asm.shared_data_slots
+  cg.state.asm.shared_call_slots = old_asm.shared_call_slots
   cg.state._inline_param_stack = stmt.cg_emit_stmt
   return cg
 end function

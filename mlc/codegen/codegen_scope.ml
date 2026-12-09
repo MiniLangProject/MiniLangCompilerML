@@ -1847,7 +1847,7 @@ end function
 /// @param state Value supplied for `state`.
 /// @param local_name Value supplied for `local_name`.
 /// @param qualified_name Value supplied for `qualified_name`.
-function declare_function_global(state, local_name, qualified_name)
+function declare_function_global(state, local_name, qualified_name, decl_node = void)
   ln = _coerce_name(local_name)
   qn = _coerce_name(qualified_name)
   if ln == "" then return state end if
@@ -1869,7 +1869,7 @@ function declare_function_global(state, local_name, qualified_name)
 
   b = resolve_binding(state, qn)
   if typeof(b) != "struct" or b.kind != "global" or b.depth != 0 then
-    state = declare_global_binding_root(state, qn, 0, false, 0)
+    state = declare_global_binding_root(state, qn, decl_node, false, 0)
   end if
 
   state.func_globals = _append_unique(state.func_globals, ln)

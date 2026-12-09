@@ -24,11 +24,58 @@ import mlc.constants as c
 import mlc.tools as t
 import mlc.data as d
 import mlc.minilang_parser as ml
+import mlc.native_semantics as native_semantics
 import mlc.codegen.codegen_scope as scope
 import mlc.codegen.codegen_opt as opt
 import mlc.codegen.codegen_core as core
 import mlc.codegen.codegen_memory as mem
 import mlc.codegen.codegen_threads as th
+
+function native_semantics_active(state)
+  return native_semantics.active(state)
+end function
+
+/// Emit a regular managed call with left-to-right GC-rooted arguments.
+function emit_native_semantic_call(state, key, arguments, node)
+  name = native_semantics.function_name(key)
+  if typeof(_user_function_get(state, name)) != "struct" then
+    state.diagnostics = state.diagnostics + ["Missing native semantic bridge '" + key + "'"]
+    state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+    return state
+  end if
+  label = native_semantics.request(state, key)
+  count = len(arguments)
+  base = core.alloc_expr_temps(state, count * 8)
+  if typeof(base) != "int" or base <= 0 then
+    state.diagnostics = state.diagnostics + ["Expression temp overflow in native semantic call"]
+    state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+    return state
+  end if
+  for i = 0 to count - 1
+    state = cg_emit_expr(state, arguments[i])
+    state.asm = a.mov_rsp_disp32_rax(state.asm, base + i * 8)
+  end for
+  if count >= 1 then state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", base) end if
+  if count >= 2 then state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", base + 8) end if
+  if count >= 3 then state.asm = a.mov_r64_membase_disp(state.asm, "r8", "rsp", base + 16) end if
+  if count >= 4 then state.asm = a.mov_r64_membase_disp(state.asm, "r9", "rsp", base + 24) end if
+  if count > 4 then
+    for i = 4 to count - 1
+      state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", base + i * 8)
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x20 + (i - 4) * 8, "r11")
+    end for
+  end if
+  state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
+  state.asm = a.call(state.asm, label)
+  state = _emit_auto_errprop(state)
+  state = core.free_expr_temps(state, count * 8)
+  if count > 4 then
+    for i = 4 to count - 1
+      state.asm = a.mov_membase_disp_imm32(state.asm, "rsp", 0x20 + (i - 4) * 8, t.enc_void(), true)
+    end for
+  end if
+  return state
+end function
 
 /// Explicit success/value envelope for compile-time expression evaluation.
 struct ConstEvalResult
@@ -260,6 +307,7 @@ end function
 /// @internal
 function _variadic_param_stack_safe(fn)
   if typeof(fn) != "struct" then return false end if
+  if typeof(try(fn._ml_native_key)) == "string" and fn._ml_native_key != "" then return false end if
   // Object emission releases non-inline bodies before later callers are
   // lowered. A cached escape proof must outlive that body, just as in Python.
   cached = try(fn._ml_stack_variadic_safe)
@@ -1071,6 +1119,7 @@ function _qualify_identifier(state, name)
 
   qpref0 = ""
   if typeof(state.current_qname_prefix) == "string" then qpref0 = state.current_qname_prefix end if
+  if s.startsWith(qpref0, "__ml_ctor$") then qpref0 = s.substr(qpref0, 10, len(qpref0) - 10) end if
   fpref0 = ""
   if typeof(state.current_file_prefix) == "string" then fpref0 = state.current_file_prefix end if
   bid0 = 0
@@ -1102,8 +1151,7 @@ function _qualify_identifier(state, name)
     end if
   end if
 
-  fn_pref = ""
-  if typeof(state.current_qname_prefix) == "string" then fn_pref = state.current_qname_prefix end if
+  fn_pref = qpref0
   pkg_pref = ""
   if typeof(state.current_file_prefix) == "string" then pkg_pref = state.current_file_prefix end if
   if pkg_pref == "" then pkg_pref = fn_pref end if
@@ -1299,7 +1347,7 @@ function _emit_struct_field_index_dispatch(state, field, struct_id_reg, out_reg,
     fidx2 = pairs[j][1]
     l_hit = tag + "_hit_" + lid + "_" + j
     hits_b = t.arr_chunk_push(hits_b, [l_hit, fidx2])
-    state.asm = a.cmp_r32_imm(state.asm, struct_id_reg, sid2)
+    state = native_semantics.type_cmp(state, struct_id_reg, "struct", sid2)
     state.asm = a.jcc(state.asm, "e", l_hit)
   end for
 
@@ -2659,6 +2707,7 @@ end function
 /// @internal
 function _proved_direct_leaf_type(state, fn)
   if typeof(fn) != "struct" or len(fn.body) == 0 then return "" end if
+  if typeof(try(fn._ml_native_key)) == "string" and fn._ml_native_key != "" then return "" end if
   last = len(fn.body) - 1
   if t.ast_kind(fn.body[last]) != "Return" then return "" end if
   // Parameter guards can abort, but branches and calls can change the result.
@@ -2837,7 +2886,7 @@ function _emit_indirect_struct_guards(state, nargs, base, failure, node)
       end for
     end if
     if skip_binary then continue end if
-    state.asm = a.cmp_r32_imm(state.asm, "r10d", record[0])
+    state = native_semantics.type_cmp(state, "r10d", "struct", record[0])
     state.asm = a.jcc(state.asm, "e", "icall_field_guards_" + lid + "_" + record[0])
   end for
   state.asm = a.jmp(state.asm, done)
@@ -3104,6 +3153,11 @@ function _emit_expr_is_type(state, expr)
     end if
   end if
   sid = _state_struct_id_get(state, ty_q, 0)
+  if native_semantics.active(state) and (sid != 0 or is_interface or _state_enum_id_get(state, ty_q, -1) >= 0) then
+    state = emit_native_semantic_call(state, "is:" + ty_q, [expr.expr], expr)
+    if neg then state.asm = a.xor_r64_imm8(state.asm, "rax", 8) end if
+    return state
+  end if
   if sid != 0 or is_interface then
     accepted_ids = []
     if is_interface then
@@ -3155,7 +3209,7 @@ function _emit_expr_is_type(state, expr)
     state.asm = a.mark(state.asm, l_struct_sid_s)
     if len(accepted_ids) > 0 then
       for ai = 0 to len(accepted_ids) - 1
-        state.asm = a.cmp_r32_imm(state.asm, "edx", accepted_ids[ai])
+        state = native_semantics.type_cmp(state, "edx", "struct", accepted_ids[ai])
         state.asm = a.jcc(state.asm, "e", l_true_s)
       end for
     end if
@@ -3191,7 +3245,7 @@ function _emit_expr_is_type(state, expr)
     state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
     state.asm = a.shr_r64_imm8(state.asm, "r10", 3)
     state.asm = a.and_r64_imm(state.asm, "r10", 0xFFFF)
-    state.asm = a.cmp_r64_imm(state.asm, "r10", eid)
+    state = native_semantics.type_cmp(state, "r10", "enum", eid, ty_q, 64)
     state.asm = a.jcc(state.asm, "e", l_true_e)
     state.asm = a.jmp(state.asm, l_false_e)
 
@@ -3344,7 +3398,7 @@ function _emit_expr_member(state, expr)
         if _coerce_name(vars[vi]) == mname then
           eid = _state_enum_id_get(state, enum_base, -1)
           if eid >= 0 then
-            state.asm = a.mov_rax_imm64(state.asm, t.enc_enum(eid, vi))
+            state = native_semantics.emit_enum(state, enum_base, eid, vi)
             return state
           end if
         end if
@@ -3393,6 +3447,9 @@ function _emit_expr_member(state, expr)
     tgt = try(expr.target)
     obj_rt = try(expr.obj)
     if t.ast_is_node(tgt) == false and t.ast_is_node(obj_rt) then tgt = obj_rt end if
+  end if
+  if native_semantics.active(state) then
+    return emit_native_semantic_call(state, "get:" + mname, [tgt], expr)
   end if
   known_struct = _opt_expr_known_type(state, tgt)
   if s.startsWith(known_struct, "struct:") then
@@ -3451,7 +3508,7 @@ function _emit_expr_member(state, expr)
       if typeof(binary_field) == "array" then
         binary_count = binary_count + 1
         sid_binary = _state_struct_id_get(state, layout.qname, -1)
-        state.asm = a.cmp_r32_imm(state.asm, "edx", sid_binary)
+        state = native_semantics.type_cmp(state, "edx", "struct", sid_binary)
         state.asm = a.jcc(state.asm, "e", "memb_binary_" + fid_m + "_" + sid_binary)
       end if
     end for
@@ -7026,7 +7083,7 @@ function _emit_method_candidate_search(state, candidates, first, last, fid, fail
   middle = (first + last + 1) >> 1
   sid = candidates[middle][0]
   case_label = "mcall_case_" + fid + "_" + sid
-  state.asm = a.cmp_r32_imm(state.asm, "r10d", sid)
+  state = native_semantics.type_cmp(state, "r10d", "struct", sid)
   state.asm = a.jcc(state.asm, "e", case_label)
   left_label = fail_label
   if first < middle then left_label = "mcall_left_" + fid + "_" + sid end if
@@ -7385,7 +7442,7 @@ function _emit_expr_call(state, expr)
     obj_dyn = try(cal.obj)
     if t.ast_is_node(tgt_dyn) == false then tgt_dyn = obj_dyn end if
 
-    if mname_dyn != "" and typeof(state.struct_methods) == "array" and len(state.struct_methods) > 0 then
+    if mname_dyn != "" and ((typeof(state.struct_methods) == "array" and len(state.struct_methods) > 0) or native_semantics.active(state)) then
       // A concrete receiver fact makes runtime tag/type checks, struct-id
       // dispatch and the polymorphic cache redundant. It also gives a small
       // inline method to the existing source-level inliner.
@@ -7418,6 +7475,9 @@ function _emit_expr_call(state, expr)
         return state
       end if
       total_dyn = nargs + 1
+      if native_semantics.active(state) then
+        return emit_native_semantic_call(state, "method:" + mname_dyn + ":" + nargs, [tgt_dyn] + call_args, expr)
+      end if
       known_arity_dyn = -1
       if typeof(known_def_dyn) == "struct" and typeof(try(known_def_dyn.params)) == "array" then
         known_arity_dyn = len(known_def_dyn.params)
@@ -7564,7 +7624,7 @@ function _emit_expr_call(state, expr)
             small_last_dyn = small_i_dyn == len(cands_dyn) - 1
             small_next_dyn = l_fail_dyn
             if not small_last_dyn then small_next_dyn = "mcall_small_next_" + fid_dyn + "_" + small_i_dyn end if
-            state.asm = a.cmp_r32_imm(state.asm, "r10d", small_sid_dyn)
+            state = native_semantics.type_cmp(state, "r10d", "struct", small_sid_dyn)
             state.asm = a.jcc(state.asm, "ne", small_next_dyn)
             state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
             state.asm = a.call(state.asm, "fn_user_" + small_fn_dyn)
@@ -7988,6 +8048,19 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
         field_native = t.ast_value(call_args[1])
       end if
     end if
+    if native_semantics.active(state) then
+      if is_offset then
+        if native_semantics._member_name(field_native) then
+          return [emit_native_semantic_call(state, "binary:offset:" + field_native, [call_args[0]], call_args[0]), true]
+        end if
+      else
+        operation = ""
+        for each candidate in ["is", "ptr", "size", "ref"]
+          if native_semantics.binary_builtin(candidate) == native_name then operation = candidate end if
+        end for
+        return [emit_native_semantic_call(state, "binary:" + operation, call_args, call_args[0]), true]
+      end if
+    end if
     state = cg_emit_expr(state, call_args[0])
     if is_ref_offset then
       object_off_native = core.alloc_expr_temps(state, 8)
@@ -8027,7 +8100,7 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
         if sid_native < 0 then continue end if
         arm_native = "binary_native_arm_" + lid_native + "_" + sid_native
         next_native = "binary_native_next_" + lid_native + "_" + sid_native
-        state.asm = a.cmp_r32_imm(state.asm, "r11d", sid_native)
+        state = native_semantics.type_cmp(state, "r11d", "struct", sid_native)
         state.asm = a.jcc(state.asm, "e", arm_native)
         state.asm = a.jmp(state.asm, next_native)
         state.asm = a.mark(state.asm, arm_native)
@@ -10498,7 +10571,7 @@ function _emit_direct_struct_constructor(state, scallee, sid, call_args, nargs, 
     state.asm = a.mov_membase_disp_r64(state.asm, "rsp", base_struct, "rax")
     state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
     state.asm = a.mov_membase_disp_imm32(state.asm, "r11", 0, c.OBJ_STRUCT, false)
-    state.asm = a.mov_membase_disp_imm32(state.asm, "r11", 4, sid, false)
+    state = native_semantics.type_store(state, "r11", 4, "struct", sid)
     if is_binary then state = emit_binary_zero_payload(state, "r11", binary_layout.size) end if
     field_contracts = _state_struct_field_types_get(state, scallee)
     field_failure = ""
@@ -10935,6 +11008,15 @@ function _emit_indirect_callable_call(state, cal, callee, raw_name, call_args, n
     state.asm = a.jmp(state.asm, l_done_nm)
 
     state.asm = a.mark(state.asm, l_stt_nm)
+    if native_semantics.active(state) then
+      // The host knows field contracts and binary layouts of its own types.
+      captures = []
+      for ni = 0 to nargs
+        captures = captures + [ml.DeferredCapture("DeferredCapture", base_nm + ni * 8, t.ast_pos(cal), t.ast_filename(cal))]
+      end for
+      state = emit_native_semantic_call(state, "call:" + nargs, captures, cal)
+      state.asm = a.jmp(state.asm, l_done_nm)
+    end if
     lid_class_nm = _next_lid(state)
     l_stt_concrete_nm = "icall_stt_concrete_" + lid_class_nm
     l_stt_fields_nm = "icall_stt_fields_" + lid_class_nm
@@ -11007,7 +11089,7 @@ function _emit_indirect_callable_call(state, cal, callee, raw_name, call_args, n
       state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", base_nm)
       state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "r11", 8)
       for each arm in binary_indirect
-        state.asm = a.cmp_r32_imm(state.asm, "r10d", arm[0])
+        state = native_semantics.type_cmp(state, "r10d", "struct", arm[0])
         state.asm = a.jcc(state.asm, "e", "icall_binary_" + arm[0] + "_" + regular_indirect)
       end for
       state.asm = a.jmp(state.asm, regular_indirect)
@@ -11018,7 +11100,7 @@ function _emit_indirect_callable_call(state, cal, callee, raw_name, call_args, n
         state.asm = a.call(state.asm, "fn_alloc")
         state.asm = a.mov_r64_r64(state.asm, "r12", "rax")
         state.asm = a.mov_membase_disp_imm32(state.asm, "r12", 0, c.OBJ_STRUCT, false)
-        state.asm = a.mov_membase_disp_imm32(state.asm, "r12", 4, arm[0], false)
+        state = native_semantics.type_store(state, "r12", 4, "struct", arm[0])
         state = emit_binary_zero_payload(state, "r12", layout.size)
         if nargs > 0 then
           for fi_binary = 0 to nargs - 1
@@ -11513,6 +11595,7 @@ function _qname_with_prefixes(state, qname)
   vals = t.arr_chunk_finish(vals_b)
 
   p1 = state.current_qname_prefix
+  if typeof(p1) == "string" and s.startsWith(p1, "__ml_ctor$") then p1 = s.substr(p1, 10, len(p1) - 10) end if
   if typeof(p1) == "string" and p1 != "" then
     if p1[len(p1) - 1] != "." then p1 = p1 + "." end if
     cand = p1 + qname
@@ -12375,7 +12458,7 @@ function _emit_extern_out_from_stack(state, abi_ty, stack_off, pos)
     state.asm = a.mov_rsp_disp32_rax(state.asm, base_off)
     state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
     state.asm = a.mov_membase_disp_imm32(state.asm, "r11", 0, c.OBJ_STRUCT, false)
-    state.asm = a.mov_membase_disp_imm32(state.asm, "r11", 4, sid, false)
+    state = native_semantics.type_store(state, "r11", 4, "struct", sid)
     if len(fields) > 0 then
       for efi = 0 to len(fields) - 1
         state = _emit_extern_out_from_stack(state, types[efi], stack_off + offsets[efi], pos)
@@ -12944,6 +13027,8 @@ end function
 /// @internal
 function _function_wants_inline(fn, operator_overloads_present = false)
   if typeof(fn) != "struct" then return false end if
+  if typeof(try(fn._ml_native_key)) == "string" and fn._ml_native_key != "" then return false end if
+  if s.startsWith(_coerce_name(try(fn.name)), "__ml_native_semantic_") then return false end if
   if typeof(try(fn.is_inline)) == "bool" and fn.is_inline then return true end if
   if typeof(try(fn.is_synchronized)) == "bool" and fn.is_synchronized then return false end if
   name = _coerce_name(try(fn.name))
@@ -13033,6 +13118,8 @@ end function
 /// @internal
 function _inline_call_eligible(fn)
   if typeof(fn) != "struct" then return false end if
+  if typeof(try(fn._ml_native_key)) == "string" and fn._ml_native_key != "" then return false end if
+  if s.startsWith(_coerce_name(try(fn.name)), "__ml_native_semantic_") then return false end if
   stats = InlineStats(0, 0, 0, 0, 0, false, false, false)
   body = try(fn.body)
   if typeof(body) != "array" then body = [] end if

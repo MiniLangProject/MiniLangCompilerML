@@ -123,7 +123,7 @@ end function
 
 /// Serialize PT_INTERP contents, SysV symbol/hash tables, RELA relocations and the DT_* vector as one deterministic data-segment blob. Import order remains significant because it is part of Python/self-hosted binary parity.
 /// @internal
-function _dynamic_blob(imports, image_base, data_off, blob_off, target)
+function _dynamic_blob(imports, image_base, data_off, blob_off, target, runpath = "")
   interp = bytes("/lib64/ld-linux-x86-64.so.2\0")
   if target == "minux-x64" then interp = bytes("/lib/ld-minux.so\0") end if
   blob = interp
@@ -142,6 +142,7 @@ function _dynamic_blob(imports, image_base, data_off, blob_off, target)
   dynstr = bytes(1, 0)
   offsets = []
   combined = libraries + symbols
+  if runpath != "" then combined = combined + [runpath] end if
   if len(combined) > 0 then
     for i = 0 to len(combined) - 1
       value = combined[i]
@@ -194,8 +195,10 @@ function _dynamic_blob(imports, image_base, data_off, blob_off, target)
   end if
   entries = [
     [4, blob_addr + hash_off], [5, blob_addr + dynstr_off], [6, blob_addr + dynsym_off],
-    [10, len(dynstr)], [11, 24], [7, blob_addr + rela_off], [8, rela_size], [9, 24], [0, 0]
+    [10, len(dynstr)], [11, 24], [7, blob_addr + rela_off], [8, rela_size], [9, 24]
   ]
+  if runpath != "" then entries = entries + [[29, _string_offset(offsets, runpath)]] end if
+  entries = entries + [[0, 0]]
   for i = 0 to len(entries) - 1
     blob = blob + t.u64(entries[i][0]) + t.u64(entries[i][1])
     entry_count = entry_count + 1
@@ -206,9 +209,9 @@ end function
 /// Measure the exact metadata payload with the same serializer used by build().
 /// @param imports Value supplied for `imports`.
 /// @param target ELF platform, linux-x64 or minux-x64.
-function dynamic_size_for_target(imports, target)
+function dynamic_size_for_target(imports, target, runpath = "")
   if typeof(imports) != "array" or len(imports) <= 0 then return 0 end if
-  return len(_dynamic_blob(imports, 0, 0, 0, target).data)
+  return len(_dynamic_blob(imports, 0, 0, 0, target, runpath).data)
 end function
 
 /// Encode one ELF64 program header. File and virtual offsets intentionally use the same fixed-address layout so no section-header table is required.
@@ -226,14 +229,14 @@ end function
 /// @param entry_offset Value supplied for `entry_offset`.
 /// @param imports Value supplied for `imports`.
 /// @param target ELF platform, linux-x64 or minux-x64.
-function build_for_target(text, rdata, data, bss_size, entry_offset, imports, target)
-  dyn_size = dynamic_size_for_target(imports, target)
+function build_for_target(text, rdata, data, bss_size, entry_offset, imports, target, runpath = "")
+  dyn_size = dynamic_size_for_target(imports, target, runpath)
   layout = plan_for_target(len(text), len(rdata), len(data), dyn_size, target)
   has_dynamic = dyn_size > 0
   dynamic = DynamicBlob(bytes(0), 0, 0, 0, 0)
   phnum = 4
   if has_dynamic then
-    dynamic = _dynamic_blob(imports, layout.base, layout.data_off, layout.dynamic_off, target)
+    dynamic = _dynamic_blob(imports, layout.base, layout.data_off, layout.dynamic_off, target, runpath)
     phnum = 6
   end if
 
@@ -469,7 +472,7 @@ end function
 
 /// Serialize shared-library exports, native imports and relative pointer fixups.
 /// @internal
-function _shared_dynamic_blob(name, exports, imports, relative_relocations, text_off, data_off, blob_off, init_offset)
+function _shared_dynamic_blob(name, exports, imports, relative_relocations, text_off, data_off, blob_off, init_offset, runpath = "")
   libraries = []
   imported_symbols = []
   if len(imports) > 0 then
@@ -484,6 +487,7 @@ function _shared_dynamic_blob(name, exports, imports, relative_relocations, text
     for i = 0 to len(exports) - 1 values = values + [exports[i][0]] end for
   end if
   values = values + imported_symbols
+  if runpath != "" then values = values + [runpath] end if
   strings = bytes(1, 0)
   offsets = []
   for i = 0 to len(values) - 1
@@ -546,6 +550,7 @@ function _shared_dynamic_blob(name, exports, imports, relative_relocations, text
                  [7, blob_off + rela_off], [8, rela_size], [9, 24]]
   if len(relative_relocations) > 0 then tags = tags + [[0x6FFFFFF9, len(relative_relocations)]] end if
   if init_offset >= 0 then tags = tags + [[12, text_off + init_offset]] end if
+  if runpath != "" then tags = tags + [[29, _string_offset(offsets, runpath)]] end if
   tags = tags + [[0, 0]]
   for i = 0 to len(tags) - 1
     blob = t.byte_pages_append(blob, t.u64(tags[i][0]) + t.u64(tags[i][1]))
@@ -560,9 +565,9 @@ end function
 /// @param imports Dynamic imports using initialized-data pointer slots.
 /// @param relative_count Number of absolute pointers in initialized data.
 /// @param init_offset Optional no-argument native initializer, or -1.
-function shared_dynamic_size(name, exports, imports, relative_count, init_offset = -1)
+function shared_dynamic_size(name, exports, imports, relative_count, init_offset = -1, runpath = "")
   if relative_count < 0 then return error(1, "negative ELF relative relocation count") end if
-  result = _shared_dynamic_blob(name, exports, imports, [], 0, 0, 0, init_offset)
+  result = _shared_dynamic_blob(name, exports, imports, [], 0, 0, 0, init_offset, runpath)
   if result is error then return result end if
   size = len(result.data) + relative_count * 24
   if relative_count > 0 then size = size + 16 end if
@@ -581,12 +586,12 @@ end function
 /// @param imports Native imports with initialized-data slot offsets.
 /// @param relative_relocations Pairs of pointer RVA and target RVA.
 /// @param init_offset Optional native initializer offset, or -1.
-function build_runtime_shared_elf64(text, rdata, data, bss_size, name, exports, imports, relative_relocations, init_offset = -1)
-  dyn_size = shared_dynamic_size(name, exports, imports, len(relative_relocations), init_offset)
+function build_runtime_shared_elf64(text, rdata, data, bss_size, name, exports, imports, relative_relocations, init_offset = -1, runpath = "")
+  dyn_size = shared_dynamic_size(name, exports, imports, len(relative_relocations), init_offset, runpath)
   if dyn_size is error then return dyn_size end if
   layout = plan_shared_elf64(len(text), len(rdata), len(data), dyn_size)
   dynamic = _shared_dynamic_blob(name, exports, imports, relative_relocations,
-                                 layout.text_off, layout.data_off, layout.dynamic_off, init_offset)
+                                 layout.text_off, layout.data_off, layout.dynamic_off, init_offset, runpath)
   if dynamic is error then return dynamic end if
   if len(relative_relocations) > 0 then
     for i = 0 to len(relative_relocations) - 1
