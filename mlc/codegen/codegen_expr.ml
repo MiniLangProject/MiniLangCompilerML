@@ -12046,9 +12046,11 @@ function _emit_auto_errprop(state)
   // Library initialization returns the error to its caller directly, after
   // releasing any synchronized acquisitions held by the current expression.
   if state.library_mode and not state.in_function and typeof(state.func_ret_label) == "string" and state.func_ret_label != "" then
-    for cleanup_i = 1 to sync_cleanup_depth
-      state.asm = a.call(state.asm, "fn_sync_leave")
-    end for
+    if sync_cleanup_depth > 0 then
+      for cleanup_i = 1 to sync_cleanup_depth
+        state.asm = a.call(state.asm, "fn_sync_leave")
+      end for
+    end if
     state.asm = a.jmp(state.asm, state.func_ret_label)
     state.asm = a.mark(state.asm, l_noerr)
     return state
