@@ -48,9 +48,9 @@ import mlc.shared_runtime as native_shared
 import mlc.native_semantics as native_semantics
 
 /// Track compiler version.
-const COMPILER_VERSION = "1.3.24"
+const COMPILER_VERSION = "1.3.25"
 /// Track compiler version text.
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.24"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.25"
 /// Track direct section label threshold.
 const DIRECT_SECTION_LABEL_THRESHOLD = 262144
 /// Track auto object pipeline score.
@@ -6405,7 +6405,7 @@ end function
 
 /// Perform the collect extern sigs walk compiler phase.
 /// @internal
-function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, acc)
+function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, acc, names)
   if typeof(acc) != "struct" then acc = t.arr_chunk_new(64) end if
   if typeof(stmts) != "array" or len(stmts) <= 0 then return acc end if
 
@@ -6444,7 +6444,17 @@ function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, a
       ns = _coerce_name(st.name)
       sub_pref = pref
       if ns != "" then sub_pref = pref + ns + "." end if
-      acc = _collect_extern_sigs_walk(st.body, sub_pref, cur_file, file_prefixes, acc)
+      acc = _collect_extern_sigs_walk(st.body, sub_pref, cur_file, file_prefixes, acc, names)
+      if typeof(acc) == "error" then return acc end if
+      continue
+    end if
+
+    if k == "FunctionDef" then
+      user_name = _coerce_name(st.name)
+      if user_name != "" then
+        if _containsDot(user_name) == false then user_name = pref + user_name end if
+        names[1] = t.fastmap_set(names[1], user_name, true)
+      end if
       continue
     end if
 
@@ -6456,6 +6466,10 @@ function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, a
       if _containsDot(nm) == false and pref != "" then
         qn = pref + nm
       end if
+      if t.fastmap_has(names[0], qn) then
+        return error(1, "Duplicate extern function declaration: " + qn)
+      end if
+      names[0] = t.fastmap_set(names[0], qn, true)
 
       dll = ""
       if typeof(st.dll) == "string" then dll = st.dll end if
@@ -6477,6 +6491,11 @@ function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, a
           pn = _coerce_name(p.name)
           pt = ""
           if typeof(p.ty) == "string" then pt = p.ty end if
+          // Struct ABI references belong to the declaration's package and
+          // namespace, including declarations restored from native metadata.
+          if pt != "" and _abi_param_type_supported(pt) == false and _containsDot(pt) == false then
+            pt = pref + pt
+          end if
           pout = false
           if typeof(p.is_out) == "bool" and p.is_out then pout = true end if
           appp = t.arr_chunked_push(ps_chunks, ps_tail, ExternSigParam(pn, pt, pout), 8)
@@ -6498,8 +6517,16 @@ end function
 /// @param program Value supplied for `program`.
 function collect_extern_sigs(program)
   file_prefixes = _collect_file_package_prefixes(program)
-  b = _collect_extern_sigs_walk(program, "", "", file_prefixes, t.arr_chunk_new(64))
-  return t.arr_chunk_finish(b)
+  names = [t.fastmap_new(64), t.fastmap_new(64)]
+  b = _collect_extern_sigs_walk(program, "", "", file_prefixes, t.arr_chunk_new(64), names)
+  if typeof(b) == "error" then return b end if
+  signatures = t.arr_chunk_finish(b)
+  for each signature in signatures
+    if t.fastmap_has(names[1], signature.qname) then
+      return error(1, "Name conflict: " + signature.qname + " is declared as both a function and an extern function")
+    end if
+  end for
+  return signatures
 end function
 
 /// Perform the heap probe compiler phase.
@@ -7604,6 +7631,10 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
 
     _compiler_profile_phase("collecting extern declarations")
     extern_sigs = collect_extern_sigs(load.program)
+    if typeof(extern_sigs) == "error" then
+      print "CompileError: " + extern_sigs.message
+      return 2
+    end if
     _heap_probe("compile:extern_sigs_done")
     extern_struct_names = collect_extern_structs(load.program)
     if typeof(extern_struct_names) == "error" then
@@ -8427,6 +8458,10 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
 
   _progress_phase("collecting extern declarations")
   extern_sigs = collect_extern_sigs(load.program)
+  if typeof(extern_sigs) == "error" then
+    print "CompileError: " + extern_sigs.message
+    return 2
+  end if
   _heap_probe("compile:extern_sigs_done")
   extern_struct_names = collect_extern_structs(load.program)
   if typeof(extern_struct_names) == "error" then

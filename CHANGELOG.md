@@ -2,6 +2,19 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.25 - 2026-12-10
+
+- Preserve native module package identities when collecting FFI declarations.
+  The reference compiler no longer treats synthetic module names as disk paths.
+- Qualify self-hosted extern struct parameter types with their declaration's
+  package and namespace. Preserve scalars and explicitly qualified types.
+- Reject real duplicate extern declarations and function/extern conflicts in
+  the self-hosted collector, with error propagation through both pipelines.
+- Represent Classic and Modern ASM scratch initializers as `Num(0)` instead
+  of an unknown compact AST kind, preserving full-body native content identities.
+- Add source and restored-native-interface collector regressions. See the
+  [1.3.25 release notes](RELEASE_NOTES_1.3.25.md) for the correction and scope.
+
 ## 1.3.24 - 2026-12-09
 
 - Declare Windows `RtlMoveMemory` as returning `void` in generated library

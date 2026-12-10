@@ -18,7 +18,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', required=True, type=Path)
     parser.add_argument('--platform', required=True, choices=['windows-x64', 'linux-x64', 'minux-x64'])
-    parser.add_argument('--version', default='1.3.24')
+    parser.add_argument('--version', default='1.3.25')
     parser.add_argument('--mlfmt', type=Path, help='verified formatter executable for the selected platform')
     parser.add_argument('--mltest', type=Path, help='verified test-tool executable for the selected platform')
     parser.add_argument('--third-party', action='append', default=[], type=Path)

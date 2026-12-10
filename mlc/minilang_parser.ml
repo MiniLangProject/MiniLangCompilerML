@@ -2522,7 +2522,7 @@ function _parse_asm_expr()
         return
       end if
       if _tok_value(mode) == "scratch" then
-        args = args + [t.ast_leaf_new("Int", 0, _tok_pos(name_tok), _filename)]
+        args = args + [t.ast_leaf_new("Num", 0, _tok_pos(name_tok), _filename)]
       else
         args = args + [t.ast_leaf_new("Var", name, _tok_pos(name_tok), _filename)]
       end if
@@ -4888,7 +4888,7 @@ function _compile_predefined_values()
     CompileValue("TARGET_ABI", _compile_target_abi),
     CompileValue("TARGET_FORMAT", _compile_target_format),
     CompileValue("POINTER_SIZE", 8),
-    CompileValue("MINILANG_VERSION", "1.3.24")
+    CompileValue("MINILANG_VERSION", "1.3.25")
   ]
 end function
 
@@ -8769,7 +8769,7 @@ function _modern_parse_asm()
       if name == "result" or _contains(names, name) then _set_error("duplicate or reserved asm operand name", _tok_pos(name_tok)) return end if
       if mode_name == "scratch" and ((tref[0] != "int" and tref[0] != "bool" and tref[0] != "float") or tref[1]) then _set_error("asm scratch operands require int, bool or float", _tok_pos(name_tok)) return end if
       if mode_name == "scratch" then
-        args = args + [t.ast_leaf_new("Int", 0, _tok_pos(name_tok), _filename)]
+        args = args + [t.ast_leaf_new("Num", 0, _tok_pos(name_tok), _filename)]
       else
         args = args + [t.ast_leaf_new("Var", name, _tok_pos(name_tok), _filename)]
       end if
