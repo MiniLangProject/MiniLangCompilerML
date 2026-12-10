@@ -8,10 +8,17 @@ This compiler is written in MiniLang and compiles Classic `.ml` and Modern `.ml2
 itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniLangCompilerPy)
 provides the bootstrap implementation and a second code-generation path.
 
-Source version 1.3.25 preserves native extern package identities and qualifies
-struct ABI parameter types consistently across both compilers. Real duplicate
-externs and function/extern name conflicts remain errors.
-See the [1.3.25 release notes](RELEASE_NOTES_1.3.25.md) for the regression scope.
+Version 1.3.25 preserves native extern package identities and qualifies struct
+ABI parameter types consistently across both compilers. Classic and Modern ASM
+scratch declarations now produce the same native metadata and complete content
+identities as the Python compiler. Real duplicate externs and function/extern
+name conflicts remain errors. The packages also include the 1.3.23 and 1.3.24
+source corrections described below. See the [1.3.25 release notes](RELEASE_NOTES_1.3.25.md)
+and [release verification matrix](docs/reports/release-1.3.25-version-matrix.json).
+
+Version 1.3.24 corrects the Windows native-library copy ABI and preserves ordinary
+field/parameter name arrays during metadata canonicalization. See the
+[1.3.24 release notes](RELEASE_NOTES_1.3.24.md) for the historical targeted checks.
 
 Version 1.3.23 fixes user-defined member names that overlap native
 Thread methods, including `Status`, `Stop` and `Close` in imported DLLs/SOs.
@@ -19,9 +26,9 @@ See the [1.3.23 release notes](RELEASE_NOTES_1.3.23.md) for the correction and
 the source-free compiler interoperability checks.
 
 Download the [latest native compiler packages](https://github.com/MiniLangProject/MiniLangCompilerML/releases/latest)
-or read the [binary installation guide](README-BINARY.md). Version 1.3.22
+or read the [binary installation guide](README-BINARY.md). Version 1.3.25
 includes Windows, Linux and MinUX packages with SHA-256 sidecars; see the
-[release notes](RELEASE_NOTES_1.3.22.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.25.md) and [changelog](CHANGELOG.md).
 
 Version 1.3.22 adds full MiniLang DLL/SO output and ordinary imports of compiled
 libraries on Windows and Linux. Imported code shares the application's managed
@@ -269,7 +276,7 @@ self-hosted monolithic compiler and self-hosted `.mlo` pipeline are expected
 to emit identical target bytes. Version 1.3.2 restored this for the OOP
 regression programs on both targets. See the [parity guide](COMPILER_PARITY.md),
 [OOP regression](tests/check_oop_binary_parity.py) and
-[1.3.21 release verification report](docs/reports/release-1.3.21-version-matrix.json).
+[1.3.25 release verification report](docs/reports/release-1.3.25-version-matrix.json).
 
 ## Documentation and development
 
