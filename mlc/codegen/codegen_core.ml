@@ -1523,9 +1523,9 @@ end function
 /// @param node Value supplied for `node`.
 function emit_dbg_line(state, node)
   if t.ast_is_node(node) and t.ast_filename(node) == "__ml_generated__" then return state end if
-  // The ownership/dispatch support is compiler-generated. Python parses these
-  // nodes without source-line metadata, so they have no callsite line to emit.
-  if t.ast_is_node(node) and t.ast_filename(node) == "<native-library-support>" then return state end if
+  // Library support and native semantic helpers are compiler-generated.
+  // Python gives these nodes no source-line metadata or callsite line to emit.
+  if t.ast_is_node(node) and (t.ast_filename(node) == "<native-library-support>" or t.ast_filename(node) == "__ml_native_semantics__") then return state end if
   if t.ast_is_node(node) and t.ast_filename(node) == "" and t.ast_pos(node) == 0 then return state end if
   ln = 0
   if t.ast_is_node(node) and typeof(node) != "struct" then

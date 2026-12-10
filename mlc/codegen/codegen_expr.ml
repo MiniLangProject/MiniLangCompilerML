@@ -1834,7 +1834,9 @@ end function
 function emit_binary_field_store(state, typ, base, disp, failure = "")
   fail = "binary_store_fail_" + _next_lid(state)
   done = "binary_store_done_" + _next_lid(state)
+  failure_message = "Value does not fit binary " + typ + " field"
   if typ == "bytes" or typ == "string" or typ == "array" or s.startsWith(typ, "array<") then
+    failure_message = "Binary field requires " + typ
     good = "binary_store_ref_good_" + _next_lid(state)
     state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
     state.asm = a.and_r64_imm(state.asm, "r10", 7)
@@ -1866,6 +1868,7 @@ function emit_binary_field_store(state, typ, base, disp, failure = "")
     state.asm = a.mark(state.asm, good)
     state.asm = a.mov_membase_disp_r64(state.asm, base, disp, "rax")
   else if typ == "f32" or typ == "f64" then
+    failure_message = "Binary field requires a number"
     state = core.emit_to_double_xmm(state, 0, fail)
     if typ == "f32" then
       state.asm = a.cvtsd2ss_xmm_xmm(state.asm, "xmm0", "xmm0")
@@ -1911,7 +1914,7 @@ function emit_binary_field_store(state, typ, base, disp, failure = "")
   end if
   state.asm = a.jmp(state.asm, done)
   state.asm = a.mark(state.asm, fail)
-  state = _emit_make_error_const(state, c.ERR_EXTERN_CONVERSION, "Value does not fit binary " + typ + " field")
+  state = _emit_make_error_const(state, c.ERR_EXTERN_CONVERSION, failure_message)
   if failure != "" then
     state.asm = a.jmp(state.asm, failure)
   else
@@ -12039,6 +12042,17 @@ function _emit_auto_errprop(state)
   state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "rax", 4)
   state.asm = a.cmp_r32_imm(state.asm, "r10d", c.ERROR_STRUCT_ID)
   state.asm = a.jcc(state.asm, "ne", l_noerr)
+
+  // Library initialization returns the error to its caller directly, after
+  // releasing any synchronized acquisitions held by the current expression.
+  if state.library_mode and not state.in_function and typeof(state.func_ret_label) == "string" and state.func_ret_label != "" then
+    for cleanup_i = 1 to sync_cleanup_depth
+      state.asm = a.call(state.asm, "fn_sync_leave")
+    end for
+    state.asm = a.jmp(state.asm, state.func_ret_label)
+    state.asm = a.mark(state.asm, l_noerr)
+    return state
+  end if
 
   if sync_cleanup_depth > 0 then
     for cleanup_i = 1 to sync_cleanup_depth
