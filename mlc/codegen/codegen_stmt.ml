@@ -11181,7 +11181,8 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
       mr = module_init_recs[mri]
       if typeof(mr) != "array" or len(mr) < 5 then continue end if
       mfile = _coerce_name(mr[0])
-      if s.startsWith(mfile, "<native:") then continue end if
+      // Native declaration groups still own canonical module-init guards.
+      // Emit their empty initialization blocks just as the Python backend does.
       mstmts = mr[1]
       fn_lbl2 = _coerce_name(mr[2])
       flag_lbl2 = _coerce_name(mr[3])

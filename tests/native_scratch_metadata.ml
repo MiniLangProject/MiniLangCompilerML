@@ -3,7 +3,7 @@
 import mlc.minilang_parser as parser
 import mlc.modern_parser as modern
 import mlc.native_module_metadata as metadata
-import mlc.native_module_ast as codec
+import mlc.native_module_ast as nativeAstCodec
 import mlc.tools as tools
 
 failures = 0
@@ -24,9 +24,9 @@ function checkProgram(program, label)
   operand = program[0].body[0].expr.args[0]
   checkEq(tools.ast_kind(operand), "Num", label + " scratch kind")
   checkEq(tools.ast_value(operand), 0, label + " scratch value")
-  projected = codec.project(operand)
+  projected = nativeAstCodec.project(operand)
   checkEq(typeof(projected), "array", label + " portable scratch node")
-  restored = codec.restore(projected)
+  restored = nativeAstCodec.restore(projected)
   checkEq(tools.ast_kind(restored), "Num", label + " restored scratch kind")
   checkEq(tools.ast_value(restored), 0, label + " restored scratch value")
 end function

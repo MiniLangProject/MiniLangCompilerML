@@ -4,7 +4,7 @@
 import mlc.compiler as compiler
 import mlc.minilang_parser as parser
 import mlc.native_module_metadata as metadata
-import mlc.native_module_ast as codec
+import mlc.native_module_ast as nativeAstCodec
 
 failures = 0
 checks = 0
@@ -30,7 +30,7 @@ function declarations(packageName, body, native = true)
   program = parser.parse_program(prefix + body, "fixture/../" + packageName + ".ml")
   if not native then return program end if
   record = metadata.source_record(id, packageName, program)
-  restored = codec.restore(record[2])
+  restored = nativeAstCodec.restore(record[2])
   checkEq(metadata.validate_interface(restored, id, packageName), true, "valid restored declaration interface")
   return restored
 end function

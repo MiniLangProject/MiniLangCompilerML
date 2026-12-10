@@ -2219,7 +2219,17 @@ function emit_gc_collect_function(state)
   state.asm = a.jmp(state.asm, L_MARK_LOOP)
 
   state.asm = a.mark(state.asm, L_SCAN_STRUCT)
+  has_binary_gc_layouts = false
   if typeof(state.extern_abi_structs) == "array" then
+    for each layout in state.extern_abi_structs
+      if try(layout.is_binary) == true then
+        if t.fastmap_get(state.struct_ids_index, layout.qname, -1) >= 0 then
+          has_binary_gc_layouts = true
+        end if
+      end if
+    end for
+  end if
+  if has_binary_gc_layouts then
     state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rax", 4)
     for each layout in state.extern_abi_structs
       if try(layout.is_binary) == true then
@@ -2236,11 +2246,15 @@ function emit_gc_collect_function(state)
         sid_binary = t.fastmap_get(state.struct_ids_index, layout.qname, -1)
         if sid_binary >= 0 then
           state.asm = a.mark(state.asm, "gc_binary_scan_" + sid_binary)
-          state.asm = a.mov_r64_r64(state.asm, "rbx", "rax")
+          has_binary_gc_references = false
           if len(layout.types) > 0 then
             for ref_field = 0 to len(layout.types) - 1
               ref_type = s.toLowerAscii(layout.types[ref_field])
               if ref_type == "bytes" or ref_type == "string" or ref_type == "array" or s.startsWith(ref_type, "array<") then
+                if not has_binary_gc_references then
+                  state.asm = a.mov_r64_r64(state.asm, "rbx", "rax")
+                  has_binary_gc_references = true
+                end if
                 state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rbx", 8 + layout.offsets[ref_field])
                 state.asm = a.call(state.asm, L_MARK_VALUE)
               end if

@@ -7630,13 +7630,13 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
     _compile_codegen_keepalive = [load, probe_state, native_snapshot, native_imports]
 
     _compiler_profile_phase("collecting extern declarations")
-    extern_sigs = collect_extern_sigs(load.program)
+    extern_sigs = try(collect_extern_sigs(load.program))
     if typeof(extern_sigs) == "error" then
       print "CompileError: " + extern_sigs.message
       return 2
     end if
     _heap_probe("compile:extern_sigs_done")
-    extern_struct_names = collect_extern_structs(load.program)
+    extern_struct_names = try(collect_extern_structs(load.program))
     if typeof(extern_struct_names) == "error" then
       print "CompileError: " + extern_struct_names.message
       return 2
@@ -8457,13 +8457,13 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
   _compile_codegen_keepalive = load
 
   _progress_phase("collecting extern declarations")
-  extern_sigs = collect_extern_sigs(load.program)
+  extern_sigs = try(collect_extern_sigs(load.program))
   if typeof(extern_sigs) == "error" then
     print "CompileError: " + extern_sigs.message
     return 2
   end if
   _heap_probe("compile:extern_sigs_done")
-  extern_struct_names = collect_extern_structs(load.program)
+  extern_struct_names = try(collect_extern_structs(load.program))
   if typeof(extern_struct_names) == "error" then
     print "CompileError: " + extern_struct_names.message
     return 2
