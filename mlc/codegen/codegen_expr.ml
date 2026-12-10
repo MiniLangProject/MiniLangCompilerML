@@ -13246,6 +13246,7 @@ function _emit_inline_call(state, callee, args)
   saved_func_global_map_index = state.func_global_map_index
   saved_qpref = state.current_qname_prefix
   saved_filepref = state.current_file_prefix
+  saved_debug_current_function = state._debug_current_function
   saved_boxed = state.current_fn_boxed_names
   saved_env_index = state.current_fn_env_index
   saved_param_names = try(state.current_fn_param_names)
@@ -13351,6 +13352,7 @@ function _emit_inline_call(state, callee, args)
   else
     state.current_qname_prefix = ""
   end if
+  state._debug_current_function = callee
   fn_file = try(fn._filename)
   if typeof(fn_file) == "string" and fn_file != "" then
     fp = _strpair_get(state.file_prefix_map, fn_file)
@@ -13424,6 +13426,7 @@ function _emit_inline_call(state, callee, args)
   state.func_global_map_index = saved_func_global_map_index
   state.current_qname_prefix = saved_qpref
   state.current_file_prefix = saved_filepref
+  state._debug_current_function = saved_debug_current_function
   state.current_fn_boxed_names = saved_boxed
   state.current_fn_env_index = saved_env_index
   state.current_fn_param_names = saved_param_names
