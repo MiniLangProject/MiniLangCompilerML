@@ -193,11 +193,14 @@ function _dynamic_blob(imports, image_base, data_off, blob_off, target, runpath 
       entry_count = entry_count + 1
     end for
   end if
+  if runpath != "" then
+    blob = blob + t.u64(29) + t.u64(_string_offset(offsets, runpath))
+    entry_count = entry_count + 1
+  end if
   entries = [
     [4, blob_addr + hash_off], [5, blob_addr + dynstr_off], [6, blob_addr + dynsym_off],
     [10, len(dynstr)], [11, 24], [7, blob_addr + rela_off], [8, rela_size], [9, 24]
   ]
-  if runpath != "" then entries = entries + [[29, _string_offset(offsets, runpath)]] end if
   entries = entries + [[0, 0]]
   for i = 0 to len(entries) - 1
     blob = blob + t.u64(entries[i][0]) + t.u64(entries[i][1])
@@ -545,12 +548,12 @@ function _shared_dynamic_blob(name, exports, imports, relative_relocations, text
   if len(libraries) > 0 then
     for i = 0 to len(libraries) - 1 tags = tags + [[1, _string_offset(offsets, libraries[i])]] end for
   end if
+  if runpath != "" then tags = tags + [[29, _string_offset(offsets, runpath)]] end if
   tags = tags + [[4, blob_off + hash_off], [5, blob_off], [6, blob_off + symbols_off],
                  [10, len(strings)], [11, 24], [14, _string_offset(offsets, name)],
                  [7, blob_off + rela_off], [8, rela_size], [9, 24]]
   if len(relative_relocations) > 0 then tags = tags + [[0x6FFFFFF9, len(relative_relocations)]] end if
   if init_offset >= 0 then tags = tags + [[12, text_off + init_offset]] end if
-  if runpath != "" then tags = tags + [[29, _string_offset(offsets, runpath)]] end if
   tags = tags + [[0, 0]]
   for i = 0 to len(tags) - 1
     blob = t.byte_pages_append(blob, t.u64(tags[i][0]) + t.u64(tags[i][1]))

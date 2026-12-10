@@ -2555,6 +2555,13 @@ function _emit_storage_stmt(state, stmt, k)
     end if
     nm_a = _coerce_name(stmt.name)
     if nm_a == "" then return state end if
+    // Imported declarations describe slots initialized by their native module.
+    // Keep their binding contracts for later writes, but never validate or emit
+    // the metadata placeholder as an initializer in this compilation.
+    if state.in_function == false and s.startsWith(_st_file(stmt), "<native:") then
+      state = scope.declare_global_binding_root(state, nm_a, stmt, false, void)
+      return state
+    end if
     global_name = ""
     if t.fastmap_size(state.global_binding_contracts) > 0 then
       destination = scope.resolve_binding_for_write(state, nm_a)
@@ -10160,6 +10167,9 @@ function _emit_program_via_objects(state, program)
   /// Current phase codegen keepalive used by this routine.
   /// @internal
   global _phase_codegen_keepalive
+  // Allocate persistent library state before program globals, matching the
+  // reference backend's canonical data-slot and relocation order.
+  if state.library_mode then state = library_boundary.prepare(state) end if
   prep = prepare_program_for_objects(state, program)
   if typeof(prep) != "array" or len(prep) < 3 then return state end if
 
@@ -10168,7 +10178,6 @@ function _emit_program_via_objects(state, program)
   max_call_args_main = prep[2]
   main_name = _program_main_name(state)
 
-  if state.library_mode then state = library_boundary.prepare(state) end if
   state = emit_entry_object(state, module_init_recs, max_call_args_main, main_name)
   module_init_recs = []
   if state.library_mode then state = library.emit_runtime_exports(state) end if
