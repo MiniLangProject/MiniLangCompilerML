@@ -461,12 +461,23 @@ function emit_host_helpers(state)
   state.asm = a.mark(state.asm, "ml_native_lookup_missing")
   state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
   state.asm = a.ret(state.asm)
+  dynamic_binding = d.data_has_label(state.data, "ml_dynamic_managed_seen")
+  if dynamic_binding then
+    state.asm = a.mark(state.asm, "ml_native_bind_dynamic_descriptor")
+    state.asm = a.mov_r64_imm64(state.asm, "r11", 1)
+    state.asm = a.jmp(state.asm, "ml_native_bind_entry")
+  end if
   state.asm = a.mark(state.asm, BIND_LABEL)
+  if dynamic_binding then
+    state.asm = a.xor_r32_r32(state.asm, "r11d", "r11d")
+    state.asm = a.mark(state.asm, "ml_native_bind_entry")
+  end if
   saved = ["rbx", "rbp", "rsi", "rdi", "r12", "r13", "r14", "r15"]
   for each register in saved
     state.asm = a.push_reg(state.asm, register)
   end for
   state.asm = a.sub_rsp_imm8(state.asm, 40)
+  if dynamic_binding then state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 32, "r11") end if
   state.asm = a.mov_r64_r64(state.asm, "r12", "rcx")
   state.asm = a.mov_r64_r64(state.asm, "r13", "rdx")
   state.asm = a.mov_r64_r64(state.asm, "r14", "r8")
@@ -529,6 +540,16 @@ function emit_host_helpers(state)
   state.asm = a.jcc(state.asm, "e", "ml_native_bind_next")
   state.asm = a.cmp_r32_imm(state.asm, "eax", 103)
   state.asm = a.jcc(state.asm, "e", "ml_native_bind_next")
+  if dynamic_binding then
+    state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", 32)
+    state.asm = a.test_r64_r64(state.asm, "r11", "r11")
+    state.asm = a.jcc(state.asm, "e", "ml_native_bind_missing")
+    // Keep private initializer state and semantic helpers in the plugin.
+    for each category in [105, 115]
+      state.asm = a.cmp_r32_imm(state.asm, "eax", category)
+      state.asm = a.jcc(state.asm, "e", "ml_native_bind_next")
+    end for
+  end if
   state.asm = a.jmp(state.asm, "ml_native_bind_missing")
   state.asm = a.mark(state.asm, "ml_native_bind_found")
   state.asm = a.test_r64_r64(state.asm, "rbx", "rbx")

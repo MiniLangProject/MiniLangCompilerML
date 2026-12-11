@@ -8164,6 +8164,75 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
     return [state, true]
   end if
 
+  if callee == "__ml_native_shared" or raw_name == "__ml_native_shared" then
+    operation = void
+    if nargs > 0 then
+      constant = _opt_try_const_value(state, call_args[0])
+      if typeof(constant) == "struct" and constant.ok then operation = constant.value end if
+    end if
+    if nargs != 4 or (operation != "dependency" and operation != "bind" and operation != "initialize" and operation != "factory") then
+      state.diagnostics = state.diagnostics + ["__ml_native_shared requires a literal operation and three operands"]
+      state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+      return [state, true]
+    end if
+    if state.library_mode or len(state.native_imports) == 0 then
+      state = _emit_make_error_const(state, c.ERR_EXTERN_CONVERSION, "Shared plugin loading requires a host with compiled native imports")
+      state = _emit_auto_errprop(state)
+      return [state, true]
+    end if
+    if not d.data_has_label(state.data, "ml_dynamic_managed_seen") then
+      state.data = d.data_add_u64(state.data, "ml_dynamic_managed_seen", 0)
+    end if
+    offset = core.alloc_expr_temps(state, 24)
+    for index = 0 to 2
+      state = cg_emit_expr(state, call_args[index + 1])
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", offset + index * 8, "rax")
+    end for
+    lid = _next_lid(state)
+    invalid = "native_shared_invalid_" + lid
+    finished = "native_shared_done_" + lid
+    registers = ["rcx", "rdx", "r9"]
+    for index = 0 to 2
+      reg = registers[index]
+      state.asm = a.mov_r64_membase_disp(state.asm, reg, "rsp", offset + index * 8)
+      state.asm = a.mov_r64_r64(state.asm, "r11", reg)
+      state.asm = a.and_r64_imm(state.asm, "r11", 7)
+      state.asm = a.cmp_r64_imm(state.asm, "r11", c.TAG_INT)
+      state.asm = a.jcc(state.asm, "ne", invalid)
+      state.asm = a.sar_r64_imm8(state.asm, reg, 3)
+    end for
+    state.asm = a.test_r64_r64(state.asm, "rcx", "rcx")
+    state.asm = a.jcc(state.asm, "le", invalid)
+    if operation == "dependency" then
+      state.asm = a.mov_r64_r64(state.asm, "rdx", "rcx")
+      state.asm = a.lea_r64_rip(state.asm, "rcx", "ml_native_host_symbols")
+      state.asm = a.call(state.asm, "ml_native_lookup_symbol")
+      state.asm = a.shl_rax_imm8(state.asm, 3)
+      state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+    else if operation == "bind" then
+      state.asm = a.mov_r64_r64(state.asm, "r8", "rdx")
+      state.asm = a.lea_r64_rip(state.asm, "rdx", "ml_native_host_symbols")
+      state.asm = a.call(state.asm, "ml_native_bind_dynamic_descriptor")
+    else if operation == "initialize" then
+      state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rcx", 64)
+      state.asm = a.call_rax(state.asm)
+    else
+      state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rcx", 48)
+      state.asm = a.call(state.asm, "ml_native_lookup_symbol")
+      state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+      state.asm = a.jcc(state.asm, "e", invalid)
+      state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
+      state.asm = a.call_rax(state.asm)
+    end if
+    state.asm = a.jmp(state.asm, finished)
+    state.asm = a.mark(state.asm, invalid)
+    state = _emit_make_error_const(state, c.ERR_EXTERN_CONVERSION, "Invalid shared native plugin operation or missing entry point")
+    state.asm = a.mark(state.asm, finished)
+    state = core.free_expr_temps(state, 24)
+    state = _emit_auto_errprop(state)
+    return [state, true]
+  end if
+
   if callee == "__ml_native_call0" or raw_name == "__ml_native_call0" then
     if nargs != 1 or (state.target != "windows-x64" and state.target != "linux-x64") then
       state.diagnostics = state.diagnostics + ["__ml_native_call0 requires one address on Windows or Linux x64"]
@@ -10467,7 +10536,7 @@ function _emit_expr_call_generic(state, cal, callee, raw_name, call_args, nargs,
         if special_qn == "input" or special_qn == "decode" or special_qn == "decodeZ" or special_qn == "decode16Z" then is_special = true end if
         if special_qn == "slice" or special_qn == "copyBytes" or special_qn == "fillBytes" then is_special = true end if
         if special_qn == "hex" or special_qn == "fromHex" or special_qn == "error" then is_special = true end if
-        if special_qn == "nativeBytesPtr" or special_qn == "__ml_native_call0" then is_special = true end if
+        if special_qn == "nativeBytesPtr" or special_qn == "__ml_native_call0" or special_qn == "__ml_native_shared" then is_special = true end if
         if special_qn == "nativeIsBinaryStruct" or special_qn == "nativeBinaryPtr" or special_qn == "nativeBinarySize" or special_qn == "nativeBinaryOffset" or special_qn == "nativeBinaryRefOffset" then is_special = true end if
         if special_qn == "nativeRawValue" then is_special = true end if
         if special_qn == "nativeValueFromRaw" then is_special = true end if

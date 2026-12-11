@@ -6772,7 +6772,7 @@ function _analysis_builtin_has(name)
   if nm == "runtimeCpuFeatures" then return true end if
   if nm == "runtimeCpuActiveFeatures" then return true end if
   if nm == "runtimeCpuSetMask" then return true end if
-  if nm == "nativeBytesPtr" or nm == "__ml_native_call0" then return true end if
+  if nm == "nativeBytesPtr" or nm == "__ml_native_call0" or nm == "__ml_native_shared" then return true end if
   if nm == "nativeIsBinaryStruct" or nm == "nativeBinaryPtr" or nm == "nativeBinarySize" or nm == "nativeBinaryOffset" or nm == "nativeBinaryRefOffset" then return true end if
   if nm == "nativeRawValue" then return true end if
   if nm == "nativeValueFromRaw" then return true end if

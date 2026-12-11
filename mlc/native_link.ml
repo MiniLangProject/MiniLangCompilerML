@@ -146,6 +146,19 @@ function finalize(state)
       records = t.fastmap_set(records, "f:" + name, ["f:" + name, label, false])
     end if
   end for
+  if d.data_has_label(state.data, "ml_dynamic_managed_seen") then
+    for each item in state.native_imports
+      key = "m:" + item.metadata[3] + ":" + item.api_crc32 + ":" + item.api_crc32c
+      records = t.fastmap_set(records, key, [key, 1, true])
+    end for
+    for each pair in t.fastmap_items(state.native_module_config.canonical_file_map)
+      name = pair[1]
+      if s.startsWith(name, "<native:") and s.endsWith(name, ">") then
+        identity = "n:" + s.substr(name, 8, len(name) - 9)
+        records = t.fastmap_set(records, identity, [identity, 1, true])
+      end if
+    end for
+  end if
   values = []
   for each pair in t.fastmap_items(records)
     values = values + [pair[1]]
