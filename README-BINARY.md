@@ -1,23 +1,23 @@
 # Binary compiler packages
 
-Release 1.3.25 provides Windows x64 ZIP, Linux x64 tar.gz and MinUX x64 tar.gz
+Release 1.3.26 provides Windows x64 ZIP, Linux x64 tar.gz and MinUX x64 tar.gz
 packages. Each contains a native compiler (`mlc.exe` or `mlc`), matching `std/`
 sources, runtime libraries, Classic and Modern examples, license notices,
 documentation, release notes and BUILD_INFO.json. Windows/Linux packages also
 include the `mlfmt` formatter and `mltest` discovery/generator tools. Every download has a SHA-256 sidecar.
 The compilers run without a Python installation.
 
-## Release 1.3.25 checksums
+## Release 1.3.26 checksums
 
-The download archives are `MiniLangCompilerML-1.3.25-windows-x64.zip` and
-`MiniLangCompilerML-1.3.25-linux-x64.tar.gz`, plus
-`MiniLangCompilerML-1.3.25-minux-x64.tar.gz`. Verify each archive with its
-adjacent `.sha256` download on the [release page](https://github.com/MiniLangProject/MiniLangCompilerML/releases/tag/v1.3.25).
+The download archives are `MiniLangCompilerML-1.3.26-windows-x64.zip` and
+`MiniLangCompilerML-1.3.26-linux-x64.tar.gz`, plus
+`MiniLangCompilerML-1.3.26-minux-x64.tar.gz`. Verify each archive with its
+adjacent `.sha256` download on the [release page](https://github.com/MiniLangProject/MiniLangCompilerML/releases/tag/v1.3.26).
 The `BUILD_INFO.json` inside each archive records the executable SHA-256 and
 the exact tagged compiler-source revision.
 
 Compiler and tool image sizes and hashes are recorded in the
-[release verification matrix](docs/reports/release-1.3.25-version-matrix.json).
+[release verification matrix](docs/reports/release-1.3.26-version-matrix.json).
 
 Extract the whole package before use. From its directory, on Windows:
 
@@ -56,25 +56,25 @@ chmod +x mlc runtimes/minux-x64/*.so
 ./hello
 ```
 
-The MinUX compiler is packed to satisfy the 16 MiB loader limit. Release 1.3.25
+The MinUX compiler is packed to satisfy the 16 MiB loader limit. Release 1.3.26
 uses LZ4 HC during packaging, with the existing MLNPACK1 format and unchanged
 loader. The packaged compiler has no added liblz4 runtime dependency. Its runtime
 manifest records every bundled library hash. See [MINUX.md](docs/MINUX.md) for
 native filesystem, networking, media and GUI limits. Source for all MinUX
 adapters and the Mbed TLS license are included.
 
-The Linux tar archive preserves the executable bits. Release 1.3.25 was built
+The Linux tar archive preserves the executable bits. Release 1.3.26 was built
 and executed on Linux x86-64. Windows and MinUX images were cross-compiled;
 Windows/Wine and MinUX guest execution were unavailable on this build host.
 Older Linux distributions and musl-based systems are not covered. See the
-[release verification report](docs/reports/release-1.3.25-version-matrix.json)
+[release verification report](docs/reports/release-1.3.26-version-matrix.json)
 for the build and regression results. Keep `-I /path/to/extracted/package`
 when building from another directory so standard-library imports resolve.
 Windows remains the compiler's default output target; select `--target linux-x64`
 explicitly when producing Linux applications. Either host compiler can emit
 all three targets, but the resulting program runs on its selected target OS.
 
-The manifest identifies the 1.3.25 compiler-source revision and executable hash.
+The manifest identifies the 1.3.26 compiler-source revision and executable hash.
 Source archives remain available alongside the binary assets generated for this
 release.
 
@@ -137,14 +137,14 @@ startup/memory trade-offs and signing constraints.
 
 ## Native media runtime
 
-Release 1.3.25 packages include the native-media
+Release 1.3.26 packages include the native-media
 bridge source and the matching prebuilt runtime. BUILD_INFO.json records that
 bridge's ABI, relative path and SHA-256.
 
 The video and MinUX runtime sources are unchanged from 1.3.22. Their prebuilt
-libraries are reused from the official 1.3.22 packages after verifying the
+libraries are reused from the official 1.3.25 packages after verifying the
 archive and library hashes and the MinUX runtime manifest. The compiler
-executables are newly built from the 1.3.25 sources.
+executables are newly built from the 1.3.26 sources.
 
 Applications importing `std.video` or `std.audio` must deploy the matching file from
 `runtimes/<target>/` beside the generated executable. Windows supplies Media
@@ -166,14 +166,14 @@ running the development packaging helper:
 .\native\video\windows\build.ps1
 .\build\mlc_win64.exe tools/mlfmt.ml build/mlfmt.exe --target windows-x64 -I .
 .\build\mlc_win64.exe tools/mltest.ml build/mltest.exe --target windows-x64 -I .
-python scripts/package_binary.py --binary build/mlc_win64.exe --platform windows-x64 --version 1.3.25 --mlfmt build/mlfmt.exe --mltest build/mltest.exe
+python scripts/package_binary.py --binary build/mlc_win64.exe --platform windows-x64 --version 1.3.26 --mlfmt build/mlfmt.exe --mltest build/mltest.exe
 ```
 
 ```sh
 sh native/video/linux/build.sh
 ./build/mlc_linux_x64 tools/mlfmt.ml build/mlfmt --target linux-x64 -I .
 ./build/mlc_linux_x64 tools/mltest.ml build/mltest --target linux-x64 -I .
-python scripts/package_binary.py --binary build/mlc_linux_x64 --platform linux-x64 --version 1.3.25 --mlfmt build/mlfmt --mltest build/mltest
+python scripts/package_binary.py --binary build/mlc_linux_x64 --platform linux-x64 --version 1.3.26 --mlfmt build/mlfmt --mltest build/mltest
 ```
 
 Archives and checksum sidecars are written to `build/releases`. Python is used
