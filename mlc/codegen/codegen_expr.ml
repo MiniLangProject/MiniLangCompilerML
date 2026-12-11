@@ -8170,7 +8170,7 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
       constant = _opt_try_const_value(state, call_args[0])
       if typeof(constant) == "struct" and constant.ok then operation = constant.value end if
     end if
-    if nargs != 4 or (operation != "dependency" and operation != "bind" and operation != "initialize" and operation != "factory") then
+    if nargs != 4 or (operation != "dependency" and operation != "bind" and operation != "initialize" and operation != "factory" and operation != "type" and operation != "method") then
       state.diagnostics = state.diagnostics + ["__ml_native_shared requires a literal operation and three operands"]
       state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
       return [state, true]
@@ -8192,7 +8192,8 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
     invalid = "native_shared_invalid_" + lid
     finished = "native_shared_done_" + lid
     registers = ["rcx", "rdx", "r9"]
-    for index = 0 to 2
+    if operation == "method" then registers = ["rcx", "rdx"] end if
+    for index = 0 to len(registers) - 1
       reg = registers[index]
       state.asm = a.mov_r64_membase_disp(state.asm, reg, "rsp", offset + index * 8)
       state.asm = a.mov_r64_r64(state.asm, "r11", reg)
@@ -8221,8 +8222,17 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
       state.asm = a.call(state.asm, "ml_native_lookup_symbol")
       state.asm = a.test_r64_r64(state.asm, "rax", "rax")
       state.asm = a.jcc(state.asm, "e", invalid)
-      state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
-      state.asm = a.call_rax(state.asm)
+      if operation == "type" then
+        state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rax", 0)
+        state.asm = a.shl_rax_imm8(state.asm, 3)
+        state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+      else
+        if operation == "method" then
+          state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", offset + 16)
+        end if
+        state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
+        state.asm = a.call_rax(state.asm)
+      end if
     end if
     state.asm = a.jmp(state.asm, finished)
     state.asm = a.mark(state.asm, invalid)

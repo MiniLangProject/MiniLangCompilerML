@@ -28,7 +28,7 @@ function function_name(key)
 end function
 
 /// Bridges themselves use the complete local type plan and must not recurse.
-function active(state)
+function active(state, type_slot_only = false)
   enabled = try(state.native_module_mode) == true
   if not enabled and typeof(try(state.heap_config)) == "array" then
     for each option in state.heap_config
@@ -37,7 +37,7 @@ function active(state)
   end if
   name = try(state._debug_current_function)
   if typeof(name) != "string" then name = "" end if
-  return enabled and try(state.native_semantic_host) != true and not s.startsWith(name, PREFIX) and not s.startsWith(name, "__ml_lib_")
+  return enabled and try(state.native_semantic_host) != true and not s.startsWith(name, "__ml_lib_") and (type_slot_only or not s.startsWith(name, PREFIX))
 end function
 
 function _identifier(name, qualified)
@@ -374,7 +374,7 @@ end function
 
 /// The binder writes the host ID directly into this module-owned uint64 slot.
 function type_slot(state, kind, local_id, qname = "")
-  if not active(state) or (kind == "struct" and local_id == c.ERROR_STRUCT_ID) then return "" end if
+  if not active(state, true) or (kind == "struct" and local_id == c.ERROR_STRUCT_ID) then return "" end if
   if qname == "" then qname = _type_name(state, kind, local_id) end if
   if qname == "" then return "" end if
   label = "native_type_" + kind + "_" + encoded_key(qname)

@@ -34,6 +34,7 @@ import mlc.incremental as incremental
 import mlc.library as library
 import mlc.library_boundary as library_boundary
 import mlc.native_link as native_link
+import mlc.native_semantics as native_semantics
 
 // Explicit native-GC calls inside the self-hosted compiler need a process root
 // for the large codegen graph.  The generated liveness map is intentionally
@@ -1544,7 +1545,7 @@ function _emit_struct_field_index_dispatch_local(state, field, struct_id_reg, ou
     fidx2 = pairs[j][1]
     l_hit = tag + "_hit_" + lid + "_" + j
     hits_b = t.arr_chunk_push(hits_b, [l_hit, fidx2])
-    state.asm = a.cmp_r32_imm(state.asm, struct_id_reg, sid)
+    state = native_semantics.type_cmp(state, struct_id_reg, "struct", sid)
     state.asm = a.jcc(state.asm, "e", l_hit)
   end for
   hits = t.arr_chunk_finish(hits_b)

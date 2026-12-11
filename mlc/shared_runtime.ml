@@ -309,7 +309,13 @@ function finalize_module(state)
     inputs = inputs + [["t:" + info[0] + ":" + info[1], pair[0], false]]
   end for
   state = emit_symbol_table(state, "ml_native_inputs", native_runtime_sort.sortBy(inputs, _record_less))
-  state = emit_symbol_table(state, "ml_native_outputs", symbol_records(state))
+  outputs = symbol_records(state)
+  for each pair in _pairs(state.native_type_slots)
+    kind = pair[1][0]
+    name = pair[1][1]
+    outputs = outputs + [["v:" + kind + ":" + name, pair[0], false]]
+  end for
+  state = emit_symbol_table(state, "ml_native_outputs", native_runtime_sort.sortBy(outputs, _record_less))
   roots = []
   for each label in state.global_slots
     roots = _append_unique(roots, label)
@@ -463,6 +469,7 @@ function emit_host_helpers(state)
   state.asm = a.ret(state.asm)
   dynamic_binding = d.data_has_label(state.data, "ml_dynamic_managed_seen")
   if dynamic_binding then
+    state = _ensure_data(state, "ml_native_next_dynamic_type", 0x40000000)
     state.asm = a.mark(state.asm, "ml_native_bind_dynamic_descriptor")
     state.asm = a.mov_r64_imm64(state.asm, "r11", 1)
     state.asm = a.jmp(state.asm, "ml_native_bind_entry")
@@ -476,8 +483,13 @@ function emit_host_helpers(state)
   for each register in saved
     state.asm = a.push_reg(state.asm, register)
   end for
-  state.asm = a.sub_rsp_imm8(state.asm, 40)
-  if dynamic_binding then state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 32, "r11") end if
+  frame = 40
+  if dynamic_binding then frame = 56 end if
+  state.asm = a.sub_rsp_imm8(state.asm, frame)
+  if dynamic_binding then
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 32, "r11")
+    state.asm = a.mov_membase_disp_imm32(state.asm, "rsp", 40, 0, true)
+  end if
   state.asm = a.mov_r64_r64(state.asm, "r12", "rcx")
   state.asm = a.mov_r64_r64(state.asm, "r13", "rdx")
   state.asm = a.mov_r64_r64(state.asm, "r14", "r8")
@@ -522,6 +534,10 @@ function emit_host_helpers(state)
   state.asm = a.jcc(state.asm, "ne", "ml_native_bind_bad_state")
   state.asm = a.xor_r32_r32(state.asm, "ebx", "ebx")
   state.asm = a.mark(state.asm, "ml_native_bind_pass")
+  if dynamic_binding then
+    state.asm = a.mov_rax_rip_qword(state.asm, "ml_native_next_dynamic_type")
+    state.asm = a.mov_r64_r64(state.asm, "rbp", "rax")
+  end if
   state.asm = a.mov_r64_membase_disp(state.asm, "rdi", "r12", 40)
   state.asm = a.mark(state.asm, "ml_native_bind_input")
   state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rdi", 0)
@@ -530,6 +546,16 @@ function emit_host_helpers(state)
   state.asm = a.mov_r64_membase_disp(state.asm, "r10", "rdi", 8)
   state.asm = a.test_r64_r64(state.asm, "r10", "r10")
   state.asm = a.jcc(state.asm, "e", "ml_native_bind_bad_abi")
+  if dynamic_binding then
+    state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", 40)
+    state.asm = a.test_r64_r64(state.asm, "r11", "r11")
+    state.asm = a.jcc(state.asm, "e", "ml_native_bind_lookup_input")
+    // Local semantic bridges know the plugin's classes.
+    state.asm = a.movzx_r32_membase_disp(state.asm, "eax", "rdx", 0)
+    state.asm = a.cmp_r32_imm(state.asm, "eax", 115)
+    state.asm = a.jcc(state.asm, "e", "ml_native_bind_next")
+    state.asm = a.mark(state.asm, "ml_native_bind_lookup_input")
+  end if
   state.asm = a.mov_r64_r64(state.asm, "rcx", "r13")
   state.asm = a.call(state.asm, LOOKUP_LABEL)
   state.asm = a.test_r64_r64(state.asm, "rax", "rax")
@@ -544,11 +570,22 @@ function emit_host_helpers(state)
     state.asm = a.mov_r64_membase_disp(state.asm, "r11", "rsp", 32)
     state.asm = a.test_r64_r64(state.asm, "r11", "r11")
     state.asm = a.jcc(state.asm, "e", "ml_native_bind_missing")
-    // Keep private initializer state and semantic helpers in the plugin.
-    for each category in [105, 115]
+    // Local initializer state and constructor objects keep their defaults.
+    for each category in [105, 111, 115]
       state.asm = a.cmp_r32_imm(state.asm, "eax", category)
       state.asm = a.jcc(state.asm, "e", "ml_native_bind_next")
     end for
+    state.asm = a.cmp_r32_imm(state.asm, "eax", 116)
+    state.asm = a.jcc(state.asm, "ne", "ml_native_bind_missing")
+    state.asm = a.movzx_r32_membase_disp(state.asm, "ecx", "r10", 2)
+    state.asm = a.cmp_r32_imm(state.asm, "ecx", 115)
+    state.asm = a.jcc(state.asm, "ne", "ml_native_bind_missing")
+    // Reserve IDs on validation and write slots only on the second pass.
+    state.asm = a.cmp_r64_imm(state.asm, "rbp", 0x60000000)
+    state.asm = a.jcc(state.asm, "ae", "ml_native_bind_missing")
+    state.asm = a.mov_r64_r64(state.asm, "rax", "rbp")
+    state.asm = a.inc_r64(state.asm, "rbp")
+    state.asm = a.jmp(state.asm, "ml_native_bind_found")
   end if
   state.asm = a.jmp(state.asm, "ml_native_bind_missing")
   state.asm = a.mark(state.asm, "ml_native_bind_found")
@@ -562,9 +599,20 @@ function emit_host_helpers(state)
   state.asm = a.mark(state.asm, "ml_native_bind_pass_done")
   state.asm = a.test_r64_r64(state.asm, "rbx", "rbx")
   state.asm = a.jcc(state.asm, "ne", "ml_native_bind_publish")
+  if dynamic_binding then
+    state.asm = a.mov_rax_rip_qword(state.asm, "ml_native_next_dynamic_type")
+    state.asm = a.cmp_r64_r64(state.asm, "rbp", "rax")
+    state.asm = a.jcc(state.asm, "e", "ml_native_bind_second_pass")
+    state.asm = a.mov_membase_disp_imm32(state.asm, "rsp", 40, 1, true)
+    state.asm = a.mark(state.asm, "ml_native_bind_second_pass")
+  end if
   state.asm = a.mov_r64_imm64(state.asm, "rbx", 1)
   state.asm = a.jmp(state.asm, "ml_native_bind_pass")
   state.asm = a.mark(state.asm, "ml_native_bind_publish")
+  if dynamic_binding then
+    state.asm = a.mov_r64_r64(state.asm, "rax", "rbp")
+    state.asm = a.mov_rip_qword_rax(state.asm, "ml_native_next_dynamic_type")
+  end if
   state.asm = a.mov_r64_membase_disp(state.asm, "r10", "r12", 72)
   state.asm = a.mov_membase_disp_r64(state.asm, "r10", 0, "r13")
   state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "r12", 56)
@@ -583,7 +631,7 @@ function emit_host_helpers(state)
   state.asm = a.mark(state.asm, "ml_native_bind_missing")
   state = _error(state, "ml_native_missing_text", "Native MiniLang module requires a symbol absent from the host runtime")
   state.asm = a.mark(state.asm, "ml_native_bind_return")
-  state.asm = a.add_rsp_imm8(state.asm, 40)
+  state.asm = a.add_rsp_imm8(state.asm, frame)
   for each register in ["r15", "r14", "r13", "r12", "rdi", "rsi", "rbp", "rbx"]
     state.asm = a.pop_reg(state.asm, register)
   end for
