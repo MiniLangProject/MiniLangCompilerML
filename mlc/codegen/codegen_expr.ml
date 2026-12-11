@@ -7706,7 +7706,9 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
           state.asm = a.mark(state.asm, l_static_dyn)
         end if
 
-        if len(cands_dyn) >= 1 and len(cands_dyn) <= 2 then
+        // Native module type IDs are relocated at attach time, so their
+        // runtime order need not match the balanced search's local ordering.
+        if len(cands_dyn) >= 1 and (len(cands_dyn) <= 2 or state.native_module_mode) then
           for small_i_dyn = 0 to len(cands_dyn) - 1
             small_candidate_dyn = cands_dyn[small_i_dyn]
             small_sid_dyn = small_candidate_dyn[0]
