@@ -8164,6 +8164,67 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
     return [state, true]
   end if
 
+  if callee == "__ml_native_call0" or raw_name == "__ml_native_call0" then
+    if nargs != 1 or (state.target != "windows-x64" and state.target != "linux-x64") then
+      state.diagnostics = state.diagnostics + ["__ml_native_call0 requires one address on Windows or Linux x64"]
+      state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+      return [state, true]
+    end if
+    slot = core.alloc_expr_temps(state, 8)
+    state = cg_emit_expr(state, call_args[0])
+    lid = _next_lid(state)
+    invalid = "native_call0_invalid_" + lid
+    finished = "native_call0_done_" + lid
+    state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
+    state.asm = a.and_r64_imm(state.asm, "r11", 7)
+    state.asm = a.cmp_r64_imm(state.asm, "r11", c.TAG_INT)
+    state.asm = a.jcc(state.asm, "ne", invalid)
+    state.asm = a.cmp_r64_imm(state.asm, "rax", c.TAG_INT)
+    state.asm = a.jcc(state.asm, "le", invalid)
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", slot, "rax")
+    threaded = state.native_threads_possible
+    if threaded then
+      state.used_helpers = state.used_helpers + ["fn_gc_native_enter", "fn_gc_native_leave"]
+      state = mem.emit_gc_release_handoffs(state)
+      state.asm = a.call(state.asm, "fn_gc_native_enter")
+    end if
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", slot)
+    state.asm = a.sar_rax_imm8(state.asm, 3)
+    // SysV callees may overwrite these Win64 nonvolatile registers.
+    if state.is_elf_target then
+      state.asm = a.sub_rsp_imm32(state.asm, 176)
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0, "rdi")
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 8, "rsi")
+      for index = 0 to 9
+        state.asm = a.movdqu_membase_disp_xmm(state.asm, "rsp", 16 + index * 16, "xmm" + (index + 6))
+      end for
+    end if
+    state.asm = a.call_rax(state.asm)
+    if state.is_elf_target then
+      state.asm = a.mov_r64_membase_disp(state.asm, "rdi", "rsp", 0)
+      state.asm = a.mov_r64_membase_disp(state.asm, "rsi", "rsp", 8)
+      for index = 0 to 9
+        state.asm = a.movdqu_xmm_membase_disp(state.asm, "xmm" + (index + 6), "rsp", 16 + index * 16)
+      end for
+      state.asm = a.add_rsp_imm32(state.asm, 176)
+    end if
+    if threaded then state.asm = a.call(state.asm, "fn_gc_native_leave") end if
+    state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
+    state.asm = a.shl_rax_imm8(state.asm, 3)
+    state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+    state.asm = a.sar_r64_imm8(state.asm, "r10", 3)
+    state.asm = a.cmp_r64_r64(state.asm, "r10", "r11")
+    state.asm = a.jcc(state.asm, "ne", invalid)
+    state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+    state.asm = a.jmp(state.asm, finished)
+    state.asm = a.mark(state.asm, invalid)
+    state = _emit_make_error_const(state, c.ERR_EXTERN_CONVERSION, "Invalid native call address or result")
+    state.asm = a.mark(state.asm, finished)
+    state = core.free_expr_temps(state, 8)
+    state = _emit_auto_errprop(state)
+    return [state, true]
+  end if
+
   // Builtin nativeBytesPtr(bytes) -> native pointer to the bytes payload.
   if (callee == "nativeBytesPtr" or raw_name == "nativeBytesPtr") then
     if nargs != 1 then
@@ -10406,7 +10467,7 @@ function _emit_expr_call_generic(state, cal, callee, raw_name, call_args, nargs,
         if special_qn == "input" or special_qn == "decode" or special_qn == "decodeZ" or special_qn == "decode16Z" then is_special = true end if
         if special_qn == "slice" or special_qn == "copyBytes" or special_qn == "fillBytes" then is_special = true end if
         if special_qn == "hex" or special_qn == "fromHex" or special_qn == "error" then is_special = true end if
-        if special_qn == "nativeBytesPtr" then is_special = true end if
+        if special_qn == "nativeBytesPtr" or special_qn == "__ml_native_call0" then is_special = true end if
         if special_qn == "nativeIsBinaryStruct" or special_qn == "nativeBinaryPtr" or special_qn == "nativeBinarySize" or special_qn == "nativeBinaryOffset" or special_qn == "nativeBinaryRefOffset" then is_special = true end if
         if special_qn == "nativeRawValue" then is_special = true end if
         if special_qn == "nativeValueFromRaw" then is_special = true end if
