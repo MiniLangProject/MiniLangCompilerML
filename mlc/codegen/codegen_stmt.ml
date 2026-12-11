@@ -35,6 +35,7 @@ import mlc.library as library
 import mlc.library_boundary as library_boundary
 import mlc.native_link as native_link
 import mlc.native_semantics as native_semantics
+import mlc.shared_runtime as shared_runtime
 
 // Explicit native-GC calls inside the self-hosted compiler need a process root
 // for the large codegen graph.  The generated liveness map is intentionally
@@ -2746,7 +2747,8 @@ function _emit_storage_stmt(state, stmt, k)
     end if
 
     state.asm = a.mov_r64_membase_disp(state.asm, "r12", "rsp", target_off_sm)
-    if len(contracts) == 0 then state = core.free_expr_temps(state, 8) end if
+    dynamic_dispatch = exprmod.dynamic_dispatch_enabled(state)
+    if len(contracts) == 0 and not dynamic_dispatch then state = core.free_expr_temps(state, 8) end if
 
     lid_sm = state.label_id
     state.label_id = state.label_id + 1
@@ -2762,6 +2764,24 @@ function _emit_storage_stmt(state, stmt, k)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRUCT)
     state.asm = a.jcc(state.asm, "ne", l_fail_sm)
     state.asm = a.mov_r32_membase_disp(state.asm, "edx", "r12", 4)
+
+    if dynamic_dispatch then
+      static_member = "setm_static_" + lid_sm
+      state.asm = a.cmp_r32_imm(state.asm, "edx", shared_runtime.DYNAMIC_TYPE_FIRST)
+      state.asm = a.jcc(state.asm, "b", static_member)
+      state.asm = a.cmp_r32_imm(state.asm, "edx", shared_runtime.DYNAMIC_TYPE_LIMIT)
+      state.asm = a.jcc(state.asm, "ae", static_member)
+      state = shared_runtime.emit_dynamic_lookup(state, "s:set:" + field, "rdx")
+      state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+      state.asm = a.jcc(state.asm, "e", l_fail_sm)
+      state.asm = a.mov_r64_r64(state.asm, "rcx", "r12")
+      state.asm = a.mov_r64_r64(state.asm, "rdx", "r13")
+      state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
+      state.asm = a.call_rax(state.asm)
+      state = exprmod._emit_auto_errprop(state)
+      state.asm = a.jmp(state.asm, l_done_sm)
+      state.asm = a.mark(state.asm, static_member)
+    end if
 
     state = _emit_struct_field_index_dispatch_local(state, field, "edx", "ecx", l_ok_sm, l_fail_sm, "setm_" + lid_sm)
 
@@ -2787,7 +2807,7 @@ function _emit_storage_stmt(state, stmt, k)
     if len(contracts) > 0 then
       store_label = "setm_store_" + lid_sm
       for each entry in contracts
-        state.asm = a.cmp_r32_imm(state.asm, "edx", entry[0])
+        state = native_semantics.type_cmp(state, "edx", "struct", entry[0])
         state.asm = a.jcc(state.asm, "e", "setm_check_" + lid_sm + "_" + entry[0])
       end for
       state.asm = a.jmp(state.asm, store_label)
@@ -2808,7 +2828,11 @@ function _emit_storage_stmt(state, stmt, k)
 
     state.asm = a.mark(state.asm, l_fail_sm)
     state.asm = a.mark(state.asm, l_done_sm)
-    if len(contracts) > 0 then state = core.free_expr_temps(state, 16) end if
+    if len(contracts) > 0 then
+      state = core.free_expr_temps(state, 16)
+    else if dynamic_dispatch then
+      state = core.free_expr_temps(state, 8)
+    end if
     return state
   end if
 

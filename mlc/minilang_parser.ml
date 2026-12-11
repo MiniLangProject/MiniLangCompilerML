@@ -601,6 +601,7 @@ struct FunctionDef
   _ml_native_key = void,
   /// Descriptor owning the imported implementation; never serialized as AST data.
   _ml_native_owner = void,
+  attributes = [],
 end struct
 
 /// Represents return.
@@ -839,6 +840,8 @@ struct StructDef
   constructor_min,
   constructor_max,
   is_binary,
+  properties = [],
+  events = [],
 end struct
 
 /// Compile-time structural contract with no runtime representation.
@@ -1566,6 +1569,14 @@ function _tokenize_surface(code, modern)
       app = _token_push(token_chunks, token_tail, TK_STRING, _substr(code, start, i - start), start)
       token_chunks = app[0]
       token_tail = app[1]
+      continue
+    end if
+
+    if ch == "@" and (not modern or (i + 1 < n and code[i + 1] == "[")) then
+      app = _token_push(token_chunks, token_tail, TK_OP, "@", i)
+      token_chunks = app[0]
+      token_tail = app[1]
+      i = i + 1
       continue
     end if
 
@@ -3423,6 +3434,130 @@ end function
 
 /// Returns parse stmt.
 /// @internal
+/// Parse an inert attribute value with the same signed61 range as the wire format.
+function _attribute_literal()
+  tok = _advance()
+  if _tok_kind_id(tok) == TK_STRING then return _decode_string_token(tok) end if
+  word = _tok_value(tok)
+  if word == "true" then return true end if
+  if word == "false" then return false end if
+  negative = word == "-"
+  number = tok
+  if negative then number = _advance() end if
+  raw = _tok_value(number)
+  if _tok_kind_id(number) != TK_NUMBER or _match_number_has_dot(raw) then
+    _set_error("Function attribute arguments must be string, integer or boolean literals", _tok_pos(tok))
+    return
+  end if
+  radix = 10
+  start = 0
+  prefix = s.toLowerAscii(_substr(raw, 0, 2))
+  if prefix == "0x" then radix = 16; start = 2 end if
+  if prefix == "0b" then radix = 2; start = 2 end if
+  limit = -1152921504606846975
+  if negative then limit = limit - 1 end if
+  result = 0
+  for index = start to len(raw) - 1
+    digit = _hex_value(raw[index])
+    if result < (limit + digit) / radix then
+      _set_error("Function attribute integer is out of range", _tok_pos(tok))
+      return
+    end if
+    result = result * radix - digit
+  end for
+  if negative then return result end if
+  return -result
+end function
+
+function _function_attributes()
+  attributes = []
+  while _match_value(TK_OP, "@")
+    _expect_kind(TK_LBRACK)
+    if _has_error() then return end if
+    name = _parse_dotted_name()
+    if _has_error() then return end if
+    values = []
+    if _match_kind(TK_LPAREN) then
+      _skip_newlines()
+      while not _match_kind(TK_RPAREN)
+        values = values + [_attribute_literal()]
+        if _has_error() then return end if
+        _skip_newlines()
+        if not _match_kind(TK_COMMA) then
+          _expect_kind(TK_RPAREN)
+          break
+        end if
+        _skip_newlines()
+      end while
+    end if
+    _expect_kind(TK_RBRACK)
+    if _has_error() then return end if
+    attributes = attributes + [[name, values]]
+    _skip_newlines()
+  end while
+  return attributes
+end function
+
+function _attributed_function(start)
+  attributes = _function_attributes()
+  if _has_error() then return end if
+  node = _parse_stmt()
+  if _has_error() then return end if
+  if t.ast_kind(node) != "FunctionDef" then
+    _set_error("Attributes require a function declaration", start)
+    return
+  end if
+  node.attributes = attributes
+  return node
+end function
+
+/// Back an event with copy-on-write subscriptions and a private emitter.
+function _event_members(name, parsed, pos)
+  if parsed.variadic_index >= 0 then
+    _set_error("Event parameters cannot be variadic or have defaults", pos)
+    return
+  end if
+  for each default_value in parsed.defaults
+    if default_value is not void then
+      _set_error("Event parameters cannot be variadic or have defaults", pos)
+      return
+    end if
+  end for
+  slot = "__ml_event_" + name
+  item = "_ml_subscriber"
+  while _contains(parsed.names, item)
+    item = item + "_"
+  end while
+  receiver = Var("Var", "this", 0, "")
+  handlers = Member("Member", receiver, slot, 0, "")
+  handler = Var("Var", "handler", 0, "")
+  subscriber = Var("Var", item, 0, "")
+  kept = Var("Var", "kept", 0, "")
+  equal = Bin("Bin", subscriber, "==", handler, 0, "")
+  not_equal = Bin("Bin", subscriber, "!=", handler, 0, "")
+  same = If("If", equal, [Return("Return", void, 0, "")], [], [], 0, "")
+  add = Bin("Bin", handlers, "+", ArrayLit("ArrayLit", [handler], false, 0, ""), 0, "")
+  keep = Bin("Bin", kept, "+", ArrayLit("ArrayLit", [subscriber], false, 0, ""), 0, "")
+  append = Assign("Assign", "kept", keep, void, false, 0, "")
+  add_body = [ForEach("ForEach", item, handlers, [same], 0, ""), SetMember("SetMember", receiver, slot, add, 0, "")]
+  remove_body = [Assign("Assign", "kept", ArrayLit("ArrayLit", [], false, 0, ""), void, false, 0, ""),
+    ForEach("ForEach", item, handlers, [If("If", not_equal, [append], [], [], 0, "")], 0, ""),
+    SetMember("SetMember", receiver, slot, kept, 0, "")]
+  args = []
+  for each param in parsed.names
+    args = args + [Var("Var", param, 0, "")]
+  end for
+  fire = ExprStmt("ExprStmt", Call("Call", subscriber, args, [], 0, ""), 0, "")
+  emit_body = [ForEach("ForEach", item, handlers, [fire], 0, "")]
+  subscribe = _new_function_node("subscribe_" + name, ["handler"], add_body, false, false, true,
+    ["function"], [false], [void], -1, void, false, false, false, pos, _filename)
+  unsubscribe = _new_function_node("unsubscribe_" + name, ["handler"], remove_body, false, false, true,
+    ["function"], [false], [void], -1, void, false, false, false, pos, _filename)
+  emit = _new_function_node("emit_" + name, parsed.names, emit_body, false, false, false,
+    parsed.types, parsed.optionals, parsed.defaults, -1, void, false, false, false, pos, _filename)
+  return [slot, [subscribe, unsubscribe, emit]]
+end function
+
 function _parse_stmt()
   if _modern_mode then return _modern_statement() end if
   /// Current func depth used by this routine.
@@ -3432,6 +3567,8 @@ function _parse_stmt()
   start_pos = _tok_pos(t)
   kind = _tok_kind_id(t)
   value = _tok_value(t)
+
+  if kind == TK_OP and value == "@" then return _attributed_function(start_pos) end if
 
   if kind == TK_IDENT and value == "asm" and (_tok_value(_peek2()) == "x64" or _tok_value(_peek2()) == "unsafe") then
     expr = _parse_asm_expr()
@@ -3895,6 +4032,8 @@ function _parse_stmt_interface(start_pos, tok)
   while not _is_end_of("interface")
     _skip_stmt_seps()
     if _is_end_of("interface") then break end if
+    attributes = _function_attributes()
+    if _has_error() then return end if
     _expect_value(TK_KW, "function")
     if _has_error() then return end if
     mpos = _tok_pos(_peek())
@@ -3919,6 +4058,7 @@ function _parse_stmt_interface(start_pos, tok)
       return_optional = rt[1]
     end if
     method = _new_function_node(_tok_value(method_name), parsed.names, [], false, false, false, parsed.types, parsed.optionals, [], parsed.variadic_index, return_type, return_optional, false, false, mpos, _filename)
+    method.attributes = attributes
     app = _chunked_push(methods_chunks, methods_tail, method, 16)
     methods_chunks = app[0]
     methods_tail = app[1]
@@ -3998,6 +4138,8 @@ function _parse_stmt_struct(start_pos, t)
   method_visibility = []
   abstract_methods = []
   final_methods = []
+  properties = []
+  events = []
   while not _is_end_of(end_kind)
     _skip_stmt_seps()
     if _is_end_of(end_kind) then break end if
@@ -4006,10 +4148,59 @@ function _parse_stmt_struct(start_pos, t)
       return
     end if
 
+    attributes = _function_attributes()
+    if _has_error() then return end if
     visibility = "public"
     if _tok_kind_id(_peek()) == TK_KW and (_tok_value(_peek()) == "private" or _tok_value(_peek()) == "protected" or _tok_value(_peek()) == "public") then
       visibility = _tok_value(_advance())
       if not is_class then _set_error("Visibility modifiers require a class", _tok_pos(_peek())) return end if
+    end if
+
+    if _tok_value(_peek()) == "event" and _tok_kind_id(_peek2()) == TK_IDENT then
+      event_pos = _tok_pos(_advance())
+      if not is_class or is_binary or len(attributes) > 0 or visibility != "public" then
+        _set_error("Events require an ordinary class and public declaration", event_pos)
+        return
+      end if
+      event = _tok_value(_expect_kind(TK_IDENT))
+      _expect_kind(TK_LPAREN)
+      if _has_error() then return end if
+      parameters = _parse_parameter_list()
+      if _has_error() then return end if
+      generated = _event_members(event, parameters, event_pos)
+      if _has_error() then return end if
+      _expect_block_nl()
+      if _has_error() then return end if
+      app = _chunked_push(fields_chunks, fields_tail, generated[0], 16)
+      fields_chunks = app[0]
+      fields_tail = app[1]
+      app = _chunked_push(field_types_chunks, field_types_tail, void, 16)
+      field_types_chunks = app[0]
+      field_types_tail = app[1]
+      app = _chunked_push(field_optional_chunks, field_optional_tail, false, 16)
+      field_optional_chunks = app[0]
+      field_optional_tail = app[1]
+      app = _chunked_push(field_defaults_chunks, field_defaults_tail, ArrayLit("ArrayLit", [], false, 0, ""), 16)
+      field_defaults_chunks = app[0]
+      field_defaults_tail = app[1]
+      field_visibility = field_visibility + ["private"]
+      for each generated_method in generated[1]
+        app = _chunked_push(methods_chunks, methods_tail, generated_method, 16)
+        methods_chunks = app[0]
+        methods_tail = app[1]
+      end for
+      method_visibility = method_visibility + [["subscribe_" + event, "public"], ["unsubscribe_" + event, "public"], ["emit_" + event, "private"]]
+      events = events + [event]
+      continue
+    end if
+    property_member = _tok_value(_peek()) == "property" and _tok_kind_id(_peek2()) == TK_IDENT
+    if property_member then
+      if not is_class or is_binary then
+        _set_error("Properties require an ordinary class", _tok_pos(_peek()))
+        return
+      end if
+      _advance()
+      properties = properties + [_tok_value(_peek())]
     end if
 
     if _tok_kind_id(_peek()) == TK_KW and _tok_value(_peek()) == "operator" then
@@ -4107,6 +4298,7 @@ function _parse_stmt_struct(start_pos, t)
       _expect_end_of("operator")
       if _has_error() then return end if
       operator_node = _new_function_node(operator_name, operator_params.names, operator_body, true, operator_inline, false, operator_params.types, operator_params.optionals, operator_params.defaults, -1, operator_return[0], false, false, false, operator_pos, _filename)
+      operator_node.attributes = attributes
       app_operator = _chunked_push(methods_chunks, methods_tail, operator_node, 16)
       methods_chunks = app_operator[0]
       methods_tail = app_operator[1]
@@ -4185,12 +4377,18 @@ function _parse_stmt_struct(start_pos, t)
       if is_abstract_method then abstract_methods = abstract_methods + [_tok_value(mn)] end if
       if is_final_method then final_methods = final_methods + [_tok_value(mn)] end if
       method_visibility = method_visibility + [[_tok_value(mn), visibility]]
-      appm = _chunked_push(methods_chunks, methods_tail, _new_function_node(_tok_value(mn), parsed.names, mb, is_static, is_inline, is_synchronized, parsed.types, parsed.optionals, parsed.defaults, parsed.variadic_index, method_return_type, method_return_optional, false, false, mpos, _filename), 16)
+      method = _new_function_node(_tok_value(mn), parsed.names, mb, is_static, is_inline, is_synchronized, parsed.types, parsed.optionals, parsed.defaults, parsed.variadic_index, method_return_type, method_return_optional, false, false, mpos, _filename)
+      method.attributes = attributes
+      appm = _chunked_push(methods_chunks, methods_tail, method, 16)
       methods_chunks = appm[0]
       methods_tail = appm[1]
       continue
     end if
 
+    if len(attributes) > 0 then
+      _set_error("Attributes require a function declaration", _tok_pos(_peek()))
+      return
+    end if
     f = _expect_kind(TK_IDENT)
     if _has_error() then return end if
     appf0 = _chunked_push(fields_chunks, fields_tail, _tok_value(f), 16)
@@ -4221,7 +4419,7 @@ function _parse_stmt_struct(start_pos, t)
     appfd0 = _chunked_push(field_defaults_chunks, field_defaults_tail, fdefault, 16)
     field_defaults_chunks = appfd0[0]
     field_defaults_tail = appfd0[1]
-    while _match_kind(TK_COMMA)
+    while not property_member and _match_kind(TK_COMMA)
       if _tok_kind_id(_peek()) == TK_NL then
         nxt = _peek_non_nl()
         if _tok_kind_id(nxt) != TK_IDENT then break end if
@@ -4291,7 +4489,9 @@ function _parse_stmt_struct(start_pos, t)
     "",
     -1,
     -1,
-    is_binary
+    is_binary,
+    properties,
+    events
   )
 end function
 
@@ -7247,6 +7447,16 @@ function language_interface_names()
   return names
 end function
 
+/// Check whether a late plugin can supply an interface method missing in the host.
+function is_interface_method(name, arity)
+  for each entry in _language_interfaces
+    for each method in entry[1].methods
+      if method.name == name and len(method.params) == arity then return true end if
+    end for
+  end for
+  return false
+end function
+
 /// Parse or represent lang interface signature matches in the MiniLang front end.
 /// @internal
 function _lang_interface_signature_matches(required, actual)
@@ -8181,6 +8391,7 @@ function _modern_statement()
   tok = _peek()
   start = _tok_pos(tok)
   word = _tok_value(tok)
+  if _tok_kind_id(tok) == TK_OP and word == "@" then return _attributed_function(start) end if
   if _modern_word("if") then
     _advance()
     cond = _modern_condition()
@@ -8452,12 +8663,15 @@ function _modern_interface(start)
   while _match_value(TK_OP, "}") == false
     if _match_kind(TK_SEMI) then continue end if
     mpos = _tok_pos(_peek())
+    attributes = _function_attributes()
+    if _has_error() then return end if
     result = _modern_contract()
     if _has_error() then return end if
     method_name = _expect_kind(TK_IDENT)
     if _has_error() then return end if
     method = _modern_function(mpos, [], result, _tok_value(method_name), true, true)
     if _has_error() then return end if
+    method.attributes = attributes
     methods = methods + [method]
   end while
   return InterfaceDef("InterfaceDef", _tok_value(name), methods, start, _filename, bases)
@@ -8508,10 +8722,14 @@ function _modern_struct(start)
   overrides = []
   abstract_methods = []
   final_methods = []
+  properties = []
+  events = []
   while _match_value(TK_OP, "}") == false
     if _match_kind(TK_SEMI) then continue end if
     if _tok_kind_id(_peek()) == TK_EOF then _set_error("Type body is missing '}'", _tok_pos(_peek())) return end if
     member_pos = _tok_pos(_peek())
+    attributes = _function_attributes()
+    if _has_error() then return end if
     modifiers = _modern_modifiers()
     if _has_error() then return end if
     visibility = "public"
@@ -8525,6 +8743,43 @@ function _modern_struct(start)
       end if
       if is_class == false and (modifier == "override" or modifier == "abstract" or modifier == "final") then _set_error("'" + modifier + "' is only valid in a class", member_pos) return end if
     end for
+    if _modern_word("event") and _tok_kind_id(_peek2()) == TK_IDENT then
+      _advance()
+      if not is_class or is_binary or len(attributes) > 0 or len(modifiers) > 0 then
+        _set_error("Events require an ordinary class and public declaration", member_pos)
+        return
+      end if
+      event = _tok_value(_expect_kind(TK_IDENT))
+      _expect_kind(TK_LPAREN)
+      if _has_error() then return end if
+      parameters = _modern_parameters()
+      if _has_error() then return end if
+      generated = _event_members(event, parameters, member_pos)
+      if _has_error() then return end if
+      _modern_semicolon()
+      if _has_error() then return end if
+      fields = fields + [generated[0]]
+      field_types = field_types + [void]
+      field_optionals = field_optionals + [false]
+      field_defaults = field_defaults + [ArrayLit("ArrayLit", [], false, 0, "")]
+      field_visibility = field_visibility + ["private"]
+      methods = methods + generated[1]
+      method_visibility = method_visibility + [["subscribe_" + event, "public"], ["unsubscribe_" + event, "public"], ["emit_" + event, "private"]]
+      events = events + [event]
+      continue
+    end if
+    property_member = false
+    if _modern_word("property") then
+      type_end = _modern_type_end(_peek2())
+      property_member = type_end >= 0 and _tok_kind_id(type_end) == TK_IDENT
+    end if
+    if property_member then
+      if not is_class or is_binary then
+        _set_error("Properties require an ordinary class", member_pos)
+        return
+      end if
+      _advance()
+    end if
     result = _modern_contract()
     if _has_error() then return end if
     if _match_value(TK_KW, "operator") then
@@ -8534,6 +8789,7 @@ function _modern_struct(start)
       end for
       node = _modern_operator(member_pos, name, result, modifiers, methods)
       if _has_error() then return end if
+      node.attributes = attributes
       methods = methods + [node]
       continue
     end if
@@ -8541,6 +8797,10 @@ function _modern_struct(start)
     if _has_error() then return end if
     member_name = _tok_value(member_tok)
     if _tok_kind_id(_peek()) == TK_LPAREN then
+      if property_member then
+        _set_error("Expected a property initializer or ';'", member_pos)
+        return
+      end if
       if s.startsWith(member_name, "__operator_") then _set_error("Method names beginning with '__operator_' are reserved", member_pos) return end if
       is_override = _contains(modifiers, "override")
       is_abstract = _contains(modifiers, "abstract")
@@ -8549,12 +8809,18 @@ function _modern_struct(start)
       if _contains(modifiers, "static") and (is_override or is_abstract) then _set_error("A static method cannot be abstract or override an instance method", member_pos) return end if
       node = _modern_function(member_pos, modifiers, result, member_name, true)
       if _has_error() then return end if
+      node.attributes = attributes
       methods = methods + [node]
       method_visibility = method_visibility + [[member_name, visibility]]
       if is_override then overrides = overrides + [member_name] end if
       if is_abstract then abstract_methods = abstract_methods + [member_name] end if
       if is_final then final_methods = final_methods + [member_name] end if
     else
+      if len(attributes) > 0 then
+        _set_error("Attributes require a function declaration", member_pos)
+        return
+      end if
+      if property_member then properties = properties + [member_name] end if
       for each modifier in modifiers
         if modifier != "public" and modifier != "private" and modifier != "protected" then _set_error("Invalid field modifier '" + modifier + "'", member_pos) return end if
       end for
@@ -8572,7 +8838,7 @@ function _modern_struct(start)
       field_visibility = field_visibility + [visibility]
     end if
   end while
-  return StructDef("StructDef", name, fields, methods, field_types, field_optionals, field_defaults, interfaces, [], start, _filename, base, is_class, overrides, [], class_modifier == "abstract", class_modifier == "final", field_visibility, method_visibility, abstract_methods, final_methods, [], [], "", -1, -1, is_binary)
+  return StructDef("StructDef", name, fields, methods, field_types, field_optionals, field_defaults, interfaces, [], start, _filename, base, is_class, overrides, [], class_modifier == "abstract", class_modifier == "final", field_visibility, method_visibility, abstract_methods, final_methods, [], [], "", -1, -1, is_binary, properties, events)
 end function
 
 /// Validate typed operator signatures and create uniquely named static method nodes.

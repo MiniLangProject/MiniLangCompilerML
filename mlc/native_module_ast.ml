@@ -578,6 +578,10 @@ function _project_node(state, node, kind, depth)
     if not state.valid then return end if
     fields[15] = ["_filename", _project(state, t.ast_filename(node), depth + 3, false, false, false)]
     if not state.valid then return end if
+    if len(node.attributes) > 0 then
+      fields = fields + [["attributes", _project(state, node.attributes, depth + 3, false)]]
+      if not state.valid then return end if
+    end if
     return ["node", kind, fields]
   end if
   if kind == "Return" then
@@ -788,6 +792,12 @@ function _project_node(state, node, kind, depth)
     if not state.valid then return end if
     fields[19] = ["is_binary", _project(state, node.is_binary, depth + 3, false, false, false)]
     if not state.valid then return end if
+    if len(node.properties) > 0 or len(node.events) > 0 then
+      fields = fields + [["properties", _project(state, node.properties, depth + 3, false)]]
+      if not state.valid then return end if
+      fields = fields + [["events", _project(state, node.events, depth + 3, false)]]
+      if not state.valid then return end if
+    end if
     return ["node", kind, fields]
   end if
   if kind == "InterfaceDef" then
@@ -1349,9 +1359,12 @@ function _restore_node(state, kind, fields, depth)
     return parser.ExprStmt("ExprStmt", values[0], values[1], values[2])
   end if
   if kind == "FunctionDef" then
-    _check_fields(state, fields, ["name", "params", "body", "is_static", "is_inline", "is_synchronized", "param_types", "param_optional", "param_defaults", "variadic_index", "return_type", "return_optional", "is_async", "is_iterator", "_pos", "_filename"])
+    has_extension = len(fields) != 16
+    expected = ["name", "params", "body", "is_static", "is_inline", "is_synchronized", "param_types", "param_optional", "param_defaults", "variadic_index", "return_type", "return_optional", "is_async", "is_iterator", "_pos", "_filename"]
+    if has_extension then expected = ["name", "params", "body", "is_static", "is_inline", "is_synchronized", "param_types", "param_optional", "param_defaults", "variadic_index", "return_type", "return_optional", "is_async", "is_iterator", "_pos", "_filename", "attributes"] end if
+    _check_fields(state, fields, expected)
     if not state.valid then return end if
-    values = array(16)
+    values = array(17)
     values[0] = _restore(state, fields[0][1], depth + 3, false)
     if not state.valid then return end if
     values[1] = _restore(state, fields[1][1], depth + 3, false)
@@ -1386,7 +1399,11 @@ function _restore_node(state, kind, fields, depth)
     values[15] = _restore(state, fields[15][1], depth + 3, false)
     if not state.valid then return end if
     if typeof(values[15]) != "string" then return _fail(state, "AST filename must be a string") end if
-    return parser.FunctionDef("FunctionDef", values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], values[13], [], [], [], [], [], 0, [], [], [], [], false, values[14], values[15], void, void, void)
+    values[16] = []
+    if has_extension then values[16] = _restore(state, fields[16][1], depth + 3, false) end if
+    if typeof(values[16]) != "array" then return _fail(state, "Invalid AST declaration extension") end if
+    if not state.valid then return end if
+    return parser.FunctionDef("FunctionDef", values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], values[13], [], [], [], [], [], 0, [], [], [], [], false, values[14], values[15], void, void, void, values[16])
   end if
   if kind == "Return" then
     _check_fields(state, fields, ["expr", "_pos", "_filename"])
@@ -1607,9 +1624,12 @@ function _restore_node(state, kind, fields, depth)
     return parser.Switch("Switch", values[0], values[1], values[2], values[3], values[4])
   end if
   if kind == "StructDef" then
-    _check_fields(state, fields, ["name", "fields", "methods", "field_types", "field_optional", "field_defaults", "interfaces", "_extern_field_types", "_pos", "_filename", "base", "is_class", "override_methods", "is_abstract", "is_final", "field_visibility", "method_visibility", "abstract_methods", "final_methods", "is_binary"])
+    has_extension = len(fields) != 20
+    expected = ["name", "fields", "methods", "field_types", "field_optional", "field_defaults", "interfaces", "_extern_field_types", "_pos", "_filename", "base", "is_class", "override_methods", "is_abstract", "is_final", "field_visibility", "method_visibility", "abstract_methods", "final_methods", "is_binary"]
+    if has_extension then expected = ["name", "fields", "methods", "field_types", "field_optional", "field_defaults", "interfaces", "_extern_field_types", "_pos", "_filename", "base", "is_class", "override_methods", "is_abstract", "is_final", "field_visibility", "method_visibility", "abstract_methods", "final_methods", "is_binary", "properties", "events"] end if
+    _check_fields(state, fields, expected)
     if not state.valid then return end if
-    values = array(20)
+    values = array(22)
     values[0] = _restore(state, fields[0][1], depth + 3, false)
     if not state.valid then return end if
     values[1] = _restore(state, fields[1][1], depth + 3, false)
@@ -1652,7 +1672,15 @@ function _restore_node(state, kind, fields, depth)
     if not state.valid then return end if
     values[19] = _restore(state, fields[19][1], depth + 3, false)
     if not state.valid then return end if
-    return parser.StructDef("StructDef", values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], [], values[13], values[14], values[15], values[16], values[17], values[18], [], [], "", -1, -1, values[19])
+    values[20] = []
+    if has_extension then values[20] = _restore(state, fields[20][1], depth + 3, false) end if
+    if typeof(values[20]) != "array" then return _fail(state, "Invalid AST declaration extension") end if
+    if not state.valid then return end if
+    values[21] = []
+    if has_extension then values[21] = _restore(state, fields[21][1], depth + 3, false) end if
+    if typeof(values[21]) != "array" then return _fail(state, "Invalid AST declaration extension") end if
+    if not state.valid then return end if
+    return parser.StructDef("StructDef", values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], [], values[13], values[14], values[15], values[16], values[17], values[18], [], [], "", -1, -1, values[19], values[20], values[21])
   end if
   if kind == "InterfaceDef" then
     _check_fields(state, fields, ["name", "methods", "_pos", "_filename", "bases"])

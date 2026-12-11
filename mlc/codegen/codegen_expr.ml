@@ -25,6 +25,7 @@ import mlc.tools as t
 import mlc.data as d
 import mlc.minilang_parser as ml
 import mlc.native_semantics as native_semantics
+import mlc.shared_runtime as shared_runtime
 import mlc.codegen.codegen_scope as scope
 import mlc.codegen.codegen_opt as opt
 import mlc.codegen.codegen_core as core
@@ -607,6 +608,12 @@ function _user_function_get(state, qname)
   end for
   return 0
 end function
+
+function dynamic_dispatch_enabled(state)
+  return not state.library_mode and len(state.native_imports) > 0 and
+    typeof(_user_function_get(state, "std.reflect.shared.SharedLibrary.init")) == "struct"
+end function
+
 
 /// Reports whether has any global prefix.
 /// @internal
@@ -3216,7 +3223,24 @@ function _emit_expr_is_type(state, expr)
         state.asm = a.jcc(state.asm, "e", l_true_s)
       end for
     end if
-    state.asm = a.jmp(state.asm, l_false_s)
+    dynamic_dispatch = dynamic_dispatch_enabled(state)
+    if dynamic_dispatch then
+      state.asm = a.cmp_r32_imm(state.asm, "edx", shared_runtime.DYNAMIC_TYPE_FIRST)
+      state.asm = a.jcc(state.asm, "b", l_false_s)
+      state.asm = a.cmp_r32_imm(state.asm, "edx", shared_runtime.DYNAMIC_TYPE_LIMIT)
+      state.asm = a.jcc(state.asm, "ae", l_false_s)
+      receiver_slot = core.alloc_expr_temps(state, 8)
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", receiver_slot, "rax")
+      state = shared_runtime.emit_dynamic_lookup(state, "s:is:" + ty_q, "rdx")
+      state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+      state.asm = a.jcc(state.asm, "e", l_false_s)
+      state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", receiver_slot)
+      state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
+      state.asm = a.call_rax(state.asm)
+      state.asm = a.jmp(state.asm, l_done_s)
+    else
+      state.asm = a.jmp(state.asm, l_false_s)
+    end if
 
     state.asm = a.mark(state.asm, l_true_s)
     state.asm = a.mov_rax_imm64(state.asm, t.enc_bool(true))
@@ -3225,6 +3249,7 @@ function _emit_expr_is_type(state, expr)
     state.asm = a.mark(state.asm, l_false_s)
     state.asm = a.mov_rax_imm64(state.asm, t.enc_bool(false))
     state.asm = a.mark(state.asm, l_done_s)
+    if dynamic_dispatch then state = core.free_expr_temps(state, 8) end if
 
     if neg then
       state.asm = a.xor_r64_imm8(state.asm, "rax", 8)
@@ -3500,6 +3525,29 @@ function _emit_expr_member(state, expr)
 
   // edx = struct_id, dispatch -> ecx field index
   state.asm = a.mov_r32_membase_disp(state.asm, "edx", "r11", 4)
+  dynamic_dispatch = dynamic_dispatch_enabled(state)
+  if dynamic_dispatch then
+    static_member = "memb_static_" + fid_m
+    missing = "memb_dynamic_missing_" + fid_m
+    state.asm = a.cmp_r32_imm(state.asm, "edx", shared_runtime.DYNAMIC_TYPE_FIRST)
+    state.asm = a.jcc(state.asm, "b", static_member)
+    state.asm = a.cmp_r32_imm(state.asm, "edx", shared_runtime.DYNAMIC_TYPE_LIMIT)
+    state.asm = a.jcc(state.asm, "ae", static_member)
+    receiver_slot = core.alloc_expr_temps(state, 8)
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", receiver_slot, "rax")
+    state = shared_runtime.emit_dynamic_lookup(state, "s:get:" + mname, "rdx")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", missing)
+    state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", receiver_slot)
+    state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
+    state.asm = a.call_rax(state.asm)
+    state = _emit_auto_errprop(state)
+    state.asm = a.jmp(state.asm, l_done_m)
+    state.asm = a.mark(state.asm, missing)
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", receiver_slot)
+    state.asm = a.jmp(state.asm, l_fail_m)
+    state.asm = a.mark(state.asm, static_member)
+  end if
   state = _emit_struct_field_index_dispatch(state, mname, "edx", "ecx", l_ok_m, l_fail_m, "memb_" + fid_m)
 
   state.asm = a.mark(state.asm, l_ok_m)
@@ -3573,6 +3621,7 @@ function _emit_expr_member(state, expr)
   state = _emit_auto_errprop(state)
 
   state.asm = a.mark(state.asm, l_done_m)
+  if dynamic_dispatch then state = core.free_expr_temps(state, 8) end if
   return state
 end function
 
@@ -7461,7 +7510,8 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
     obj_dyn = try(cal.obj)
     if t.ast_is_node(tgt_dyn) == false then tgt_dyn = obj_dyn end if
 
-    if mname_dyn != "" and ((typeof(state.struct_methods) == "array" and len(state.struct_methods) > 0) or native_semantics.active(state)) then
+    dynamic_dispatch = dynamic_dispatch_enabled(state)
+    if mname_dyn != "" and ((typeof(state.struct_methods) == "array" and len(state.struct_methods) > 0) or native_semantics.active(state) or dynamic_dispatch) then
       // A concrete receiver fact makes runtime tag/type checks, struct-id
       // dispatch and the polymorphic cache redundant. It also gives a small
       // inline method to the existing source-level inliner.
@@ -7502,7 +7552,7 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
         known_arity_dyn = len(known_def_dyn.params)
       end if
       polymorphic_known_dyn = t.fastmap_get(state.polymorphic_classes, known_qname_dyn, false) == true
-      if known_arity_dyn == total_dyn and not polymorphic_known_dyn then
+      if known_arity_dyn == total_dyn and not polymorphic_known_dyn and not dynamic_dispatch then
         known_inline_used = 0
         if typeof(state._inline_emitted_bytes) == "struct" then
           known_inline_used = t.fastmap_get(state._inline_emitted_bytes, known_method_dyn, 0)
@@ -7554,7 +7604,7 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
 
       // Reuse the whole-program method/arity index at each dynamic callsite.
       cands_dyn = t.fastmap_get(state.method_candidates, mname_dyn + "$" + total_dyn, [])
-      if typeof(cands_dyn) == "array" and len(cands_dyn) > 0 then
+      if len(cands_dyn) > 0 or (dynamic_dispatch and ml.is_interface_method(mname_dyn, nargs)) then
         fid_dyn = _next_lid(state)
         l_fail_dyn = "mcall_fail_" + fid_dyn
         l_done_dyn = "mcall_done_" + fid_dyn
@@ -7635,7 +7685,28 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
         // Keep argument registers intact (rdx carries arg1); use r10d for dispatch id.
         state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "r11", 4)
 
-        if len(cands_dyn) <= 2 then
+        if dynamic_dispatch then
+          l_static_dyn = "mcall_static_" + fid_dyn
+          state.asm = a.cmp_r32_imm(state.asm, "r10d", shared_runtime.DYNAMIC_TYPE_FIRST)
+          state.asm = a.jcc(state.asm, "b", l_static_dyn)
+          state.asm = a.cmp_r32_imm(state.asm, "r10d", shared_runtime.DYNAMIC_TYPE_LIMIT)
+          state.asm = a.jcc(state.asm, "ae", l_static_dyn)
+          state = shared_runtime.emit_dynamic_lookup(state, "s:method:" + mname_dyn + ":" + nargs, "r10")
+          state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+          state.asm = a.jcc(state.asm, "e", l_fail_dyn)
+          call_registers = ["rcx", "rdx", "r8", "r9"]
+          register_count = total_dyn
+          if register_count > 4 then register_count = 4 end if
+          for arg_index = 0 to register_count - 1
+            state.asm = a.mov_r64_membase_disp(state.asm, call_registers[arg_index], "rsp", base_dyn + arg_index * 8)
+          end for
+          state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
+          state.asm = a.call_rax(state.asm)
+          state.asm = a.jmp(state.asm, l_done_dyn)
+          state.asm = a.mark(state.asm, l_static_dyn)
+        end if
+
+        if len(cands_dyn) >= 1 and len(cands_dyn) <= 2 then
           for small_i_dyn = 0 to len(cands_dyn) - 1
             small_candidate_dyn = cands_dyn[small_i_dyn]
             small_sid_dyn = small_candidate_dyn[0]
@@ -7650,7 +7721,7 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
             state.asm = a.jmp(state.asm, l_done_dyn)
             if not small_last_dyn then state.asm = a.mark(state.asm, small_next_dyn) end if
           end for
-        else
+        else if len(cands_dyn) > 2 then
           // Small polymorphic inline cache: primary + secondary struct_id/code pair.
           state.asm = a.mov_eax_rip_dword(state.asm, cache_sid0_lbl_dyn)
           state.asm = a.cmp_r32_r32(state.asm, "r10d", "eax")

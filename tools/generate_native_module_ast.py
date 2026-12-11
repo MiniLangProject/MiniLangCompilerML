@@ -20,6 +20,10 @@ CHILDREN = set(
     "range_start range_end methods field_defaults param_defaults lock cleanup "
     "defaults".split()
 )
+# Optional trailing declaration fields preserve the original wire record for
+# source that does not use these features.
+EXTENSIONS = {"FunctionDef": ("attributes",), "StructDef": ("properties", "events")}
+
 LOWERED_FIELDS = {
     "_class_ancestors", "field_owners", "method_hidden_names", "qualified_name",
     "constructor_min", "constructor_max",
@@ -82,7 +86,8 @@ def schema(nodes):
                 "fields": [{"name": field, "wire_name": field,
                             "ast": is_ast(kind, field),
                             "float": kind == "Num" and field == "value",
-                            "zero_is_void": zero_is_void(kind, field)}
+                            "zero_is_void": zero_is_void(kind, field),
+                            **({"extension": True} if field in EXTENSIONS.get(kind, ()) else {})}
                            for field in portable],
             }
             for kind, _, portable in nodes
@@ -283,26 +288,47 @@ def generate(nodes):
     out += "function _project_node(state, node, kind, depth)\n"
     for kind, _, portable in nodes:
         out += f"  if kind == {literal(kind)} then\n"
-        out += f"    fields = array({len(portable)})\n"
-        for i, field in enumerate(portable):
+        extension = EXTENSIONS.get(kind, ())
+        base = len(portable) - len(extension)
+        out += f"    fields = array({base})\n"
+        for i, field in enumerate(portable[:base]):
             ast = "true" if is_ast(kind, field) else "false"
             floating = "true" if kind == "Num" and field == "value" else "false"
             optional = "true" if zero_is_void(kind, field) else "false"
             out += f"    fields[{i}] = [{literal(field)}, _project(state, {field_access(kind, field)}, depth + 3, {ast}, {floating}, {optional})]\n"
             out += "    if not state.valid then return end if\n"
+        if extension:
+            out += "    if " + " or ".join(f"len(node.{field}) > 0" for field in extension) + " then\n"
+            for field in extension:
+                out += f'      fields = fields + [["{field}", _project(state, node.{field}, depth + 3, false)]]\n'
+                out += "      if not state.valid then return end if\n"
+            out += "    end if\n"
         out += '    return ["node", kind, fields]\n  end if\n'
     out += '  return _fail(state, "Unknown AST node kind: " + kind)\nend function\n\n'
     out += "/// Decode only the generated allowlist; analysis state is reset locally.\n"
     out += "function _restore_node(state, kind, fields, depth)\n"
     for kind, constructor_fields, portable in nodes:
         out += f"  if kind == {literal(kind)} then\n"
-        out += f"    _check_fields(state, fields, {literal(portable)})\n"
+        extension = EXTENSIONS.get(kind, ())
+        base = len(portable) - len(extension)
+        if extension:
+            out += f"    has_extension = len(fields) != {base}\n"
+            out += f"    expected = {literal(portable[:base])}\n"
+            out += f"    if has_extension then expected = {literal(portable)} end if\n"
+            out += "    _check_fields(state, fields, expected)\n"
+        else:
+            out += f"    _check_fields(state, fields, {literal(portable)})\n"
         out += "    if not state.valid then return end if\n"
         out += f"    values = array({len(portable)})\n"
         for i, field in enumerate(portable):
             ast = "true" if is_ast(kind, field) else "false"
             floating = ", true" if kind == "Num" and field == "value" else ""
-            out += f"    values[{i}] = _restore(state, fields[{i}][1], depth + 3, {ast}{floating})\n"
+            if field in extension:
+                out += f"    values[{i}] = []\n"
+                out += f"    if has_extension then values[{i}] = _restore(state, fields[{i}][1], depth + 3, false) end if\n"
+                out += f'    if typeof(values[{i}]) != "array" then return _fail(state, "Invalid AST declaration extension") end if\n'
+            else:
+                out += f"    values[{i}] = _restore(state, fields[{i}][1], depth + 3, {ast}{floating})\n"
             out += "    if not state.valid then return end if\n"
             if field == "_pos":
                 out += f'    if typeof(values[{i}]) != "int" then return _fail(state, "AST position must be an integer") end if\n'

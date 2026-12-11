@@ -212,6 +212,7 @@ function writeNode(w, node, headers_only)
     codec.write(w, node.return_optional)
     codec.write(w, node.is_async)
     codec.write(w, node.is_iterator)
+    codec.write(w, node.attributes)
     return w
   end if
   if kind == "Return" then
@@ -309,6 +310,8 @@ function writeNode(w, node, headers_only)
     codec.write(w, node.constructor_min)
     codec.write(w, node.constructor_max)
     codec.write(w, node.is_binary)
+    codec.write(w, node.properties)
+    codec.write(w, node.events)
     return w
   end if
   if kind == "InterfaceDef" then

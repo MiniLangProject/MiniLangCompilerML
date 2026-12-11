@@ -22,6 +22,11 @@ const ROOTS_HEAD = "ml_native_roots_head"
 const LOOKUP_LABEL = "ml_native_lookup_symbol"
 const BIND_LABEL = "ml_native_bind_descriptor"
 const INIT_LABEL = "ml_native_initialize"
+const DYNAMIC_TYPE_FIRST = 0x40000000
+const DYNAMIC_TYPE_LIMIT = 0x60000000
+const DYNAMIC_HEAD = "ml_native_dynamic_head"
+const DYNAMIC_RECORD = "ml_native_dynamic_record"
+const DYNAMIC_LOOKUP = "ml_native_lookup_dynamic"
 
 function runtime_helpers()
   return ["fn_add_array", "fn_add_bytes", "fn_add_string", "fn_alloc", "fn_box_float", "fn_build_args", "fn_builtin_copyArray", "fn_builtin_copyBytes", "fn_builtin_copyStringBytes", "fn_builtin_fillBytes", "fn_builtin_gc_collect", "fn_builtin_gc_collect_async", "fn_builtin_gc_frame_step", "fn_builtin_gc_set_limit", "fn_builtin_input", "fn_builtin_len", "fn_bytes_alloc", "fn_bytes_compare", "fn_bytes_constant_time_eq", "fn_bytes_endswith", "fn_bytes_eq", "fn_bytes_hash", "fn_bytes_indexof", "fn_bytes_lastindexof", "fn_bytes_startswith", "fn_callStats", "fn_copy_bytes", "fn_cpu_init", "fn_crc32_update_raw", "fn_crc32c_update_raw", "fn_decode", "fn_decode16Z", "fn_decodeZ", "fn_decode_slice", "fn_decref", "fn_fill_bytes", "fn_fill_qwords", "fn_find_byte_forward", "fn_find_byte_reverse", "fn_fromHex", "fn_gc_coalesce_end", "fn_gc_collect", "fn_gc_concurrent_cycle", "fn_gc_concurrent_request", "fn_gc_concurrent_worker", "fn_gc_frame_gate", "fn_gc_free_flatten", "fn_gc_free_index_update", "fn_gc_free_merge", "fn_gc_free_push", "fn_gc_free_stats", "fn_gc_free_take", "fn_gc_lock_profile_clock", "fn_gc_lock_profile_record", "fn_gc_lock_stat", "fn_gc_managed_exit", "fn_gc_native_enter", "fn_gc_native_leave", "fn_gc_reuse_end", "fn_gc_reuse_publish", "fn_gc_reuse_snapshot", "fn_gc_safepoint", "fn_gc_satb_pop", "fn_gc_satb_record", "fn_gc_stage_flush", "fn_gc_stage_push", "fn_gc_stat", "fn_gc_world_resume", "fn_gc_world_stop", "fn_heap_bytes_committed", "fn_heap_bytes_reserved", "fn_heap_bytes_used", "fn_heap_count", "fn_heap_enter", "fn_heap_free_blocks", "fn_heap_free_bytes", "fn_heap_grow", "fn_heap_leave", "fn_hex", "fn_incref", "fn_init_argvw", "fn_input", "fn_int_to_dec", "fn_make_error_const", "fn_mem_eq_bytes", "fn_mem_indexof", "fn_mem_lastindexof", "fn_move_bytes", "fn_native_crc32", "fn_native_crc32c", "fn_runtime_cpu_active_features", "fn_runtime_cpu_features", "fn_runtime_cpu_set_mask", "fn_scan_byte2_bytes", "fn_scan_nul_bytes", "fn_scan_nul_wchars", "fn_slice", "fn_str_eq", "fn_string_endswith", "fn_string_eq_ignore_case_ascii", "fn_string_hash", "fn_string_indexof", "fn_string_is_blank_ascii", "fn_string_join", "fn_string_lastindexof", "fn_string_ltrim_ascii", "fn_string_repeat", "fn_string_reverse", "fn_string_rtrim_ascii", "fn_string_slice", "fn_string_startswith", "fn_string_to_lower_ascii", "fn_string_to_upper_ascii", "fn_string_trim_ascii", "fn_strlen", "fn_sync_enter", "fn_sync_leave", "fn_thread_alive", "fn_thread_alloc", "fn_thread_close", "fn_thread_current_logical_id", "fn_thread_entry", "fn_thread_id", "fn_thread_join", "fn_thread_logical_id", "fn_thread_new", "fn_thread_result", "fn_thread_set_logical_id", "fn_thread_start", "fn_thread_status", "fn_thread_stop", "fn_thread_stop_requested", "fn_toFloat", "fn_toNumber", "fn_typeName", "fn_typed_array_element", "fn_typeof", "fn_unhandled_error_exit", "fn_val_eq", "fn_value_to_string"]
@@ -112,6 +117,17 @@ function prepare_host(state)
   for each helper in supported_runtime_helpers(state)
     state.used_helpers = _append_unique(state.used_helpers, helper)
   end for
+  return state
+end function
+
+function emit_dynamic_lookup(state, key, type_register)
+  key_label = "ml_native_key_" + hex(bytes(key))
+  if not d.rdata_has_label(state.rdata, key_label) then
+    state.rdata = d.rdata_add_bytes(state.rdata, key_label, bytes(key + "\0"))
+  end if
+  state.asm = a.mov_r64_r64(state.asm, "rcx", type_register)
+  state.asm = a.lea_r64_rip(state.asm, "rdx", key_label)
+  state.asm = a.call(state.asm, DYNAMIC_LOOKUP)
   return state
 end function
 
@@ -310,7 +326,15 @@ function finalize_module(state)
   end for
   state = emit_symbol_table(state, "ml_native_inputs", native_runtime_sort.sortBy(inputs, _record_less))
   outputs = symbol_records(state)
-  for each pair in _pairs(state.native_type_slots)
+  slots = _pairs(state.native_type_slots)
+  if len(slots) > 0 then
+    state.data = d.data_pad_align(state.data, 8)
+    offset = state.data.used
+    state.data = d.data_add_bytes(state.data, DYNAMIC_RECORD, bytes(32, 0))
+    state.data = d.data_add_abs64_patch(state.data, offset + 24, "ml_native_outputs")
+    outputs = outputs + [["x:dispatch", DYNAMIC_RECORD, false]]
+  end if
+  for each pair in slots
     kind = pair[1][0]
     name = pair[1][1]
     outputs = outputs + [["v:" + kind + ":" + name, pair[0], false]]
@@ -469,7 +493,26 @@ function emit_host_helpers(state)
   state.asm = a.ret(state.asm)
   dynamic_binding = d.data_has_label(state.data, "ml_dynamic_managed_seen")
   if dynamic_binding then
-    state = _ensure_data(state, "ml_native_next_dynamic_type", 0x40000000)
+    state = _ensure_data(state, "ml_native_next_dynamic_type", DYNAMIC_TYPE_FIRST)
+    state = _ensure_data(state, DYNAMIC_HEAD)
+    state.asm = a.mark(state.asm, DYNAMIC_LOOKUP)
+    state.asm = a.mov_rax_rip_qword(state.asm, DYNAMIC_HEAD)
+    state.asm = a.mark(state.asm, "ml_native_dynamic_scan")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", "ml_native_dynamic_missing")
+    state.asm = a.mov_r64_membase_disp(state.asm, "r8", "rax", 8)
+    state.asm = a.cmp_r64_r64(state.asm, "rcx", "r8")
+    state.asm = a.jcc(state.asm, "b", "ml_native_dynamic_next")
+    state.asm = a.mov_r64_membase_disp(state.asm, "r8", "rax", 16)
+    state.asm = a.cmp_r64_r64(state.asm, "rcx", "r8")
+    state.asm = a.jcc(state.asm, "ae", "ml_native_dynamic_missing")
+    state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rax", 24)
+    state.asm = a.jmp(state.asm, LOOKUP_LABEL)
+    state.asm = a.mark(state.asm, "ml_native_dynamic_next")
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rax", 0)
+    state.asm = a.jmp(state.asm, "ml_native_dynamic_scan")
+    state.asm = a.mark(state.asm, "ml_native_dynamic_missing")
+    state.asm = a.ret(state.asm)
     state.asm = a.mark(state.asm, "ml_native_bind_dynamic_descriptor")
     state.asm = a.mov_r64_imm64(state.asm, "r11", 1)
     state.asm = a.jmp(state.asm, "ml_native_bind_entry")
@@ -581,7 +624,7 @@ function emit_host_helpers(state)
     state.asm = a.cmp_r32_imm(state.asm, "ecx", 115)
     state.asm = a.jcc(state.asm, "ne", "ml_native_bind_missing")
     // Reserve IDs on validation and write slots only on the second pass.
-    state.asm = a.cmp_r64_imm(state.asm, "rbp", 0x60000000)
+    state.asm = a.cmp_r64_imm(state.asm, "rbp", DYNAMIC_TYPE_LIMIT)
     state.asm = a.jcc(state.asm, "ae", "ml_native_bind_missing")
     state.asm = a.mov_r64_r64(state.asm, "rax", "rbp")
     state.asm = a.inc_r64(state.asm, "rbp")
@@ -610,6 +653,23 @@ function emit_host_helpers(state)
   state.asm = a.jmp(state.asm, "ml_native_bind_pass")
   state.asm = a.mark(state.asm, "ml_native_bind_publish")
   if dynamic_binding then
+    state.rdata = d.rdata_add_bytes(state.rdata, "ml_native_dynamic_key", bytes("x:dispatch\0"))
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", 40)
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", "ml_native_bind_no_dispatch")
+    state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "r12", 48)
+    state.asm = a.lea_r64_rip(state.asm, "rdx", "ml_native_dynamic_key")
+    state.asm = a.call(state.asm, LOOKUP_LABEL)
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", "ml_native_bind_no_dispatch")
+    state.asm = a.mov_r64_r64(state.asm, "rdx", "rax")
+    state.asm = a.mov_rax_rip_qword(state.asm, DYNAMIC_HEAD)
+    state.asm = a.mov_membase_disp_r64(state.asm, "rdx", 0, "rax")
+    state.asm = a.mov_rax_rip_qword(state.asm, "ml_native_next_dynamic_type")
+    state.asm = a.mov_membase_disp_r64(state.asm, "rdx", 8, "rax")
+    state.asm = a.mov_membase_disp_r64(state.asm, "rdx", 16, "rbp")
+    state.asm = a.mov_rip_qword_rdx(state.asm, DYNAMIC_HEAD)
+    state.asm = a.mark(state.asm, "ml_native_bind_no_dispatch")
     state.asm = a.mov_r64_r64(state.asm, "rax", "rbp")
     state.asm = a.mov_rip_qword_rax(state.asm, "ml_native_next_dynamic_type")
   end if
