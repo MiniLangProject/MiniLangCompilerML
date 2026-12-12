@@ -371,7 +371,7 @@ function build(pe)
   subsystem = pe.subsystem
   if subsystem == 0 then subsystem = 3 end if
   dll_chars = 0x0100 | 0x8000
-  if pe.is_dll then dll_chars = dll_chars | 0x0040 end if
+  if pe.reloc_size > 0 then dll_chars = dll_chars | 0x0040 end if
 
   opt = bytes(0)
   opt = opt + t.u16(magic)
@@ -667,7 +667,20 @@ function _relocation_before(left, right)
   return left < right
 end function
 
-/// Serialize page-grouped DIR64 fixups for absolute pointers in DLL data.
+/// Append the relocation directory after imports and optional exports.
+/// @param pe PE image with its code and data RVAs already assigned.
+/// @param relocations Absolute pointer RVAs in the final data sections.
+function add_base_relocations(pe, relocations)
+  blocks = try(build_base_relocations(relocations))
+  if typeof(blocks) == "error" then return blocks end if
+  pe = add_section(pe, ".reloc", blocks, 0x42000040)
+  pe = layout(pe)
+  pe.reloc_rva = pe.sections[len(pe.sections) - 1].virt_addr
+  pe.reloc_size = len(blocks)
+  return pe
+end function
+
+/// Serialize page-grouped DIR64 fixups for absolute pointers in EXEs and DLLs.
 /// @param relocations RVAs of 64-bit pointers requiring loader rebasing.
 function build_base_relocations(relocations)
   addresses = sort.sortBy(relocations, _relocation_before)

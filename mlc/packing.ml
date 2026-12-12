@@ -317,8 +317,11 @@ function transform(source, destination, upx, unpack, replace, runner)
   if replace == false and fs.exists(destination) then return error(1, "destination already exists; choose a new output path") end if
   original = try(readImage(source))
   if typeof(original) == "error" then return original end if
-  if not unpack and len(original) >= resources.FOOTER_SIZE and slice(original, len(original) - resources.FOOTER_SIZE, 8) == bytes(resources.MAGIC) then
-    return error(1, "embedded resources require an unpacked image")
+  if not unpack and (upx != "" or slice(original, 0, 2) != bytes("MZ")) and len(original) >= resources.FOOTER_SIZE and slice(original, len(original) - resources.FOOTER_SIZE, 8) == bytes(resources.MAGIC) then
+    return error(1, "embedded resources require the built-in Windows x64 packer")
+  end if
+  if not unpack and upx != "" and len(original) >= 24 and slice(original, len(original) - 24, 8) == bytes("MLNMIR01") then
+    return error(1, "native modules require the built-in Windows x64 packer")
   end if
   if upx != "" and unpack == false and nativepack.isMinuxElf(original) then
     return error(1, "MinUX requires the built-in packer; UPX startup stubs use another OS ABI")

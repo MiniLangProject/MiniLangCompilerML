@@ -8,12 +8,16 @@ This compiler is written in MiniLang and compiles Classic `.ml` and Modern `.ml2
 itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniLangCompilerPy)
 provides the bootstrap implementation and a second code-generation path.
 
+Version 1.3.28 fixes Windows x64 executable rebasing and adds built-in
+packing for MiniLang DLLs and programs with resources. Rebuild affected
+Windows executables. See the [release notes](RELEASE_NOTES_1.3.28.md).
+
 Version 1.3.27 adds embedded project resources to unpacked Windows and Linux
 executables and libraries. See the [release notes](RELEASE_NOTES_1.3.27.md).
 
 Version 1.3.26 adds direct interface dispatch on dynamically loaded plugin
 classes, deferred plugin attachment, and auto-properties, events and
-function attributes in Classic and Modern. See the [release notes](RELEASE_NOTES_1.3.27.md).
+function attributes in Classic and Modern. See the [release notes](RELEASE_NOTES_1.3.26.md).
 
 Version 1.3.25 preserves native extern package identities and qualifies struct
 ABI parameter types consistently across both compilers. Classic and Modern ASM
@@ -33,9 +37,9 @@ See the [1.3.23 release notes](RELEASE_NOTES_1.3.23.md) for the correction and
 the source-free compiler interoperability checks.
 
 Download the [latest native compiler packages](https://github.com/MiniLangProject/MiniLangCompilerML/releases/latest)
-or read the [binary installation guide](README-BINARY.md). Version 1.3.27
+or read the [binary installation guide](README-BINARY.md). Version 1.3.28
 includes Windows, Linux and MinUX packages with SHA-256 sidecars; see the
-[release notes](RELEASE_NOTES_1.3.26.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.28.md) and [changelog](CHANGELOG.md).
 
 Version 1.3.22 adds full MiniLang DLL/SO output and ordinary imports of compiled
 libraries on Windows and Linux. Imported code shares the application's managed

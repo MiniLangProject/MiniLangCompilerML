@@ -23,7 +23,6 @@ import mlc.data as d
 import mlc.tools as t
 import mlc.constants as c
 import std.string as s
-import std.process as process
 import mlc.codegen.codegen_scope as scope
 import mlc.codegen.codegen_runtime as rt
 import mlc.codegen.codegen_memory as mem
@@ -837,15 +836,8 @@ end function
 function _pretty_script(state, p)
   if typeof(p) != "string" or p == "" then return "<script>" end if
   rp = s.replaceAll(p, "\\", "/")
-  // Match Python's display-path normalization for generated library sources.
-  // Their AST filenames remain opaque identities; only error origins use cwd.
-  if rp == "<native-library-support>" or rp == "__ml_native_semantics__" then
-    cwd = try(process.currentDirectory())
-    if typeof(cwd) == "string" and cwd != "" then
-      cwd = s.replaceAll(cwd, "\\", "/")
-      if s.endsWith(cwd, "/") then rp = cwd + rp else rp = cwd + "/" + rp end if
-    end if
-  end if
+  // Generated source names are identities, independent of the build directory.
+  if rp == "<native-library-support>" or rp == "__ml_native_semantics__" then return rp end if
   std_marker = "/std/"
   std_at = s.lastIndexOf(rp, std_marker)
   if std_at >= 0 then

@@ -174,6 +174,21 @@ function _pe_loader_imports(image, pe, rows)
   return [protect, exit_process]
 end function
 
+/// Keep MiniLang resources and module metadata at EOF for offline discovery.
+/// @param image Raw or packed image. Return the end of the executable payload.
+function _content_end(image)
+  pos = len(image)
+  if pos < 24 or slice(image, 0, 2) != bytes("MZ") then return pos end if
+  for each magic in ["MLNMIR01", "MLRES001"]
+    if pos < 24 or slice(image, pos - 24, 8) != bytes(magic) then continue end if
+    size = _u32(image, pos - 12)
+    if magic == "MLRES001" then size = size + _u32(image, pos - 8) end if
+    if _u32(image, pos - 16) != 1 or size > pos - 24 then return error(1, "invalid MiniLang overlay") end if
+    pos = pos - 24 - size
+  end for
+  return pos
+end function
+
 /// Build a PE with unchanged original RVAs and a separate unpacking entry.
 /// @param original Compiler-generated PE image bytes.
 function _pack_pe(original)
@@ -183,7 +198,23 @@ function _pack_pe(original)
   rows = parsed[1]
   opt = pe + 24
   count = len(rows)
-  if count != 5 then return error(1, "only compiler-generated five-section PE images can be packed") end if
+  is_dll = (_u16(original, pe + 22) & 0x2000) != 0
+  entry = _u32(original, opt + 16)
+  if (is_dll and entry != 0) or (not is_dll and entry == 0) or _u32(original, opt + 144) != 0 then
+    return error(1, "expected an unsigned MiniLang executable or entryless DLL")
+  end if
+  expected = [".text", ".rdata", ".data", ".bss", ".idata"]
+  if is_dll then expected = expected + [".edata"] end if
+  if is_dll or _u32(original, opt + 156) != 0 then expected = expected + [".reloc"] end if
+  if _u32(original, opt + 132) != 0 then expected = expected + [".rsrc"] end if
+  if count != len(expected) then return error(1, "unsupported PE layout") end if
+  for i = 0 to count - 1
+    name = bytes(expected[i])
+    if rows[i][0] != name + bytes(8 - len(name), 0) then return error(1, "unsupported PE section") end if
+    if expected[i] == ".reloc" and (rows[i][2] != _u32(original, opt + 152) or rows[i][1] != _u32(original, opt + 156)) then
+      return error(1, "invalid PE relocation section")
+    end if
+  end for
   header_size = _u32(original, opt + 60)
   file_align = _u32(original, opt + 36)
   section_align = _u32(original, opt + 32)
@@ -201,9 +232,10 @@ function _pack_pe(original)
   end for
   template = loaders.windows()
   packed_va = _align(loader_va + len(template), section_align)
-  base = _u64(original, opt + 24)
-  entry = _u32(original, opt + 16)
-  stub = try(_patch_loader(template, [base + packed_va, base + text_row[2], text_row[3], len(compressed), base + entry, base + imports[0], base + imports[1], _align(text_row[1], section_align), _fnv32(compressed)]))
+  // Addresses in the Windows template are relative to its final nine qwords.
+  params_rva = loader_va + len(template) - 72
+  if not is_dll then entry = entry - params_rva end if
+  stub = try(_patch_loader(template, [packed_va - params_rva, text_row[2] - params_rva, text_row[3], len(compressed), entry, imports[0] - params_rva, imports[1] - params_rva, _align(text_row[1], section_align), _fnv32(compressed)]))
   if typeof(stub) == "error" then return stub end if
   cursor = header_size
   new_rows = []
@@ -366,7 +398,9 @@ end function
 /// This is also run before publication to prove the supported layout roundtrips.
 /// @param image Complete packed PE or ELF bytes.
 function unpackImage(image)
-  length = len(image)
+  length = try(_content_end(image))
+  if typeof(length) == "error" then return length end if
+  tail_size = len(image) - length
   if length < FOOTER_SIZE or slice(image, length - 8, 8) != bytes(MAGIC) then return error(1, "not a native MiniLang packed image") end if
   meta = length - FOOTER_SIZE
   original_size = _u32(image, meta)
@@ -386,7 +420,9 @@ function unpackImage(image)
   if crc.compute(base) != base_crc or crc.compute(prefix) != prefix_crc then return error(1, "packed image checksum mismatch") end if
   decoded = try(lz4.decode(slice(base, packed_off, packed_size), text_size))
   if typeof(decoded) == "error" then return error(1, "invalid packed text block") end if
+  if tail_size > original_size - text_off - text_size then return error(1, "invalid packed overlay size") end if
   result = bytes(original_size, 0)
+  if tail_size > 0 then copyBytes(result, original_size - tail_size, image, length, tail_size) end if
   copyBytes(result, 0, prefix, 0, prefix_size)
   copyBytes(result, text_off, decoded, 0, text_size)
   if slice(prefix, 0, 2) == bytes("MZ") then
@@ -435,7 +471,10 @@ end function
 /// @param original Compiler-generated PE or ELF bytes.
 function packImage(original)
   if typeof(original) != "bytes" or len(original) <= 0 or len(original) > IMAGE_LIMIT then return error(1, "invalid input image size") end if
-  if len(original) >= 8 and slice(original, len(original) - 8, 8) == bytes(MAGIC) then return error(1, "image is already packed") end if
+  content_end = try(_content_end(original))
+  if typeof(content_end) == "error" then return content_end end if
+  tail_size = len(original) - content_end
+  if content_end >= 8 and slice(original, content_end - 8, 8) == bytes(MAGIC) then return error(1, "image is already packed") end if
   layout = void
   if slice(original, 0, 2) == bytes("MZ") then
     layout = try(_pack_pe(original))
@@ -451,7 +490,7 @@ function packImage(original)
   packed_off = layout[3]
   packed_size = layout[4]
   prefix = slice(original, 0, text_off)
-  size = len(base) + len(prefix) + FOOTER_SIZE
+  size = len(base) + len(prefix) + FOOTER_SIZE + tail_size
   if size >= len(original) then return error(1, "packing would not make this executable smaller") end if
   if isMinuxElf(original) and size > 16777216 then
     return error(1, "packed MinUX image exceeds the loader limit of 16 MiB")
@@ -459,10 +498,11 @@ function packImage(original)
   output = bytes(size, 0)
   copyBytes(output, 0, base, 0, len(base))
   copyBytes(output, len(base), prefix, 0, len(prefix))
-  meta = size - FOOTER_SIZE
+  meta = size - FOOTER_SIZE - tail_size
   values = [len(original), text_off, text_size, packed_off, packed_size, len(base), len(prefix), crc.compute(original), crc.compute(base), crc.compute(prefix)]
   for i = 0 to 9 output = _set32(output, meta + i * 4, values[i]) end for
-  copyBytes(output, size - 8, bytes(MAGIC), 0, 8)
+  copyBytes(output, meta + FOOTER_SIZE - 8, bytes(MAGIC), 0, 8)
+  if tail_size > 0 then copyBytes(output, size - tail_size, original, content_end, tail_size) end if
   restored = try(unpackImage(output))
   if typeof(restored) == "error" or restored != original then return error(1, "packed image did not roundtrip") end if
   return output

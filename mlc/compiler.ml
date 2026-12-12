@@ -48,9 +48,9 @@ import mlc.shared_runtime as native_shared
 import mlc.native_semantics as native_semantics
 
 /// Track compiler version.
-const COMPILER_VERSION = "1.3.27"
+const COMPILER_VERSION = "1.3.28"
 /// Track compiler version text.
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.27"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.28"
 /// Track direct section label threshold.
 const DIRECT_SECTION_LABEL_THRESHOLD = 262144
 /// Track auto object pipeline score.
@@ -5665,7 +5665,7 @@ end function
 
 /// Stream one object's relocations into final section buffers. Private labels stay object-relative; public/section/IAT targets resolve through shared maps.
 /// @internal
-function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, obj_data_off, obj_bss_off, label_map, obj_index_map, obj_index_lists, labels, link_patch_recs, text_rva, rdata_rva, data_rva, bss_rva, image_base, buf, rdata_buf, data_buf, patch_index)
+function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, obj_data_off, obj_bss_off, label_map, obj_index_map, obj_index_lists, labels, link_patch_recs, text_rva, rdata_rva, data_rva, bss_rva, image_base, buf, rdata_buf, data_buf, patch_index, pe_fixups = 0)
   raw = fs.readAllBytes(src_patch)
   if typeof(raw) == "error" then
     msg = "failed to read MiniLang object file during patching"
@@ -5885,6 +5885,9 @@ function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, ob
         print "CompileError: invalid data patch position for: " + pt_target
         return [2, label_map, patch_index]
       end if
+      if typeof(pe_fixups) == "struct" then
+        pe_fixups = t.arr_chunk_push(pe_fixups, rdata_rva + abs_off)
+      end if
       target_va = image_base + trg
       b8 = t.u64(target_va)
       for bi = 0 to 7
@@ -5966,6 +5969,9 @@ function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, ob
         print "CompileError: invalid data patch position for: " + pt_target
         return [2, label_map, patch_index]
       end if
+      if typeof(pe_fixups) == "struct" then
+        pe_fixups = t.arr_chunk_push(pe_fixups, data_rva + abs_off)
+      end if
       target_va = image_base + trg
       b8 = t.u64(target_va)
       for bi = 0 to 7
@@ -5974,7 +5980,7 @@ function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, ob
     end for
   end if
 
-  return [0, label_map, patch_index]
+  return [0, label_map, patch_index, pe_fixups]
 end function
 
 /// Perform the concat bytes parts compiler phase.
@@ -7066,6 +7072,7 @@ function _link_mlo_files(obj_paths, output_exe, subsystem)
   // Streamed patching periodically collects a large heap. Keep every mutable
   // section and lookup graph rooted independently of native stack-slot liveness;
   // diagnostic heap probes must not be required to make these references live.
+  pe_fixups = t.arr_chunk_new(512)
   _link_patch_keepalive = [p, buf, rdata_buf, data_buf, label_map, obj_index_map, obj_index_lists, labels, obj_label_recs, patch_file_recs]
   if typeof(patch_file_recs) == "array" and len(patch_file_recs) > 0 then
     _compiler_profile_phase("link: applying patches")
@@ -7081,7 +7088,7 @@ function _link_mlo_files(obj_paths, output_exe, subsystem)
       obj_bss_off = 0
       if len(rec) >= 5 and typeof(rec[4]) == "int" then obj_bss_off = rec[4] end if
 
-      apr = _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, obj_data_off, obj_bss_off, label_map, obj_index_map, obj_index_lists, labels, obj_label_recs, text_rva, rdata_rva, data_rva, bss_rva, p.image_base, buf, rdata_buf, data_buf, patch_index)
+      apr = _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, obj_data_off, obj_bss_off, label_map, obj_index_map, obj_index_lists, labels, obj_label_recs, text_rva, rdata_rva, data_rva, bss_rva, p.image_base, buf, rdata_buf, data_buf, patch_index, pe_fixups)
       if typeof(apr) != "array" or len(apr) < 3 then
         print "CompileError: internal streamed patch application failed"
         return 2
@@ -7089,6 +7096,7 @@ function _link_mlo_files(obj_paths, output_exe, subsystem)
       if apr[0] != 0 then return apr[0] end if
       label_map = apr[1]
       patch_index = apr[2]
+      pe_fixups = apr[3]
       // Streamed patching drops the current raw object on return. Avoid a full
       // collection inside this loop: the large live label/section graph makes
       // the scan expensive, and allocation-limit collection after the patch
@@ -7110,6 +7118,8 @@ function _link_mlo_files(obj_paths, output_exe, subsystem)
   dt.data = data_buf
   p.sections[2] = dt
 
+  p = try(pe.add_base_relocations(p, t.arr_chunk_finish(pe_fixups)))
+  if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
   exe = pe.build(p)
   _heap_probe("link:pe_built")
   listing_result = try(_write_asm_listing_if_enabled(output_exe, p, buf, rdata_buf, data_buf, idsec.data))
@@ -7828,7 +7838,7 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   p.subsystem = subsystem
   library_mode = st.library_mode
   library_exports = []
-  library_relocations = []
+  pe_fixups = t.arr_chunk_new(512)
   library_name = _basename(output_exe)
   if library_mode then
     library_exports = try(_library_image_exports(st))
@@ -7843,7 +7853,6 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   p = pe.add_section(p, ".idata", bytes(0), 0xC0000040)
   if library_mode then
     p = pe.add_section(p, ".edata", pe.build_exports(library_name, library_exports, 0, 0), 0x40000040)
-    p = pe.add_section(p, ".reloc", bytes(0), 0x42000040)
   end if
 
   if len(p.sections) > 3 then
@@ -8150,11 +8159,9 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
       for bi = 0 to 7
         blob[pt2.offset + bi] = b8[bi]
       end for
-      if library_mode then
-        relocation_rva = rdata_rva + pt2.offset
-        if psi == 1 then relocation_rva = data_rva + pt2.offset end if
-        library_relocations = library_relocations + [relocation_rva]
-      end if
+      relocation_rva = rdata_rva + pt2.offset
+      if psi == 1 then relocation_rva = data_rva + pt2.offset end if
+      pe_fixups = t.arr_chunk_push(pe_fixups, relocation_rva)
     end for
 
     if psi == 0 then
@@ -8202,14 +8209,8 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   dt = p.sections[2]
   dt.data = st.data.data
   p.sections[2] = dt
-  if library_mode then
-    relocation_section = p.sections[6]
-    relocation_section.data = pe.build_base_relocations(library_relocations)
-    p.sections[6] = relocation_section
-    p = pe.layout(p)
-    p.reloc_rva = p.sections[6].virt_addr
-    p.reloc_size = len(p.sections[6].data)
-  end if
+  p = try(pe.add_base_relocations(p, t.arr_chunk_finish(pe_fixups)))
+  if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
 
   if _debug_info_enabled then
     debug_sections = debug_info.build(st.asm, p.image_base + text_rva)
@@ -9085,8 +9086,9 @@ function run_cli(args)
   end if
   embedded = []
   if typeof(project_build) == "struct" then embedded = project_build.resources end if
-  if len(embedded) > 0 and (pack_options.mode != "" or _object_emit_only or _has_flag(args, "--link-obj-dir") or (_compile_target != "windows-x64" and _compile_target != "linux-x64")) then
-    print "CompileOptionError: embedded resources require an unpacked Windows or Linux x64 image"
+  packed_windows = _compile_target == "windows-x64" and packing_tool == ""
+  if len(embedded) > 0 and ((pack_options.mode != "" and not packed_windows) or _object_emit_only or _has_flag(args, "--link-obj-dir") or (_compile_target != "windows-x64" and _compile_target != "linux-x64")) then
+    print "CompileOptionError: embedded resources require Windows x64 with built-in packing or an unpacked Windows/Linux x64 image"
     return 2
   end if
   if _debug_info_enabled and (emit_mode != "program" or pack_options.mode != "") then
@@ -9094,8 +9096,8 @@ function run_cli(args)
     return 2
   end if
   if emit_mode == "library" then
-    if pack_options.mode != "" or _has_flag(args, "--object-pipeline") or _has_flag(args, "--link-obj-dir") or _object_emit_only then
-      print "CompileOptionError: --emit library cannot be combined with packing or object linking options"
+    if (pack_options.mode != "" and not packed_windows) or _has_flag(args, "--object-pipeline") or _has_flag(args, "--link-obj-dir") or _object_emit_only then
+      print "CompileOptionError: library packing requires the built-in Windows x64 packer and no object linking options"
       return 2
     end if
     if typeof(project_build) == "struct" and project.ensureOutputDirectory(out_path) == false then
