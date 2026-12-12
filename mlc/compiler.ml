@@ -9083,6 +9083,12 @@ function run_cli(args)
     print "CompileOptionError: --emit expects program or library"
     return 2
   end if
+  embedded = []
+  if typeof(project_build) == "struct" then embedded = project_build.resources end if
+  if len(embedded) > 0 and (pack_options.mode != "" or _object_emit_only or _has_flag(args, "--link-obj-dir") or (_compile_target != "windows-x64" and _compile_target != "linux-x64")) then
+    print "CompileOptionError: embedded resources require an unpacked Windows or Linux x64 image"
+    return 2
+  end if
   if _debug_info_enabled and (emit_mode != "program" or pack_options.mode != "") then
     print "CompileOptionError: --debug-info requires an unpacked program"
     return 2
@@ -9319,6 +9325,13 @@ function run_cli(args)
     end if
   else
     compile_rc = compile_to_exe_opts(inp, out_path, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax_mode)
+  end if
+  if compile_rc == 0 and len(embedded) > 0 then
+    appended = try(project.appendResources(out_path, embedded))
+    if typeof(appended) == "error" then
+      print "ProjectError: cannot write embedded resources: " + appended.message
+      return 2
+    end if
   end if
   if compile_rc == 0 and pack_options.mode == "compile" and _object_emit_only == false then
     packed_result = try(packing.transform(_path_abspath(out_path), _path_abspath(out_path), packing_tool, false, true, _run_child_process))

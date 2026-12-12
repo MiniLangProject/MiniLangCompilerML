@@ -33,6 +33,7 @@ import std.checksum.crc32 as crc32
 import std.checksum.crc32c as crc32c
 import mlc.tools as t
 import mlc.native_module as native_module
+import std.reflect.resources as resources
 
 #if TARGET_OS == "windows"
 /// Returns get full path name w.
@@ -97,6 +98,7 @@ struct ProjectBuild
   expanded_args,
   /// Fingerprinting records whether a restored program may need DLL/SO deployment.
   native_inputs = false,
+  resources = [],
 end struct
 
 /// Success/error envelope for command-line manifest expansion.
@@ -333,6 +335,58 @@ function _valid_define_value(value)
   return c >= 48 and c <= 57
 end function
 
+function _resourceValue(line)
+  // Strip a TOML comment only outside the quoted path.
+  quoted = false
+  escaped = false
+  for i = 0 to len(line) - 1
+    char = line[i]
+    if escaped then
+      escaped = false
+    else if quoted and char == "\\" then
+      escaped = true
+    else if char == "\"" then
+      quoted = not quoted
+    else if char == "#" and not quoted then
+      return _unquote(s.substr(line, 0, i))
+    end if
+  end for
+  return _unquote(line)
+end function
+
+function _resourceEntryLess(left, right)
+  return bytesCompare(bytes(left[0]), bytes(right[0])) < 0
+end function
+
+function _readResource(file, remaining)
+  size = fileio.size(file)
+  if size > remaining then return error(1, "embedded resources exceed 256 MiB") end if
+  data = bytes(size, 0)
+  fileio.readExactAt(file, 0, data, 0, size)
+  if size != fileio.size(file) then return error(1, "resource changed while reading") end if
+  return data
+end function
+
+function _loadResources(entries, base, output)
+  result = []
+  remaining = resources.MAX_BYTES
+  previous = ""
+  for each entry in sort.sortBy(entries, _resourceEntryLess)
+    if entry[0] == previous then return error(1, "duplicate resource name: " + entry[0]) end if
+    path = _relative_path(base, entry[1])
+    if path == output or not fs.isFile(path) then return error(1, "invalid resource input: " + path) end if
+    file = fileio.openRead(path)
+    data = try(_readResource(file, remaining))
+    closed = try(fileio.close(file))
+    if typeof(data) == "error" then return data end if
+    if typeof(closed) == "error" then return closed end if
+    remaining = remaining - len(data)
+    result = result + [[entry[0], data]]
+    previous = entry[0]
+  end for
+  return result
+end function
+
 /// Replace --project arguments with validated ordinary compiler arguments.
 /// @param args Command-line or call arguments.
 function expandArgs(args)
@@ -358,6 +412,8 @@ function expandArgs(args)
   define_args = []
   in_project = false
   in_defines = false
+  in_resources = false
+  resource_entries = []
   lines = s.split(text, "\n")
   for li = 0 to len(lines) - 1
     line = s.trim(lines[li])
@@ -365,13 +421,28 @@ function expandArgs(args)
     if line[0] == "[" then
       in_project = line == "[project]"
       in_defines = line == "[defines]"
+      in_resources = line == "[resources]"
       continue
     end if
     eq = s.indexOf(line, "=", 0)
-    if in_project == false and in_defines == false then continue end if
+    if not in_project and not in_defines and not in_resources then continue end if
     if typeof(eq) != "int" or eq <= 0 then return ProjectExpansion(false, [], void, "invalid project line " + (li + 1)) end if
     key = s.trim(s.substr(line, 0, eq))
     value = s.trim(s.substr(line, eq + 1, len(line) - eq - 1))
+    if in_resources then
+      if key[0] == "\"" then
+        key = try(_unquote(key))
+      else if s.contains(key, ".") or s.contains(key, "/") then
+        return ProjectExpansion(false, [], void, "quote the resource name on project line " + (li + 1))
+      end if
+      value = try(_resourceValue(value))
+      if not resources.validName(key) or typeof(value) != "string" or s.trim(value) == "" then
+        return ProjectExpansion(false, [], void, "invalid embedded resource on project line " + (li + 1))
+      end if
+      if len(resource_entries) >= resources.MAX_COUNT then return ProjectExpansion(false, [], void, "too many embedded resources") end if
+      resource_entries = resource_entries + [[key, value]]
+      continue
+    end if
     if in_defines then
       if _valid_define_name(key) == false then return ProjectExpansion(false, [], void, "invalid compile definition name: " + key) end if
       if _valid_define_value(value) == false then return ProjectExpansion(false, [], void, "compile definition " + key + " must be bool, int, or string") end if
@@ -440,7 +511,9 @@ function expandArgs(args)
     end for
   end if
   cache_dir = _relative_path(base, cache_dir_value)
-  pb = ProjectBuild(manifest, cache_dir, incremental, expanded)
+  embedded = try(_loadResources(resource_entries, base, expanded[1]))
+  if typeof(embedded) == "error" then return ProjectExpansion(false, [], void, embedded.message) end if
+  pb = ProjectBuild(manifest, cache_dir, incremental, expanded, false, embedded)
   return ProjectExpansion(true, expanded, pb, "")
 end function
 
@@ -828,6 +901,16 @@ function fingerprint(pb, input_path, include_dirs)
     h = _hash_bytes(h, manifest_bytes)
   end if
 
+  for each entry in pb.resources
+    h = _hash_byte(h, 0)
+    h = _hash_text(h, "resource")
+    h = _hash_byte(h, 0)
+    h = _hash_text(h, entry[0])
+    h = _hash_byte(h, 0)
+    h = _hash_bytes(h, _resourceU32(len(entry[1])))
+    h = _hash_bytes(h, entry[1])
+  end for
+
   roots = [_dirname(input_path)]
   if typeof(include_dirs) == "array" and len(include_dirs) > 0 then
     for ri = 0 to len(include_dirs) - 1
@@ -873,6 +956,69 @@ function fingerprint(pb, input_path, include_dirs)
     h = _hash_text(h, compiler_id)
   end if
   return _hex32(h.a) + _hex32(h.b)
+end function
+
+function _resourceU32(value)
+  raw = bytes(4, 0)
+  for i = 0 to 3
+    raw[i] = (value >> (i * 8)) & 255
+  end for
+  return raw
+end function
+
+function _writeResources(file, start, entries, directory, footer, tail)
+  offset = start
+  for each entry in entries
+    data = entry[1]
+    fileio.writeAt(file, offset, data, 0, len(data))
+    offset = offset + len(data)
+  end for
+  for each data in [directory, footer, tail]
+    fileio.writeAt(file, offset, data, 0, len(data))
+    offset = offset + len(data)
+  end for
+  return true
+end function
+
+function _appendResources(file, entries, directory, footer)
+  length = fileio.size(file)
+  start = resources._contentEnd(file, length)
+  tail = bytes(length - start, 0)
+  fileio.readExactAt(file, start, tail, 0, len(tail))
+  result = try(_writeResources(file, start, entries, directory, footer, tail))
+  if typeof(result) == "error" then
+    restored = try(fileio.writeAt(file, start, tail, 0, len(tail)))
+    truncated = try(fileio.truncate(file, length))
+    return result
+  end if
+  return true
+end function
+
+/// Store resources ahead of any native module metadata, preserving its footer.
+function appendResources(path, entries)
+  if len(entries) == 0 then return true end if
+  directorySize = 0
+  for each entry in entries
+    directorySize = directorySize + 12 + len(entry[0])
+  end for
+  directory = bytes(directorySize, 0)
+  offset = 0
+  position = 0
+  for each entry in entries
+    name = bytes(entry[0])
+    size = len(entry[1])
+    record = _resourceU32(position) + _resourceU32(size) + _resourceU32(len(name)) + name
+    copyBytes(directory, offset, record, 0, len(record))
+    offset = offset + len(record)
+    position = position + size
+  end for
+  footer = bytes(resources.MAGIC) + _resourceU32(1) + _resourceU32(len(directory)) + _resourceU32(position) + _resourceU32(crc32.compute(directory))
+  file = fileio.openReadWrite(path, false)
+  result = try(_appendResources(file, entries, directory, footer))
+  closed = try(fileio.close(file))
+  if typeof(result) == "error" then return result end if
+  if typeof(closed) == "error" then return closed end if
+  return true
 end function
 
 /// Restore only a checksum-validated artifact from the requested generation.
