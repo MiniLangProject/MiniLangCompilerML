@@ -232,7 +232,7 @@ end function
 /// @param entry_offset Value supplied for `entry_offset`.
 /// @param imports Value supplied for `imports`.
 /// @param target ELF platform, linux-x64 or minux-x64.
-function build_for_target(text, rdata, data, bss_size, entry_offset, imports, target, runpath = "")
+function build_for_target(text, rdata, data, bss_size, entry_offset, imports, target, runpath = "", debug_sections = [], debug_functions = [])
   dyn_size = dynamic_size_for_target(imports, target, runpath)
   layout = plan_for_target(len(text), len(rdata), len(data), dyn_size, target)
   has_dynamic = dyn_size > 0
@@ -267,6 +267,9 @@ function build_for_target(text, rdata, data, bss_size, entry_offset, imports, ta
   copyBytes(image, layout.rdata_off, rdata, 0, len(rdata))
   copyBytes(image, layout.data_off, data, 0, len(data))
   if has_dynamic then copyBytes(image, layout.dynamic_off, dynamic.data, 0, len(dynamic.data)) end if
+  if len(debug_sections) > 0 then
+    return _attach_debug(image, layout, dynamic, has_dynamic, len(text), len(rdata), len(data), bss_size, debug_sections, debug_functions)
+  end if
   return image
 end function
 
@@ -303,60 +306,71 @@ end function
 /// @param size Payload size in bytes.
 /// @param alignment Required section alignment in bytes.
 /// @internal
-function _debug_section_header(name_off, kind, flags, address, offset, size, alignment)
-  return t.u32(name_off) + t.u32(kind) + t.u64(flags) + t.u64(address) +
-         t.u64(offset) + t.u64(size) + t.u32(0) + t.u32(0) +
-         t.u64(alignment) + t.u64(0)
+function _debug_section_header(names, name, kind, flags, address, offset, size, alignment = 1, link = 0, info = 0, entry_size = 0)
+  return t.u32(s.indexOf(names, name + "\0", 0)) + t.u32(kind) + t.u64(flags) + t.u64(address) +
+         t.u64(offset) + t.u64(size) + t.u32(link) + t.u32(info) +
+         t.u64(alignment) + t.u64(entry_size)
 end function
 
-/// Add non-loadable DWARF sections without changing executable segment bytes.
-/// @param image Existing executable image bytes.
-/// @param sections Debug sections represented as name-and-byte-payload pairs.
-/// @param text_size Size of the existing executable text segment in bytes.
-/// @param rdata_size Size of the existing read-only data segment in bytes.
-/// @param data_size Size of the existing initialized writable data in bytes.
-/// @param target Target identifier selecting the Linux or MinUX image layout.
-function attach_debug(image, sections, text_size, rdata_size, data_size, target)
-  if len(sections) == 0 then return image end if
-  names = bytes([0])
-  text_name = len(names)
-  names = names + bytes(".text\0")
-  rdata_name = len(names)
-  names = names + bytes(".rdata\0")
-  data_name = len(names)
-  names = names + bytes(".data\0")
-  name_offsets = []
-  for i = 0 to len(sections) - 1
-    name_offsets = name_offsets + [len(names)]
-    names = names + bytes(sections[i][0]) + bytes([0])
+/// Add DWARF and function symbols after the loadable segments.
+function _attach_debug(image, layout, dynamic, has_dynamic, text_size, rdata_size, data_size, bss_size, sections, functions)
+  names = "\0.text\0.rdata\0.data\0.bss\0"
+  count = 5 + len(sections) + 3
+  if has_dynamic then
+    names = names + ".dynamic\0"
+    count = count + 1
+  end if
+  for each section in sections
+    names = names + section[0] + "\0"
   end for
-  shstr_name = len(names)
-  names = names + bytes(".shstrtab\0")
-  cursor = t.align_up(len(image), 8)
-  debug_offsets = []
-  for i = 0 to len(sections) - 1
-    debug_offsets = debug_offsets + [cursor]
-    cursor = t.align_up(cursor + len(sections[i][1]), 8)
+  names = names + ".symtab\0.strtab\0.shstrtab\0"
+
+  symbols_builder = t.byte_pages_append(t.byte_pages_new(), bytes(24, 0))
+  strings_builder = t.byte_pages_append(t.byte_pages_new(), bytes(1, 0))
+  string_size = 1
+  for each fn in functions
+    name = bytes(fn[0] + "\0")
+    symbols_builder = t.byte_pages_append(symbols_builder, t.u32(string_size) + bytes([0x12, 0]) + t.u16(1) +
+                  t.u64(layout.base + layout.text_off + fn[1]) + t.u64(fn[2] - fn[1]))
+    strings_builder = t.byte_pages_append(strings_builder, name)
+    string_size = string_size + len(name)
   end for
-  names_off = cursor
-  table_off = t.align_up(names_off + len(names), 8)
-  count = len(sections) + 5
-  result = bytes(table_off + count * 64, 0)
-  copyBytes(result, 0, image, 0, len(image))
-  for i = 0 to len(sections) - 1
-    data = sections[i][1]
-    copyBytes(result, debug_offsets[i], data, 0, len(data))
-  end for
-  copyBytes(result, names_off, names, 0, len(names))
-  layout = plan_for_target(text_size, rdata_size, data_size, 0, target)
+  symbols = t.byte_pages_to_bytes(symbols_builder)
+  strings = t.byte_pages_to_bytes(strings_builder)
+
   table = bytes(64, 0)
-  table = table + _debug_section_header(text_name, 1, 6, layout.base + layout.text_off, layout.text_off, text_size, 16)
-  table = table + _debug_section_header(rdata_name, 1, 2, layout.base + layout.rdata_off, layout.rdata_off, rdata_size, 8)
-  table = table + _debug_section_header(data_name, 1, 3, layout.base + layout.data_off, layout.data_off, data_size, 8)
-  for i = 0 to len(sections) - 1
-    table = table + _debug_section_header(name_offsets[i], 1, 0, 0, debug_offsets[i], len(sections[i][1]), 1)
+  table = table + _debug_section_header(names, ".text", 1, 6, layout.base + layout.text_off, layout.text_off, text_size)
+  table = table + _debug_section_header(names, ".rdata", 1, 2, layout.base + layout.rdata_off, layout.rdata_off, rdata_size)
+  table = table + _debug_section_header(names, ".data", 1, 3, layout.base + layout.data_off, layout.data_off, data_size)
+  table = table + _debug_section_header(names, ".bss", 8, 3, layout.base + layout.bss_off, layout.bss_off, bss_size)
+  if has_dynamic then
+    dynamic_off = layout.dynamic_off + dynamic.table_offset
+    table = table + _debug_section_header(names, ".dynamic", 6, 3, layout.base + dynamic_off, dynamic_off, dynamic.table_size, 8, 0, 0, 16)
+  end if
+
+  cursor = len(image)
+  for each section in sections
+    table = table + _debug_section_header(names, section[0], 1, 0, 0, cursor, len(section[1]))
+    cursor = cursor + len(section[1])
   end for
-  table = table + _debug_section_header(shstr_name, 3, 0, 0, names_off, len(names), 1)
+  symbols_off = t.align_up(cursor, 8)
+  strings_off = symbols_off + len(symbols)
+  names_off = strings_off + len(strings)
+  table = table + _debug_section_header(names, ".symtab", 2, 0, 0, symbols_off, len(symbols), 8, count - 2, 1, 24)
+  table = table + _debug_section_header(names, ".strtab", 3, 0, 0, strings_off, len(strings))
+  table = table + _debug_section_header(names, ".shstrtab", 3, 0, 0, names_off, len(names))
+
+  table_off = t.align_up(names_off + len(names), 8)
+  result = bytes(table_off + len(table), 0)
+  copyBytes(result, 0, image, 0, len(image))
+  cursor = len(image)
+  for each section in sections
+    copyBytes(result, cursor, section[1], 0, len(section[1]))
+    cursor = cursor + len(section[1])
+  end for
+  copyBytes(result, symbols_off, symbols, 0, len(symbols))
+  copyBytes(result, strings_off, strings, 0, len(strings))
+  copyBytes(result, names_off, bytes(names), 0, len(names))
   copyBytes(result, table_off, table, 0, len(table))
   copyBytes(result, 40, t.u64(table_off), 0, 8)
   copyBytes(result, 58, t.u16(64) + t.u16(count) + t.u16(count - 1), 0, 6)
@@ -364,18 +378,6 @@ function attach_debug(image, sections, text_size, rdata_size, data_size, target)
 end function
 
 
-/// Serialize one ELF64 shared-object section header using the common name table.
-/// @param names Null-separated section-name string table.
-/// @param name Name of the section to locate in that table.
-/// @param kind ELF section-type value.
-/// @param flags Section flags; nonzero flags also select the file offset as its address.
-/// @param off Section payload offset within the shared image.
-/// @param size Section payload size in bytes.
-/// @param alignment Required section alignment in bytes.
-/// @param link Related section-table index stored in the link field.
-/// @param info Section-specific information value.
-/// @param entsize Fixed entry size for table sections, or zero otherwise.
-/// @internal
 function _shared_section(names, name, kind, flags, off, size, alignment, link, info, entsize)
   addr = 0
   if flags != 0 then addr = off end if

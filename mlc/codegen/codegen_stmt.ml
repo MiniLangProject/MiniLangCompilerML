@@ -2257,7 +2257,7 @@ function cg_emit_stmt(state, stmt)
   if k == "EnumDef" then return state end if
   if k == "ExternFunctionDef" then return state end if
 
-  if state.asm.debug_enabled and state.analysis_mode == false then
+  if state.asm.debug_enabled and state.analysis_mode == false and k != "GlobalDecl" then
     source_file = t.ast_filename(stmt)
     if typeof(source_file) != "string" or source_file == "" then source_file = state.filename end if
     source_line = core._line_from_pos(state, t.ast_pos(stmt), source_file)

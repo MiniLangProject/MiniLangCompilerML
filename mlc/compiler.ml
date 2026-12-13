@@ -48,9 +48,9 @@ import mlc.shared_runtime as native_shared
 import mlc.native_semantics as native_semantics
 
 /// Track compiler version.
-const COMPILER_VERSION = "1.3.28"
+const COMPILER_VERSION = "1.3.29"
 /// Track compiler version text.
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.28"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.29"
 /// Track direct section label threshold.
 const DIRECT_SECTION_LABEL_THRESHOLD = 262144
 /// Track auto object pipeline score.
@@ -6860,7 +6860,7 @@ end function
 
 /// Link canonical MLO fragments in input order while retaining only compact label/patch metadata; this ordering is part of byte-for-byte parity.
 /// @internal
-function _link_mlo_files(obj_paths, output_exe, subsystem)
+function _link_mlo_files(obj_paths, output_exe, subsystem, version_metadata = [])
   /// Current dump labels path used by this routine.
   /// @internal
   global _dump_labels_path
@@ -7119,6 +7119,8 @@ function _link_mlo_files(obj_paths, output_exe, subsystem)
   p.sections[2] = dt
 
   p = try(pe.add_base_relocations(p, t.arr_chunk_finish(pe_fixups)))
+  if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
+  p = try(pe.add_version_resource(p, version_metadata))
   if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
   exe = pe.build(p)
   _heap_probe("link:pe_built")
@@ -7432,15 +7434,18 @@ function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf
   if library_mode then
     image = elf.build_runtime_shared_elf64(text_buf, rdata_buf, data_buf, bss_size, library_name, exports, dynamic_imports, relative_relocations, -1, native_runpath)
   else
-    image = elf.build_for_target(text_buf, rdata_buf, data_buf, bss_size, entry, dynamic_imports, _compile_target, native_runpath)
+    debug_sections = []
+    debug_functions = []
+    if _debug_info_enabled then
+      debug_records = debug_info.collect_records(st.asm)
+      debug_sections = debug_info.build(st.asm, layout.base + layout.text_off, debug_records)
+      debug_functions = debug_records[1]
+    end if
+    image = elf.build_for_target(text_buf, rdata_buf, data_buf, bss_size, entry, dynamic_imports, _compile_target, native_runpath, debug_sections, debug_functions)
   end if
   if typeof(image) == "error" then
     print "CompileError: failed to build ELF image: " + image.message
     return 2
-  end if
-  if _debug_info_enabled then
-    debug_sections = debug_info.build(st.asm, layout.base + layout.text_off)
-    image = elf.attach_debug(image, debug_sections, len(text_buf), len(rdata_buf), len(data_buf), _compile_target)
   end if
   wr = fs.writeAllBytes(output_exe, image)
   if typeof(wr) == "error" then
@@ -7546,7 +7551,7 @@ function _native_finish_output(output_path, snapshot, manifest, imports)
   return 0
 end function
 
-function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
+function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto", version_metadata = [])
   /// Current dump labels path used by this routine.
   /// @internal
   global _dump_labels_path
@@ -8211,6 +8216,8 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   p.sections[2] = dt
   p = try(pe.add_base_relocations(p, t.arr_chunk_finish(pe_fixups)))
   if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
+  p = try(pe.add_version_resource(p, version_metadata))
+  if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
 
   if _debug_info_enabled then
     debug_sections = debug_info.build(st.asm, p.image_base + text_rva)
@@ -8865,11 +8872,11 @@ end function
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
 /// @param syntax Entry-file grammar: auto, classic or modern; imports select their own grammar.
-function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
+function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto", version_metadata = [])
   if _object_pipeline_enabled and not _cfg_get_bool(runtime_config, "library_mode", false) then
     return compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
   end if
-  return compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
+  return compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax, version_metadata)
 end function
 
 /// Compile with default include, diagnostic, runtime and subsystem options.
@@ -8884,7 +8891,7 @@ end function
 /// @param obj_dir Value supplied for `obj_dir`.
 /// @param output_exe Value supplied for `output_exe`.
 /// @param subsystem Value supplied for `subsystem`.
-function link_obj_dir_to_exe(obj_dir, output_exe, subsystem)
+function link_obj_dir_to_exe(obj_dir, output_exe, subsystem, version_metadata = [])
   _progress_phase("link object directory")
   _progress_link("object dir=" + obj_dir)
   obj_paths = _collect_mlo_paths_from_dir(obj_dir)
@@ -8894,7 +8901,7 @@ function link_obj_dir_to_exe(obj_dir, output_exe, subsystem)
     print "CompileError: " + msg
     return 2
   end if
-  return _link_mlo_files(obj_paths, output_exe, subsystem)
+  return _link_mlo_files(obj_paths, output_exe, subsystem, version_metadata)
 end function
 
 /// Parse command-line arguments and execute project, compile or link mode.
@@ -9085,7 +9092,11 @@ function run_cli(args)
     return 2
   end if
   embedded = []
-  if typeof(project_build) == "struct" then embedded = project_build.resources end if
+  version_metadata = []
+  if typeof(project_build) == "struct" then
+    embedded = project_build.resources
+    if emit_mode == "program" then version_metadata = project_build.metadata end if
+  end if
   packed_windows = _compile_target == "windows-x64" and packing_tool == ""
   if len(embedded) > 0 and ((pack_options.mode != "" and not packed_windows) or _object_emit_only or _has_flag(args, "--link-obj-dir") or (_compile_target != "windows-x64" and _compile_target != "linux-x64")) then
     print "CompileOptionError: embedded resources require Windows x64 with built-in packing or an unpacked Windows/Linux x64 image"
@@ -9276,7 +9287,7 @@ function run_cli(args)
 
   link_obj_dir = _get_flag_value(args, "--link-obj-dir")
   if link_obj_dir != "" then
-    link_rc = link_obj_dir_to_exe(link_obj_dir, out_path, subsystem)
+    link_rc = link_obj_dir_to_exe(link_obj_dir, out_path, subsystem, version_metadata)
     if link_rc == 0 and pack_options.mode == "compile" then
       packed_result = try(packing.transform(_path_abspath(out_path), _path_abspath(out_path), packing_tool, false, true, _run_child_process))
       if typeof(packed_result) == "error" then print "PackError: " + packed_result.message; return 2 end if
@@ -9294,7 +9305,7 @@ function run_cli(args)
     if project_cache_enabled then project_object_cache_dir = project.restoreObjects(project_build, project_digest) end if
     if project_object_cache_dir != "" then
       print "OK: object cache hit; linking " + project_object_cache_dir
-      compile_rc = link_obj_dir_to_exe(project_object_cache_dir, out_path, subsystem)
+      compile_rc = link_obj_dir_to_exe(project_object_cache_dir, out_path, subsystem, version_metadata)
     else
       // The coordinator no longer needs import-scan source buffers while the
       // emitter owns the large compiler heap. Collect before spawning so those
@@ -9322,11 +9333,11 @@ function run_cli(args)
         end if
       end if
       if compile_rc == 0 and emitted_obj_dir != "" then
-        compile_rc = link_obj_dir_to_exe(emitted_obj_dir, out_path, subsystem)
+        compile_rc = link_obj_dir_to_exe(emitted_obj_dir, out_path, subsystem, version_metadata)
       end if
     end if
   else
-    compile_rc = compile_to_exe_opts(inp, out_path, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax_mode)
+    compile_rc = compile_to_exe_opts(inp, out_path, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax_mode, version_metadata)
   end if
   if compile_rc == 0 and len(embedded) > 0 then
     appended = try(project.appendResources(out_path, embedded))

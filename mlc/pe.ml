@@ -20,6 +20,7 @@ limitations under the License.
 package mlc.pe
 import mlc.tools as t
 import std.sort as sort
+import std.string as s
 
 /// Track kernel32.
 const KERNEL32 = "kernel32.dll"
@@ -251,6 +252,132 @@ function add_section(pe, name, data, characteristics)
   return pe
 end function
 
+// VERSIONINFO strings always use little-endian UTF-16, even for cross-builds.
+function _utf16z(text)
+  raw = bytes(text)
+  buffer = bytes((len(raw) + 1) * 2, 0)
+  i = 0
+  size = 0
+  while i < len(raw)
+    code = raw[i]
+    trailing = 0
+    minimum = 1
+    if code > 0xF4 then return error(1, "invalid UTF-8 in Windows version resource") end if
+    if code >= 0xF0 then
+      code = code & 7
+      trailing = 3
+      minimum = 0x10000
+    else if code >= 0xE0 then
+      code = code & 15
+      trailing = 2
+      minimum = 0x800
+    else if code >= 0xC0 then
+      code = code & 31
+      trailing = 1
+      minimum = 0x80
+    else if code >= 0x80 then
+      return error(1, "invalid UTF-8 in Windows version resource")
+    end if
+    i = i + 1
+    if i + trailing > len(raw) then return error(1, "truncated UTF-8 in Windows version resource") end if
+    while trailing > 0
+      next_byte = raw[i]
+      if (next_byte & 0xC0) != 0x80 then return error(1, "invalid UTF-8 in Windows version resource") end if
+      code = (code << 6) | (next_byte & 63)
+      i = i + 1
+      trailing = trailing - 1
+    end while
+    if code < minimum or code > 0x10FFFF or (code >= 0xD800 and code <= 0xDFFF) then
+      return error(1, "invalid character in Windows version resource")
+    end if
+    if code > 0xFFFF then
+      code = code - 0x10000
+      copyBytes(buffer, size, t.u16(0xD800 | (code >> 10)), 0, 2)
+      size = size + 2
+      code = 0xDC00 | (code & 1023)
+    end if
+    copyBytes(buffer, size, t.u16(code), 0, 2)
+    size = size + 2
+  end while
+  result = bytes(size + 2, 0)
+  copyBytes(result, 0, buffer, 0, size)
+  return result
+end function
+
+function _version_block(name, kind, value, children)
+  key = _utf16z(name)
+  body = key + bytes(t.align_up(6 + len(key), 4) - 6 - len(key), 0) + value
+  for each child in children
+    body = body + bytes(t.align_up(6 + len(body), 4) - 6 - len(body), 0) + child
+  end for
+  value_length = len(value)
+  if kind == 1 then value_length = value_length / 2 end if
+  return t.u16(6 + len(body)) + t.u16(value_length) + t.u16(kind) + body
+end function
+
+function _version_parts(version)
+  parts = [0, 0, 0, 0]
+  if version == "" then return parts end if
+  problem = "metadata version must have one to four decimal components (0 to 65535 each)"
+  pieces = s.split(version, ".")
+  if len(pieces) > 4 then return error(1, problem) end if
+  for i = 0 to len(pieces) - 1
+    raw = bytes(pieces[i])
+    if len(raw) == 0 or len(raw) > 5 then return error(1, problem) end if
+    part = 0
+    for j = 0 to len(raw) - 1
+      digit = raw[j] - 48
+      if digit < 0 or digit > 9 then return error(1, problem) end if
+      part = part * 10 + digit
+    end for
+    if part > 65535 then return error(1, problem) end if
+    parts[i] = part
+  end for
+  return parts
+end function
+
+const VERSION_RESOURCE_DATA_ENTRY = 72
+const VERSION_RESOURCE_PAYLOAD = VERSION_RESOURCE_DATA_ENTRY + 16
+
+/// Add a read-only resource section before laying out the image.
+function add_version_resource(pe, metadata)
+  if len(metadata) == 0 then return pe end if
+  strings = []
+  version = ""
+  for each field in metadata
+    value = try(_utf16z(field[1]))
+    if typeof(value) == "error" then return value end if
+    strings = strings + [_version_block(field[0], 1, value, [])]
+    if field[0] == "FileVersion" then version = field[1] end if
+  end for
+  parts = try(_version_parts(version))
+  if typeof(parts) == "error" then return parts end if
+  if version == "" then
+    // Keep the string table readable by consumers that require FileVersion.
+    strings = strings + [_version_block("FileVersion", 1, _utf16z("0.0.0.0"), [])]
+  else
+    strings = strings + [_version_block("ProductVersion", 1, _utf16z(version), [])]
+  end if
+  version_words = t.u32((parts[0] << 16) | parts[1]) + t.u32((parts[2] << 16) | parts[3])
+  fixed = t.u32(0xFEEF04BD) + t.u32(0x10000) + version_words + version_words
+  fixed = fixed + t.u32(0x3F) + t.u32(0) + t.u32(0x40004) + t.u32(1) + bytes(12, 0)
+  table = _version_block("000004B0", 1, bytes(0), strings) // Neutral language, Unicode.
+  translation = _version_block("Translation", 0, t.u16(0) + t.u16(1200), [])
+  info = _version_block("VS_VERSION_INFO", 0, fixed, [
+    _version_block("StringFileInfo", 1, bytes(0), [table]),
+    _version_block("VarFileInfo", 1, bytes(0), [translation])
+  ])
+  if len(info) > 65535 then return error(1, "Windows version resource exceeds 65535 bytes") end if
+
+  // RT_VERSION, resource ID 1, neutral language. Subdirectory offsets are relative to .rsrc.
+  header = bytes(14, 0) + t.u16(1)
+  tree = header + t.u32(16) + t.u32(0x80000018)
+  tree = tree + header + t.u32(1) + t.u32(0x80000030)
+  tree = tree + header + t.u32(0) + t.u32(VERSION_RESOURCE_DATA_ENTRY)
+  entry = t.u32(0) + t.u32(len(info)) + t.u32(1200) + t.u32(0)
+  return add_section(pe, ".rsrc", tree + entry + info, 0x40000040)
+end function
+
 /// Assign deterministic virtual and file offsets to every section.
 /// @param pe Value supplied for `pe`.
 function layout(pe)
@@ -397,6 +524,10 @@ function build(pe)
   opt = opt + t.u32(0)
   opt = opt + t.u32(16)
 
+  resource = _find_section_by_name(pe, ".rsrc")
+  if typeof(resource) == "struct" then
+    copyBytes(resource.data, VERSION_RESOURCE_DATA_ENTRY, t.u32(resource.virt_addr + VERSION_RESOURCE_PAYLOAD), 0, 4)
+  end if
   for i = 0 to 15
     rva = 0
     sz = 0
@@ -406,6 +537,9 @@ function build(pe)
     else if i == 1 then
       rva = pe.import_rva
       sz = pe.import_size
+    else if i == 2 and typeof(resource) == "struct" then
+      rva = resource.virt_addr
+      sz = len(resource.data)
     else if i == 5 then
       rva = pe.reloc_rva
       sz = pe.reloc_size

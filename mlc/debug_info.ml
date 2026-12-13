@@ -18,10 +18,8 @@ limitations under the License.
 package mlc.debug_info
 import mlc.tools as t
 import std.string as s
+import std.path as path
 
-/// Encode a nonnegative integer as unsigned LEB128.
-/// @param value Nonnegative integer to encode.
-/// @internal
 function _uleb(value)
   v = value
   result = bytes(0)
@@ -194,7 +192,10 @@ end function
 function _info_section(rows, functions, files, file_ids, text_address, sequence_end)
   info = t.byte_pages_new()
   info = t.byte_pages_append(info, t.u16(2) + t.u32(0) + bytes([8, 1]))
-  info = t.byte_pages_append(info, _cstring(files[0]) + bytes(1, 0))
+  source = files[0]
+  directory = s.replaceAll(path.directoryName(source), "\\", "/")
+  if len(directory) == 2 and directory[1] == ":" then directory = directory + "/" end if
+  info = t.byte_pages_append(info, _cstring(path.fileName(source)) + _cstring(directory))
   info = t.byte_pages_append(info, t.u32(0) + t.u64(text_address + rows[0][0]) + t.u64(text_address + sequence_end) + t.u16(2))
   if len(functions) > 0 then
     for i = 0 to len(functions) - 1
@@ -209,10 +210,6 @@ function _info_section(rows, functions, files, file_ids, text_address, sequence_
   return _unit(t.byte_pages_to_bytes(info))
 end function
 
-/// Encode call-frame information from recorded function prologues and frame sizes.
-/// @param functions Function-range records with prologue offsets and frame sizes.
-/// @param text_address Virtual address of the first emitted code byte.
-/// @internal
 function _frame_section(functions, text_address)
   cie = t.u32(0xffffffff) + bytes([1, 0]) + _uleb(1) + _sleb(-8) + bytes([16])
   cie = cie + bytes([0x0c, 7, 8, 0x90, 1])
@@ -239,8 +236,8 @@ end function
 /// Return section pairs: [[name, bytes], ...].
 /// @param asm Assembler with finalized labels and debug metadata.
 /// @param text_address Virtual address corresponding to code offset zero.
-function build(asm, text_address)
-  records = collect_records(asm)
+function build(asm, text_address, records = void)
+  if typeof(records) == "void" then records = collect_records(asm) end if
   rows = records[0]
   functions = records[1]
   if len(rows) == 0 then return [] end if
@@ -249,8 +246,9 @@ function build(asm, text_address)
   file_ids = file_info[1]
   sequence_end = asm.size
   if len(functions) > 0 then
-    for i = 0 to len(functions) - 1
-      if functions[i][2] > sequence_end then sequence_end = functions[i][2] end if
+    sequence_end = functions[0][2]
+    for each fn in functions
+      if fn[2] > sequence_end then sequence_end = fn[2] end if
     end for
   end if
   if sequence_end <= rows[len(rows) - 1][0] then sequence_end = rows[len(rows) - 1][0] + 1 end if

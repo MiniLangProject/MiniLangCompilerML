@@ -99,6 +99,7 @@ struct ProjectBuild
   /// Fingerprinting records whether a restored program may need DLL/SO deployment.
   native_inputs = false,
   resources = [],
+  metadata = [],
 end struct
 
 /// Success/error envelope for command-line manifest expansion.
@@ -335,6 +336,48 @@ function _valid_define_value(value)
   return c >= 48 and c <= 57
 end function
 
+// Metadata uses single-line, double-quoted strings. Keep UTF-8 bytes intact.
+function _metadata_string(value)
+  raw = bytes(value)
+  if len(raw) < 2 or raw[0] != 34 then return error(1, "expected a double-quoted string") end if
+  result = bytes(len(raw), 0)
+  size = 0
+  i = 1
+  while i < len(raw)
+    code = raw[i]
+    if code == 34 then
+      tail = s.trim(s.substr(value, i + 1, len(raw) - i - 1))
+      if tail != "" and tail[0] != "#" then return error(1, "unexpected text after quoted string") end if
+      decoded = decodeZ(result)
+      if typeof(decoded) != "string" then return error(1, "invalid UTF-8 in metadata string") end if
+      return decoded
+    end if
+    if code == 0 then return error(1, "unexpected NUL in metadata string") end if
+    if code == 92 then
+      i = i + 1
+      if i >= len(raw) then break end if
+      code = raw[i]
+      if code == 98 then
+        code = 8
+      else if code == 116 then
+        code = 9
+      else if code == 110 then
+        code = 10
+      else if code == 102 then
+        code = 12
+      else if code == 114 then
+        code = 13
+      else if code != 34 and code != 92 then
+        return error(1, "unsupported escape in metadata string")
+      end if
+    end if
+    result[size] = code
+    size = size + 1
+    i = i + 1
+  end while
+  return error(1, "missing closing quote")
+end function
+
 function _resourceValue(line)
   // Strip a TOML comment only outside the quoted path.
   quoted = false
@@ -413,6 +456,10 @@ function expandArgs(args)
   in_project = false
   in_defines = false
   in_resources = false
+  in_metadata = false
+  metadata_keys = ["name", "description", "version", "copyright"]
+  version_keys = ["ProductName", "FileDescription", "FileVersion", "LegalCopyright"]
+  metadata_values = [void, void, void, void]
   resource_entries = []
   lines = s.split(text, "\n")
   for li = 0 to len(lines) - 1
@@ -422,13 +469,26 @@ function expandArgs(args)
       in_project = line == "[project]"
       in_defines = line == "[defines]"
       in_resources = line == "[resources]"
+      in_metadata = line == "[metadata]"
       continue
     end if
     eq = s.indexOf(line, "=", 0)
-    if not in_project and not in_defines and not in_resources then continue end if
+    if not in_project and not in_defines and not in_resources and not in_metadata then continue end if
     if typeof(eq) != "int" or eq <= 0 then return ProjectExpansion(false, [], void, "invalid project line " + (li + 1)) end if
     key = s.trim(s.substr(line, 0, eq))
     value = s.trim(s.substr(line, eq + 1, len(line) - eq - 1))
+    if in_metadata then
+      index = 0
+      while index < len(metadata_keys) and metadata_keys[index] != key
+        index = index + 1
+      end while
+      if index == len(metadata_keys) then return ProjectExpansion(false, [], void, "unknown metadata field: " + key) end if
+      if typeof(metadata_values[index]) != "void" then return ProjectExpansion(false, [], void, "duplicate metadata field: " + key) end if
+      item = try(_metadata_string(value))
+      if typeof(item) != "string" then return ProjectExpansion(false, [], void, "invalid metadata field '" + key + "': " + item.message) end if
+      metadata_values[index] = item
+      continue
+    end if
     if in_resources then
       if key[0] == "\"" then
         key = try(_unquote(key))
@@ -513,7 +573,13 @@ function expandArgs(args)
   cache_dir = _relative_path(base, cache_dir_value)
   embedded = try(_loadResources(resource_entries, base, expanded[1]))
   if typeof(embedded) == "error" then return ProjectExpansion(false, [], void, embedded.message) end if
-  pb = ProjectBuild(manifest, cache_dir, incremental, expanded, false, embedded)
+  metadata = []
+  for i = 0 to len(version_keys) - 1
+    if typeof(metadata_values[i]) == "string" and metadata_values[i] != "" then
+      metadata = metadata + [[version_keys[i], metadata_values[i]]]
+    end if
+  end for
+  pb = ProjectBuild(manifest, cache_dir, incremental, expanded, false, embedded, metadata)
   return ProjectExpansion(true, expanded, pb, "")
 end function
 
@@ -901,6 +967,12 @@ function fingerprint(pb, input_path, include_dirs)
     h = _hash_bytes(h, manifest_bytes)
   end if
 
+  for each field in pb.metadata
+    h = _hash_byte(h, 0)
+    h = _hash_text(h, field[0])
+    h = _hash_byte(h, 0)
+    h = _hash_text(h, field[1])
+  end for
   for each entry in pb.resources
     h = _hash_byte(h, 0)
     h = _hash_text(h, "resource")
