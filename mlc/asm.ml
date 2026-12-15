@@ -828,9 +828,10 @@ end function
 /// its local byte offset alone need not be aligned. Padding is entry-only.
 /// @param asm Assembler whose next instruction begins a counted loop.
 /// @param stream_base Canonical byte origin of this fragment in the final code stream.
-function align_loop(asm, stream_base)
+/// @param alignment Loop instruction boundary in bytes.
+function align_loop(asm, stream_base, alignment = 16)
   asm.forward_branch = []
-  padding = (16 - ((pos(asm) + stream_base) % 16)) % 16
+  padding = (alignment - ((pos(asm) + stream_base) % alignment)) % alignment
   if padding > 0 then asm = _emit(asm, bytes(padding, 144)) end if
   return asm
 end function
