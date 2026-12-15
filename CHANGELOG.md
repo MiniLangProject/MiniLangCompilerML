@@ -2,6 +2,13 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.30 - 2026-12-16
+
+- Add signed arbitrary-precision integers and modular arithmetic in `std.math.bigint`.
+- Use linear-time algorithms for embedded resource enumeration, large result lists, and worst-case substring searches.
+- Rebuild hash maps at high occupied load and limit quicksort to `O(n log n)` in the worst case.
+- Track active thread-pool listeners directly and preallocate test cases in generated `mltest` runners.
+
 ## 1.3.29 - 2026-12-13
 
 - Add optional Windows version resources to project executables via `[metadata]`.
