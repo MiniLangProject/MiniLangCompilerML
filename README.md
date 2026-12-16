@@ -8,6 +8,11 @@ This compiler is written in MiniLang and compiles Classic `.ml` and Modern `.ml2
 itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniLangCompilerPy)
 provides the bootstrap implementation and a second code-generation path.
 
+Version 1.3.31 adds elliptic-curve arithmetic over finite fields in
+`std.math.ec`, with customizable curves and 81 named parameter sets.
+See the [elliptic-curve guide](docs/ELLIPTIC_CURVES.md) and
+[release notes](RELEASE_NOTES_1.3.31.md).
+
 Version 1.3.30 adds arbitrary-precision integer arithmetic and improves
 resource enumeration, hash maps, sorting, substring search and test execution.
 See the [release notes](RELEASE_NOTES_1.3.30.md).
@@ -45,7 +50,7 @@ See the [1.3.23 release notes](RELEASE_NOTES_1.3.23.md) for the correction and
 the source-free compiler interoperability checks.
 
 Download the [latest native compiler packages](https://github.com/MiniLangProject/MiniLangCompilerML/releases/latest)
-or read the [binary installation guide](README-BINARY.md). Version 1.3.30
+or read the [binary installation guide](README-BINARY.md). Version 1.3.31
 includes Windows, Linux and MinUX packages with SHA-256 sidecars; see the
 [release notes](RELEASE_NOTES_1.3.30.md) and [changelog](CHANGELOG.md).
 
