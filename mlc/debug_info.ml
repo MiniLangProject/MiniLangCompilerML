@@ -20,6 +20,9 @@ import mlc.tools as t
 import std.string as s
 import std.path as path
 
+/// Encode an unsigned integer as unsigned LEB128 bytes.
+/// @param value Unsigned integer to encode.
+/// @internal
 function _uleb(value)
   v = value
   result = bytes(0)
@@ -210,6 +213,10 @@ function _info_section(rows, functions, files, file_ids, text_address, sequence_
   return _unit(t.byte_pages_to_bytes(info))
 end function
 
+/// Build the .debug_frame section: one CIE plus an FDE for every function range.
+/// @param functions Resolved function ranges with prologue ends and frame sizes.
+/// @param text_address Virtual address of the first emitted code byte.
+/// @internal
 function _frame_section(functions, text_address)
   cie = t.u32(0xffffffff) + bytes([1, 0]) + _uleb(1) + _sleb(-8) + bytes([16])
   cie = cie + bytes([0x0c, 7, 8, 0x90, 1])
@@ -236,6 +243,7 @@ end function
 /// Return section pairs: [[name, bytes], ...].
 /// @param asm Assembler with finalized labels and debug metadata.
 /// @param text_address Virtual address corresponding to code offset zero.
+/// @param records Pre-resolved records from collect_records, or void to resolve them from asm.
 function build(asm, text_address, records = void)
   if typeof(records) == "void" then records = collect_records(asm) end if
   rows = records[0]

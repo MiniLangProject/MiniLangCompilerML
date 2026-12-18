@@ -21,11 +21,14 @@ struct Limits
 end struct
 
 /// Use a distinct compiler diagnostic family for malformed module metadata.
+/// @param message Diagnostic text embedded in the error value.
 function _error(message)
   return error(1661, message)
 end function
 
 /// Target selection follows the produced program, not the compiler host OS.
+/// @param module_name Dotted module identifier from the entry declarations.
+/// @param target Compile target such as "windows-x64" or "linux-x64".
 function import_candidates(module_name, target)
   if typeof(module_name) != "string" then return [] end if
   stem = s.replaceAll(module_name, ".", "/")
@@ -44,6 +47,10 @@ function import_candidates(module_name, target)
 end function
 
 /// Preserve cache_codec's wire while enforcing public depth and node limits.
+/// @param writer Incremental codec writer being filled.
+/// @param limits Mutable node budget shared by the whole encoding.
+/// @param value Primitive value or array to encode.
+/// @param depth Current nesting depth checked against MAX_DEPTH.
 function _write_data(writer, limits, value, depth)
   if not writer.valid then return end if
   if depth > MAX_DEPTH or limits.remaining <= 0 then writer.valid = false; return end if
@@ -68,6 +75,7 @@ function _write_data(writer, limits, value, depth)
 end function
 
 /// Encode only bounded portable primitive values; no executable serializer.
+/// @param value Root data value to encode.
 function encode_data(value)
   writer = codec.writer()
   _write_data(writer, Limits(MAX_NODES), value, 0)
@@ -76,20 +84,27 @@ function encode_data(value)
   return result
 end function
 
+/// Delegate wire decoding to the shared module-image decoder.
+/// @param raw Encoded payload bytes.
 function decode_data(raw)
   return module_image.decode_data(raw)
 end function
 
+/// Read the target identifier stored inside a module image header.
+/// @param image Raw bytes of a PE DLL or ELF shared image.
 function image_target(image)
   return module_image.image_target(image)
 end function
 
 /// Checksums detect corruption; this footer makes no authenticity claim.
+/// @param payload Exact bytes covered by the footer checksums.
 function _footer(payload)
   return bytes(MAGIC) + t.u32(VERSION) + t.u32(len(payload)) + t.u32(crc32.compute(payload)) + t.u32(crc32c.compute(payload))
 end function
 
 /// Append one module record without changing PE/ELF virtual addresses.
+/// @param image Existing PE or ELF image bytes.
+/// @param metadata Data-only metadata record to encode.
 function append_module(image, metadata)
   target = try(image_target(image))
   if typeof(target) == "error" then return target end if
@@ -98,11 +113,16 @@ function append_module(image, metadata)
   return image + payload + _footer(payload)
 end function
 
+/// Read and validate the module record appended to a shared image on disk.
+/// @param path Path of the PE DLL or ELF shared object.
+/// @param target Optional expected target identifier used for validation.
 function read_module(path, target = "")
   return module_image.read_module(path, target)
 end function
 
 /// Append metadata to a just-written native artifact without rereading it all.
+/// @param file Open read/write handle of the artifact to extend.
+/// @param payload Already encoded module record without footer.
 function _append_file_open(file, payload)
   size = try(fileio.size(file))
   if typeof(size) == "error" then return size end if
@@ -121,6 +141,8 @@ function _append_file_open(file, payload)
 end function
 
 /// Write a footer after validating all data; restore the old length on failure.
+/// @param path Path of the native artifact to extend.
+/// @param metadata Data-only metadata record to encode.
 function append_file(path, metadata)
   payload = try(encode_data(metadata))
   if typeof(payload) == "error" then return payload end if

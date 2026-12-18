@@ -17,5 +17,5 @@
 - [`mlc.debug_info._sleb`](File-mlc-debug-info-ml-1922016933.md#function-function-mlc-debug-info-sleb-function-sleb-value-mlc-debug-info-ml-217872595) — function
 - [`mlc.debug_info._uleb`](File-mlc-debug-info-ml-1922016933.md#function-function-mlc-debug-info-uleb-function-uleb-value-mlc-debug-info-ml-1849283543) — function
 - [`mlc.debug_info._unit`](File-mlc-debug-info-ml-1922016933.md#function-function-mlc-debug-info-unit-function-unit-data-mlc-debug-info-ml-283175374) — function
-- [`mlc.debug_info.build`](File-mlc-debug-info-ml-1922016933.md#function-function-mlc-debug-info-build-function-build-asm-text-address-mlc-debug-info-ml-613410323) — function
+- [`mlc.debug_info.build`](File-mlc-debug-info-ml-1922016933.md#function-function-mlc-debug-info-build-function-build-asm-text-address-records-void-mlc-debug-info-ml-322662444) — function
 - [`mlc.debug_info.collect_records`](File-mlc-debug-info-ml-1922016933.md#function-function-mlc-debug-info-collect-records-function-collect-records-asm-mlc-debug-info-ml-1524474633) — function

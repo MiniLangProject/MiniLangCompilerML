@@ -337,6 +337,8 @@ function _valid_define_value(value)
 end function
 
 // Metadata uses single-line, double-quoted strings. Keep UTF-8 bytes intact.
+/// Decode one single-line double-quoted metadata string with byte-exact UTF-8.
+/// @param value Raw quoted text including the surrounding double quotes.
 function _metadata_string(value)
   raw = bytes(value)
   if len(raw) < 2 or raw[0] != 34 then return error(1, "expected a double-quoted string") end if
@@ -378,6 +380,8 @@ function _metadata_string(value)
   return error(1, "missing closing quote")
 end function
 
+/// Strip a TOML comment outside the quoted path, then unquote one resource value.
+/// @param line Raw TOML value line declaring one embedded resource path.
 function _resourceValue(line)
   // Strip a TOML comment only outside the quoted path.
   quoted = false
@@ -397,10 +401,16 @@ function _resourceValue(line)
   return _unquote(line)
 end function
 
+/// Order resource entries by raw bytes of their names for deterministic embedding.
+/// @param left First `[name, path]` resource entry.
+/// @param right Second `[name, path]` resource entry.
 function _resourceEntryLess(left, right)
   return bytesCompare(bytes(left[0]), bytes(right[0])) < 0
 end function
 
+/// Read one resource file completely while enforcing the remaining size budget.
+/// @param file Open read handle of the resource file.
+/// @param remaining Bytes still allowed for all embedded resources.
 function _readResource(file, remaining)
   size = fileio.size(file)
   if size > remaining then return error(1, "embedded resources exceed 256 MiB") end if
@@ -410,6 +420,10 @@ function _readResource(file, remaining)
   return data
 end function
 
+/// Load every resource entry in sorted order and validate names against duplicates.
+/// @param entries `[name, path]` pairs declared in the project file.
+/// @param base Directory the relative resource paths resolve against.
+/// @param output Path of the output image that resource inputs must not shadow.
 function _loadResources(entries, base, output)
   result = []
   remaining = resources.MAX_BYTES
@@ -1030,6 +1044,8 @@ function fingerprint(pb, input_path, include_dirs)
   return _hex32(h.a) + _hex32(h.b)
 end function
 
+/// Encode one value as four little-endian bytes for the resource directory and footer.
+/// @param value Non-negative integer to encode.
 function _resourceU32(value)
   raw = bytes(4, 0)
   for i = 0 to 3
@@ -1038,6 +1054,13 @@ function _resourceU32(value)
   return raw
 end function
 
+/// Write resource blobs followed by directory, footer and the preserved tail sequentially into the image.
+/// @param file Open read/write handle of the target image.
+/// @param start Offset where the resource area begins.
+/// @param entries `[name, bytes]` pairs to write in order.
+/// @param directory Serialized resource directory.
+/// @param footer Resource footer with magic, counts and directory CRC.
+/// @param tail Bytes preserved from the previous content end.
 function _writeResources(file, start, entries, directory, footer, tail)
   offset = start
   for each entry in entries
@@ -1052,6 +1075,11 @@ function _writeResources(file, start, entries, directory, footer, tail)
   return true
 end function
 
+/// Append the resource area after existing content, restoring the old tail when a write fails.
+/// @param file Open read/write handle of the target image.
+/// @param entries `[name, bytes]` pairs to append.
+/// @param directory Serialized resource directory.
+/// @param footer Resource footer with magic, counts and directory CRC.
 function _appendResources(file, entries, directory, footer)
   length = fileio.size(file)
   start = resources._contentEnd(file, length)
@@ -1067,6 +1095,8 @@ function _appendResources(file, entries, directory, footer)
 end function
 
 /// Store resources ahead of any native module metadata, preserving its footer.
+/// @param path Image file to extend with the resource area.
+/// @param entries `[name, bytes]` resource pairs to embed.
 function appendResources(path, entries)
   if len(entries) == 0 then return true end if
   directorySize = 0

@@ -12,7 +12,7 @@ struct LibraryDiagnostic
 A shared-library validation failure with its message and source offset.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/library.ml#L31)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/library.ml#L40)
 
 ## Members
 
@@ -24,7 +24,7 @@ message
 ```
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/library.ml#L32)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/library.ml#L41)
 
 <a id="field-field-mlc-library-librarydiagnostic-pos-pos-mlc-library-ml-233402747"></a>
 ### pos
@@ -34,4 +34,4 @@ pos
 ```
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/library.ml#L33)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/library.ml#L42)

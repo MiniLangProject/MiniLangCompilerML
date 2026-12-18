@@ -3469,6 +3469,8 @@ function _attribute_literal()
   return -result
 end function
 
+/// Parse a run of consecutive `@name[literal, ...]` attribute clauses.
+/// @internal
 function _function_attributes()
   attributes = []
   while _match_value(TK_OP, "@")
@@ -3498,6 +3500,9 @@ function _function_attributes()
   return attributes
 end function
 
+/// Parse attribute clauses followed by the function declaration they annotate.
+/// @param start Token position of the leading `@`, used for error reporting.
+/// @internal
 function _attributed_function(start)
   attributes = _function_attributes()
   if _has_error() then return end if
@@ -3512,6 +3517,9 @@ function _attributed_function(start)
 end function
 
 /// Back an event with copy-on-write subscriptions and a private emitter.
+/// @param name Event name used to derive the private slot and helper names.
+/// @param parsed Parsed signature of the event declaration.
+/// @param pos Token position reported for invalid event signatures.
 function _event_members(name, parsed, pos)
   if parsed.variadic_index >= 0 then
     _set_error("Event parameters cannot be variadic or have defaults", pos)
@@ -3558,6 +3566,8 @@ function _event_members(name, parsed, pos)
   return [slot, [subscribe, unsubscribe, emit]]
 end function
 
+/// Parse one statement, delegating to the modern parser when modern mode is active.
+/// @internal
 function _parse_stmt()
   if _modern_mode then return _modern_statement() end if
   /// Current func depth used by this routine.
@@ -5088,7 +5098,7 @@ function _compile_predefined_values()
     CompileValue("TARGET_ABI", _compile_target_abi),
     CompileValue("TARGET_FORMAT", _compile_target_format),
     CompileValue("POINTER_SIZE", 8),
-    CompileValue("MINILANG_VERSION", "1.3.33")
+    CompileValue("MINILANG_VERSION", "1.3.34")
   ]
 end function
 
@@ -7448,6 +7458,8 @@ function language_interface_names()
 end function
 
 /// Check whether a late plugin can supply an interface method missing in the host.
+/// @param name Method name to look for.
+/// @param arity Number of declared parameters the candidate method must accept.
 function is_interface_method(name, arity)
   for each entry in _language_interfaces
     for each method in entry[1].methods
@@ -7755,6 +7767,7 @@ end function
 
 /// Parse or represent prepare language features in the MiniLang front end.
 /// @param program Value supplied for `program`.
+/// @param import_aliases Alias entries mapping import prefixes to their real targets.
 function prepare_language_features(program, import_aliases = void)
   /// Current language serial used by this routine.
   /// @internal

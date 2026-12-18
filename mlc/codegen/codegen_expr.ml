@@ -32,11 +32,17 @@ import mlc.codegen.codegen_core as core
 import mlc.codegen.codegen_memory as mem
 import mlc.codegen.codegen_threads as th
 
+/// Report whether native semantic bridges apply to this compilation.
+/// @param state Code generation state.
 function native_semantics_active(state)
   return native_semantics.active(state)
 end function
 
 /// Emit a regular managed call with left-to-right GC-rooted arguments.
+/// @param state Code generation state threaded through expression lowering.
+/// @param key Native semantic key identifying the bridge function.
+/// @param arguments Lowered argument expression nodes.
+/// @param node Call-site AST node, currently unused by this emitter.
 function emit_native_semantic_call(state, key, arguments, node)
   name = native_semantics.function_name(key)
   if typeof(_user_function_get(state, name)) != "struct" then
@@ -613,6 +619,8 @@ function _user_function_get(state, qname)
   return 0
 end function
 
+/// Report whether shared-library dynamic dispatch must be linked into the image.
+/// @param state Code generation state with native imports and known functions.
 function dynamic_dispatch_enabled(state)
   return not state.library_mode and len(state.native_imports) > 0 and
     typeof(_user_function_get(state, "std.reflect.shared.SharedLibrary.init")) == "struct"

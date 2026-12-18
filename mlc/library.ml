@@ -92,6 +92,9 @@ function api_specs()
 end function
 
 /// Select a native scalar or an owned managed-value handle.
+/// @param name Declared MiniLang type name of the parameter or result.
+/// @param optional Whether an optional parameter crosses the boundary as a handle.
+/// @param variadic Whether the variadic tail parameter crosses as a handle.
 function _abi_type(name, optional = false, variadic = false)
   if optional or variadic then return "handle" end if
   if typeof(name) != "string" then return "handle" end if
@@ -105,6 +108,7 @@ function _abi_type(name, optional = false, variadic = false)
 end function
 
 /// Build an argument-list expression for the shared generic-call dispatcher.
+/// @param count Number of positional arguments to spell out.
 function _dispatch_arguments(count)
   arguments = []
   i = 0
@@ -116,6 +120,11 @@ function _dispatch_arguments(count)
 end function
 
 /// Collect entry-file functions with their package and lexical namespace.
+/// @param statements Top-level declarations of one file.
+/// @param entry Normalized path of the entry file owning the exported functions.
+/// @param file_prefixes Cache of namespace prefixes per file.
+/// @param prefix Namespace prefix accumulated while recursing into namespace definitions.
+/// @param current_file File the statements belong to.
 function _collect_exports(statements, entry, file_prefixes, prefix = "", current_file = "")
   functions = []
   for each node in statements
@@ -140,6 +149,9 @@ function _collect_exports(statements, entry, file_prefixes, prefix = "", current
 end function
 
 /// Add ownership and dispatch helpers while retaining the ordinary language AST.
+/// @param program Parsed program AST to extend with the support source.
+/// @param input_path Entry file path matched against function source files.
+/// @param target Compile target selecting the native memmove/strlen libraries.
 function prepare_program(program, input_path, target)
   entry = s.replaceAll(input_path, "\\", "/")
   functions = _collect_exports(program, entry, t.fastmap_new(64))
@@ -241,6 +253,7 @@ function prepare_program(program, input_path, target)
 end function
 
 /// Return the C spelling of one public ABI type.
+/// @param ty ABI type name taken from an export specification.
 function _header_type(ty)
   if ty == "handle" or ty == "raw" then return "ml_value" end if
   if ty == "status" or ty == "i64" then return "int64_t" end if
@@ -258,6 +271,8 @@ function _header_type(ty)
 end function
 
 /// Write exact public prototypes beside the successfully written image.
+/// @param specs Export specifications whose prototypes are declared.
+/// @param output_path Path of the written shared image; the header is placed beside it with a .h suffix.
 function write_header(specs, output_path)
   name = path.fileName(output_path)
   guard = "MINILANG_"
@@ -301,6 +316,8 @@ function write_header(specs, output_path)
 end function
 
 /// Branch on a managed error while leaving its tagged value intact.
+/// @param state Codegen state receiving the branch instructions.
+/// @param label Target label jumped to when rax holds a managed error value.
 function _error_branch(state, label)
   good = "library_not_error_" + state.label_id
   state.label_id = state.label_id + 1
@@ -321,6 +338,9 @@ function _error_branch(state, label)
 end function
 
 /// Normalize narrow C registers and reject unrepresentable signed61 input.
+/// @param state Codegen state receiving the conversion instructions.
+/// @param kind Declared C integer kind such as "i32", "u64" or "ptr".
+/// @param fail Label jumped to when the value leaves the signed61 range.
 function _integer_from_native(state, kind, fail)
   width = 0
   if kind == "i8" or kind == "u8" then width = 8 end if
@@ -350,6 +370,9 @@ function _integer_from_native(state, kind, fail)
 end function
 
 /// Convert a managed integer and enforce the declared C result width.
+/// @param state Codegen state receiving the conversion instructions.
+/// @param kind Declared C result kind whose range must be enforced.
+/// @param fail Label jumped to when the value does not fit the declared width.
 function _integer_to_native(state, kind, fail)
   state = expr._emit_extern_arg_to_native(state, "i64", fail, 0, "")
   limited = true
@@ -384,6 +407,9 @@ function _integer_to_native(state, kind, fail)
 end function
 
 /// Emit one full native-to-managed ABI adapter with an owned root frame.
+/// @param state Codegen state receiving the adapter instructions.
+/// @param spec One export specification: export name, qualified name, parameter and result ABIs.
+/// @param index Position of the spec in the export list, used for unique labels.
 function _emit_export(state, spec, index)
   export_name = spec[0]
   qname = spec[1]
@@ -614,6 +640,7 @@ function _emit_export(state, spec, index)
 end function
 
 /// Append native ABI wrappers before normal managed function emission.
+/// @param state Codegen state holding library_specs and the asm buffer.
 function emit_runtime_exports(state)
   i = 0
   while i < len(state.library_specs)

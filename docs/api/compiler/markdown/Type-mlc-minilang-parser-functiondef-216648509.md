@@ -136,6 +136,30 @@ Ml locals associated with `FunctionDef`.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L573)
 
+<a id="field-field-mlc-minilang-parser-functiondef-ml-native-key-ml-native-key-void-mlc-minilang-parser-ml-1519044833"></a>
+### _ml_native_key
+
+```ml
+_ml_native_key = void
+```
+
+Canonical native function entry; assigned only after validated import metadata.
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L601)
+
+<a id="field-field-mlc-minilang-parser-functiondef-ml-native-owner-ml-native-owner-void-mlc-minilang-parser-ml-49905029"></a>
+### _ml_native_owner
+
+```ml
+_ml_native_owner = void
+```
+
+Descriptor owning the imported implementation; never serialized as AST data.
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L603)
+
 <a id="field-field-mlc-minilang-parser-functiondef-ml-nested-functions-ml-nested-functions-mlc-minilang-parser-ml-1875185394"></a>
 ### _ml_nested_functions
 
@@ -183,6 +207,16 @@ Pos associated with `FunctionDef`.
 
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L595)
+
+<a id="field-field-mlc-minilang-parser-functiondef-attributes-attributes-mlc-minilang-parser-ml-1091256145"></a>
+### attributes
+
+```ml
+attributes = []
+```
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L604)
 
 <a id="field-field-mlc-minilang-parser-functiondef-body-body-mlc-minilang-parser-ml-753973618"></a>
 ### body

@@ -1,3 +1,4 @@
+// Copyright 2026 Nils Kopal. Licensed under the Apache License, Version 2.0.
 package mlc.library_support
 
 /// Return the MiniLang handle-runtime source embedded in every library.

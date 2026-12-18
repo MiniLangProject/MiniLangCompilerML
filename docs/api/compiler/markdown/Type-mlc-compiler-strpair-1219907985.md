@@ -12,7 +12,7 @@ struct StrPair
 Represents str pair.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L194)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L202)
 
 ## Members
 
@@ -26,7 +26,7 @@ key
 Key associated with `StrPair`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L196)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L204)
 
 <a id="field-field-mlc-compiler-strpair-value-value-mlc-compiler-ml-1004164856"></a>
 ### value
@@ -38,4 +38,4 @@ value
 Value associated with `StrPair`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L198)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L206)

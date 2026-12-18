@@ -334,6 +334,28 @@ Record calls associated with `AsmBuilder`.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L84)
 
+<a id="field-field-mlc-asm-asmbuilder-shared-call-slots-shared-call-slots-mlc-asm-ml-269606753"></a>
+### shared_call_slots
+
+```ml
+shared_call_slots
+```
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L103)
+
+<a id="field-field-mlc-asm-asmbuilder-shared-data-slots-shared-data-slots-mlc-asm-ml-654110589"></a>
+### shared_data_slots
+
+```ml
+shared_data_slots
+```
+
+Optional FastMaps from data/code labels to local address slots (0 = empty). The module binder owns these qword slots; ordinary encodings stay unchanged.
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L102)
+
 <a id="field-field-mlc-asm-asmbuilder-size-size-mlc-asm-ml-648870399"></a>
 ### size
 

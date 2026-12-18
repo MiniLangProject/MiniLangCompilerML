@@ -34,6 +34,22 @@ Align a positive file offset or virtual address to a power-of-two boundary.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L31)
 
+<a id="function-function-mlc-native-packing-content-end-function-content-end-image-mlc-native-packing-ml-1581343495"></a>
+### _content_end
+
+```ml
+function _content_end(image)
+```
+
+Keep MiniLang resources and module metadata at EOF for offline discovery.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `image` | `dynamic` | — | Raw or packed image. Return the end of the executable payload. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L179)
+
 <a id="function-function-mlc-native-packing-elf-rows-function-elf-rows-image-mlc-native-packing-ml-1930365519"></a>
 ### _elf_rows
 
@@ -48,7 +64,7 @@ Read generated ELF64 program headers, including the dynamic loader records.
 | `image` | `dynamic` | — | Compiler-generated ELF image bytes. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L253)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L285)
 
 <a id="function-function-mlc-native-packing-fnv32-function-fnv32-data-mlc-native-packing-ml-1420346868"></a>
 ### _fnv32
@@ -80,7 +96,7 @@ Keep original virtual addresses so all text/data references remain valid.
 | `original` | `dynamic` | — | Compiler-generated ELF image bytes. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L282)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L314)
 
 <a id="function-function-mlc-native-packing-pack-pe-function-pack-pe-original-mlc-native-packing-ml-1162043777"></a>
 ### _pack_pe
@@ -96,7 +112,7 @@ Build a PE with unchanged original RVAs and a separate unpacking entry.
 | `original` | `dynamic` | — | Compiler-generated PE image bytes. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L179)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L194)
 
 <a id="function-function-mlc-native-packing-patch-loader-function-patch-loader-template-values-mlc-native-packing-ml-368903442"></a>
 ### _patch_loader
@@ -305,7 +321,7 @@ Keep original virtual addresses so all text/data references remain valid. Identi
 | `image` | `dynamic` | — | Executable bytes to inspect. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L270)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L302)
 
 <a id="constant-constant-mlc-native-packing-magic-const-magic-mlnpack1-mlc-native-packing-ml-1062832882"></a>
 ### MAGIC
@@ -331,7 +347,7 @@ Compress only code; leave OS imports and dynamic linker tables readable. No exte
 | `original` | `dynamic` | — | Compiler-generated PE or ELF bytes. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L436)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L472)
 
 <a id="function-function-mlc-native-packing-unpackimage-function-unpackimage-image-mlc-native-packing-ml-580444269"></a>
 ### unpackImage
@@ -347,4 +363,4 @@ Restore a native-packed image exactly, including original file padding. This is 
 | `image` | `dynamic` | — | Complete packed PE or ELF bytes. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L368)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_packing.ml#L400)

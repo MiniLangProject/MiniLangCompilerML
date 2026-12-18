@@ -10,12 +10,14 @@ Reachable from entry: **yes**
 
 ## Imports
 
+- `mlc/native_module.ml` as `native_module` → [mlc/native_module.ml](File-mlc-native-module-ml-1030913497.md)
 - `mlc/tools.ml` as `t` → [mlc/tools.ml](File-mlc-tools-ml-988451276.md)
 - `std/checksum/crc32.ml` as `crc32` → `std/checksum/crc32.ml` — external dependency
 - `std/checksum/crc32c.ml` as `crc32c` → `std/checksum/crc32c.ml` — external dependency
 - `std/fs.ml` as `fs` → `std/fs.ml` — external dependency
 - `std/io/file.ml` as `fileio` → `std/io/file.ml` — external dependency
 - `std/process.ml` as `process` → `std/process.ml` — external dependency
+- `std/reflect/resources.ml` as `resources` → `std/reflect/resources.ml` — external dependency
 - `std/sort.ml` as `sort` → `std/sort.ml` — external dependency
 - `std/string.ml` as `s` → `std/string.ml` — external dependency
 
@@ -35,7 +37,7 @@ Resolve abspath during project and module loading.
 | `path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L168)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L176)
 
 <a id="function-function-mlc-project-append-unique-path-function-append-unique-path-paths-path-mlc-project-ml-91913875"></a>
 ### _append_unique_path
@@ -52,7 +54,26 @@ Updates append unique path.
 | `path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L535)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L694)
+
+<a id="function-function-mlc-project-appendresources-function-appendresources-file-entries-directory-footer-mlc-project-ml-443144192"></a>
+### _appendResources
+
+```ml
+function _appendResources(file, entries, directory, footer)
+```
+
+Append the resource area after existing content, restoring the old tail when a write fails.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `file` | `dynamic` | — | Open read/write handle of the target image. |
+| `entries` | `dynamic` | — | `[name, bytes]` pairs to append. |
+| `directory` | `dynamic` | — | Serialized resource directory. |
+| `footer` | `dynamic` | — | Resource footer with magic, counts and directory CRC. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1083)
 
 <a id="function-function-mlc-project-atomic-cache-replace-function-atomic-cache-replace-source-path-destination-path-mlc-project-ml-377815657"></a>
 ### _atomic_cache_replace
@@ -69,7 +90,7 @@ Atomically publish a disposable fragment without a per-function disk flush. A cr
 | `destination_path` | `dynamic` | — | Persistent slot to replace atomically. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L950)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1223)
 
 <a id="function-function-mlc-project-atomic-replace-function-atomic-replace-source-path-destination-path-mlc-project-ml-2036966507"></a>
 ### _atomic_replace
@@ -86,7 +107,7 @@ Atomically update the cached artifact and its validation metadata.
 | `destination_path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L935)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1208)
 
 <a id="function-function-mlc-project-cache-artifact-path-function-cache-artifact-path-pb-digest-mlc-project-ml-423707984"></a>
 ### _cache_artifact_path
@@ -103,7 +124,7 @@ Resolve cache artifact path during project and module loading.
 | `digest` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L774)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L948)
 
 <a id="function-function-mlc-project-canon-linux-function-canon-linux-path-mlc-project-ml-1761756277"></a>
 ### _canon_linux
@@ -119,7 +140,7 @@ Normalize a POSIX path lexically so output paths need not exist yet.
 | `path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L186)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L194)
 
 <a id="function-function-mlc-project-collect-import-dependencies-function-collect-import-dependencies-collector-include-dirs-excluded-mlc-project-ml-1279196130"></a>
 ### _collect_import_dependencies
@@ -137,7 +158,7 @@ Broad root traversal covers inactive package imports. This second pass follows q
 | `excluded` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L661)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L820)
 
 <a id="function-function-mlc-project-collect-ml-files-function-collect-ml-files-path-excluded-collector-mlc-project-ml-349996124"></a>
 ### _collect_ml_files
@@ -155,7 +176,7 @@ Resolve collect ml files during project and module loading.
 | `collector` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L527)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L686)
 
 <a id="function-function-mlc-project-collect-ml-files-inner-function-collect-ml-files-inner-path-excluded-collector-follow-directory-link-mlc-project-ml-1921535988"></a>
 ### _collect_ml_files_inner
@@ -174,7 +195,7 @@ Collect every MiniLang source below a root once. Indexed directory/file sets mak
 | `follow_directory_link` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L495)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L653)
 
 <a id="function-function-mlc-project-collector-add-import-file-function-collector-add-import-file-collector-path-excluded-mlc-project-ml-1071809644"></a>
 ### _collector_add_import_file
@@ -192,7 +213,7 @@ Resolve collector add import file during project and module loading.
 | `excluded` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L642)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L801)
 
 <a id="function-function-mlc-project-copy-file-preserve-mode-function-copy-file-preserve-mode-source-path-destination-path-mlc-project-ml-1481878617"></a>
 ### _copy_file_preserve_mode
@@ -209,7 +230,7 @@ Std.fs.copyFile intentionally copies bytes only. Cache artifacts additionally re
 | `destination_path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L780)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L954)
 
 <a id="function-function-mlc-project-dirname-function-dirname-path-mlc-project-ml-1922658205"></a>
 ### _dirname
@@ -225,7 +246,7 @@ Resolve dirname during project and module loading.
 | `path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L131)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L139)
 
 <a id="function-function-mlc-project-ensure-dir-function-ensure-dir-path-mlc-project-ml-636457735"></a>
 ### _ensure_dir
@@ -241,7 +262,7 @@ Resolve ensure dir during project and module loading.
 | `path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L222)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L230)
 
 <a id="function-function-mlc-project-file-content-id-function-file-content-id-path-mlc-project-ml-1934850017"></a>
 ### _file_content_id
@@ -257,7 +278,7 @@ Single-artifact callers retain the simple API; object-set validation reuses one 
 | `path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L757)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L931)
 
 <a id="function-function-mlc-project-file-content-id-with-buffer-function-file-content-id-with-buffer-path-buffer-mlc-project-ml-1790270063"></a>
 ### _file_content_id_with_buffer
@@ -274,7 +295,7 @@ Two native CRC polynomials plus the exact length provide a fast bounded- memory 
 | `buffer` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L729)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L903)
 
 <a id="function-function-mlc-project-hash-byte-function-hash-byte-h-value-mlc-project-ml-2106437887"></a>
 ### _hash_byte
@@ -291,7 +312,7 @@ Reports whether hash byte.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L444)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L602)
 
 <a id="function-function-mlc-project-hash-bytes-function-hash-bytes-h-value-mlc-project-ml-1455792965"></a>
 ### _hash_bytes
@@ -308,7 +329,7 @@ Reports whether hash bytes.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L452)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L610)
 
 <a id="function-function-mlc-project-hash-text-function-hash-text-h-value-mlc-project-ml-260538367"></a>
 ### _hash_text
@@ -325,7 +346,7 @@ Reports whether hash text.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L463)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L621)
 
 <a id="function-function-mlc-project-hex32-function-hex32-value-mlc-project-ml-1227518279"></a>
 ### _hex32
@@ -341,7 +362,7 @@ Resolve hex32 during project and module loading.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L689)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L863)
 
 <a id="function-function-mlc-project-is-abs-function-is-abs-path-mlc-project-ml-642925041"></a>
 ### _is_abs
@@ -357,7 +378,7 @@ Reports whether is abs.
 | `path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L159)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L167)
 
 <a id="function-function-mlc-project-is-directory-link-function-is-directory-link-path-mlc-project-ml-1407735777"></a>
 ### _is_directory_link
@@ -373,7 +394,7 @@ Broad source-root discovery deliberately does not descend into directory links. 
 | `path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L480)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L638)
 
 <a id="function-function-mlc-project-is-known-key-function-is-known-key-key-mlc-project-ml-1385337063"></a>
 ### _is_known_key
@@ -389,7 +410,7 @@ Reports whether is known key.
 | `key` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L294)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L302)
 
 <a id="function-function-mlc-project-join-function-join-a-b-mlc-project-ml-1487255859"></a>
 ### _join
@@ -406,7 +427,41 @@ Resolve join during project and module loading.
 | `b` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L146)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L154)
+
+<a id="function-function-mlc-project-loadresources-function-loadresources-entries-base-output-mlc-project-ml-249638082"></a>
+### _loadResources
+
+```ml
+function _loadResources(entries, base, output)
+```
+
+Load every resource entry in sorted order and validate names against duplicates.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `entries` | `dynamic` | — | `[name, path]` pairs declared in the project file. |
+| `base` | `dynamic` | — | Directory the relative resource paths resolve against. |
+| `output` | `dynamic` | — | Path of the output image that resource inputs must not shadow. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L427)
+
+<a id="function-function-mlc-project-metadata-string-function-metadata-string-value-mlc-project-ml-964698743"></a>
+### _metadata_string
+
+```ml
+function _metadata_string(value)
+```
+
+Metadata uses single-line, double-quoted strings. Keep UTF-8 bytes intact. Decode one single-line double-quoted metadata string with byte-exact UTF-8.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | `dynamic` | — | Raw quoted text including the surrounding double quotes. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L342)
 
 <a id="function-function-mlc-project-object-cache-dir-function-object-cache-dir-pb-digest-mlc-project-ml-1184984058"></a>
 ### _object_cache_dir
@@ -423,7 +478,7 @@ Resolve object cache dir during project and module loading.
 | `digest` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L877)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1150)
 
 <a id="function-function-mlc-project-parse-string-array-function-parse-string-array-value-mlc-project-ml-804613051"></a>
 ### _parse_string_array
@@ -439,7 +494,7 @@ Returns parse string array.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L250)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L258)
 
 <a id="function-function-mlc-project-path-key-function-path-key-path-mlc-project-ml-1639727953"></a>
 ### _path_key
@@ -455,7 +510,7 @@ Windows paths are case-insensitive; POSIX paths must retain exact spelling.
 | `path` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L470)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L628)
 
 <a id="function-function-mlc-project-project-u32le-function-project-u32le-value-offset-mlc-project-ml-2074318368"></a>
 ### _project_u32le
@@ -472,7 +527,7 @@ Resolve project u32le during project and module loading.
 | `offset` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L723)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L897)
 
 <a id="function-function-mlc-project-project-word-char-function-project-word-char-source-index-mlc-project-ml-2072998205"></a>
 ### _project_word_char
@@ -489,7 +544,7 @@ Resolve project word char during project and module loading.
 | `index` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L555)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L714)
 
 <a id="function-function-mlc-project-quoted-import-paths-function-quoted-import-paths-source-mlc-project-ml-1344714487"></a>
 ### _quoted_import_paths
@@ -505,7 +560,24 @@ Extract quoted import paths without treating strings or comments as source. Fals
 | `source` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L607)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L766)
+
+<a id="function-function-mlc-project-readresource-function-readresource-file-remaining-mlc-project-ml-612610626"></a>
+### _readResource
+
+```ml
+function _readResource(file, remaining)
+```
+
+Read one resource file completely while enforcing the remaining size budget.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `file` | `dynamic` | — | Open read handle of the resource file. |
+| `remaining` | `dynamic` | — | Bytes still allowed for all embedded resources. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L414)
 
 <a id="function-function-mlc-project-relative-path-function-relative-path-base-value-mlc-project-ml-1890277016"></a>
 ### _relative_path
@@ -522,7 +594,56 @@ Resolve relative path during project and module loading.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L215)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L223)
+
+<a id="function-function-mlc-project-resourceentryless-function-resourceentryless-left-right-mlc-project-ml-2082199335"></a>
+### _resourceEntryLess
+
+```ml
+function _resourceEntryLess(left, right)
+```
+
+Order resource entries by raw bytes of their names for deterministic embedding.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `left` | `dynamic` | — | First `[name, path]` resource entry. |
+| `right` | `dynamic` | — | Second `[name, path]` resource entry. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L407)
+
+<a id="function-function-mlc-project-resourceu32-function-resourceu32-value-mlc-project-ml-773267343"></a>
+### _resourceU32
+
+```ml
+function _resourceU32(value)
+```
+
+Encode one value as four little-endian bytes for the resource directory and footer.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | `dynamic` | — | Non-negative integer to encode. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1049)
+
+<a id="function-function-mlc-project-resourcevalue-function-resourcevalue-line-mlc-project-ml-139983128"></a>
+### _resourceValue
+
+```ml
+function _resourceValue(line)
+```
+
+Strip a TOML comment outside the quoted path, then unquote one resource value.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `line` | `dynamic` | — | Raw TOML value line declaring one embedded resource path. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L385)
 
 <a id="function-function-mlc-project-skip-import-trivia-function-skip-import-trivia-source-index-mlc-project-ml-141654301"></a>
 ### _skip_import_trivia
@@ -539,7 +660,7 @@ Advance past whitespace and comments between the import keyword and path.
 | `index` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L563)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L722)
 
 <a id="function-function-mlc-project-skip-project-string-function-skip-project-string-source-index-mlc-project-ml-2029185969"></a>
 ### _skip_project_string
@@ -556,7 +677,7 @@ Resolve skip project string during project and module loading.
 | `index` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L592)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L751)
 
 <a id="function-function-mlc-project-string-less-function-string-less-left-right-mlc-project-ml-2012463843"></a>
 ### _string_less
@@ -573,7 +694,7 @@ Resolve string less during project and module loading.
 | `right` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L702)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L876)
 
 <a id="function-function-mlc-project-unquote-function-unquote-value-mlc-project-ml-2065359739"></a>
 ### _unquote
@@ -589,7 +710,7 @@ Resolve unquote during project and module loading.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L239)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L247)
 
 <a id="function-function-mlc-project-valid-define-name-function-valid-define-name-name-mlc-project-ml-1269587149"></a>
 ### _valid_define_name
@@ -605,7 +726,7 @@ Resolve valid define name during project and module loading.
 | `name` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L300)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L308)
 
 <a id="function-function-mlc-project-valid-define-value-function-valid-define-value-value-mlc-project-ml-812173753"></a>
 ### _valid_define_value
@@ -621,7 +742,7 @@ Resolve valid define value during project and module loading.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L315)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L323)
 
 <a id="function-function-mlc-project-valid-project-digest-function-valid-project-digest-value-mlc-project-ml-928786795"></a>
 ### _valid_project_digest
@@ -637,7 +758,45 @@ Resolve valid project digest during project and module loading.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L763)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L937)
+
+<a id="function-function-mlc-project-writeresources-function-writeresources-file-start-entries-directory-footer-tail-mlc-project-ml-1942139916"></a>
+### _writeResources
+
+```ml
+function _writeResources(file, start, entries, directory, footer, tail)
+```
+
+Write resource blobs followed by directory, footer and the preserved tail sequentially into the image.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `file` | `dynamic` | — | Open read/write handle of the target image. |
+| `start` | `dynamic` | — | Offset where the resource area begins. |
+| `entries` | `dynamic` | — | `[name, bytes]` pairs to write in order. |
+| `directory` | `dynamic` | — | Serialized resource directory. |
+| `footer` | `dynamic` | — | Resource footer with magic, counts and directory CRC. |
+| `tail` | `dynamic` | — | Bytes preserved from the previous content end. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1064)
+
+<a id="function-function-mlc-project-appendresources-function-appendresources-path-entries-mlc-project-ml-565059233"></a>
+### appendResources
+
+```ml
+function appendResources(path, entries)
+```
+
+Store resources ahead of any native module metadata, preserving its footer.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `path` | `dynamic` | — | Image file to extend with the resource area. |
+| `entries` | `dynamic` | — | `[name, bytes]` resource pairs to embed. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1100)
 
 <a id="extern_function-extern-function-mlc-project-createdirectoryw-extern-function-createdirectoryw-path-as-wstr-securityattributes-as-ptr-from-kernel32-dll-returns-bool-mlc-project-ml-1626609254"></a>
 ### CreateDirectoryW
@@ -654,7 +813,7 @@ Creates create directory w.
 | `securityAttributes` | `ptr` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L45)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L47)
 
 <a id="function-function-mlc-project-ensureoutputdirectory-function-ensureoutputdirectory-output-path-mlc-project-ml-196881123"></a>
 ### ensureOutputDirectory
@@ -670,7 +829,7 @@ Create the parent directory required by a configured output path.
 | `output_path` | `dynamic` | — | Value supplied for `output_path`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1059)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1332)
 
 <a id="function-function-mlc-project-expandargs-function-expandargs-args-mlc-project-ml-1114332615"></a>
 ### expandArgs
@@ -686,7 +845,7 @@ Replace --project arguments with validated ordinary compiler arguments.
 | `args` | `dynamic` | — | Command-line or call arguments. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L333)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L449)
 
 <a id="function-function-mlc-project-fingerprint-function-fingerprint-pb-input-path-include-dirs-mlc-project-ml-1921258819"></a>
 ### fingerprint
@@ -704,7 +863,7 @@ Hash the manifest, effective arguments and all broad-root/imported sources. The 
 | `include_dirs` | `dynamic` | — | Value supplied for `include_dirs`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L796)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L970)
 
 <a id="extern_function-extern-function-mlc-project-getfileattributesw-extern-function-getfileattributesw-path-as-wstr-from-kernel32-dll-returns-u32-mlc-project-ml-636884157"></a>
 ### GetFileAttributesW
@@ -720,7 +879,7 @@ Returns get file attributes w.
 | `path` | `wstr` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L42)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L44)
 
 <a id="extern_function-extern-function-mlc-project-getfullpathnamew-extern-function-getfullpathnamew-path-as-wstr-bufferlen-as-u32-buffer-as-buffer-filepart-as-ptr-from-kernel32-dll-returns-u32-mlc-project-ml-1571675165"></a>
 ### GetFullPathNameW
@@ -739,7 +898,7 @@ Returns get full path name w.
 | `filePart` | `ptr` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L39)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L41)
 
 <a id="extern_function-extern-function-mlc-project-movefileexw-extern-function-movefileexw-source-as-wstr-destination-as-wstr-flags-as-u32-from-kernel32-dll-returns-bool-mlc-project-ml-1805939892"></a>
 ### MoveFileExW
@@ -757,7 +916,7 @@ Resolve move file ex w during project and module loading.
 | `flags` | `u32` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L48)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L50)
 
 <a id="constant-constant-mlc-project-project-stat-mode-offset-const-project-stat-mode-offset-24-mlc-project-ml-926470735"></a>
 ### PROJECT_STAT_MODE_OFFSET
@@ -789,7 +948,7 @@ Restore only a checksum-validated artifact from the requested generation.
 | `output_path` | `dynamic` | — | Value supplied for `output_path`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L857)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1130)
 
 <a id="function-function-mlc-project-restoreobjects-function-restoreobjects-pb-digest-mlc-project-ml-1176711488"></a>
 ### restoreObjects
@@ -806,7 +965,7 @@ Return a complete immutable MLO set for this exact project fingerprint. Publicat
 | `digest` | `dynamic` | — | Value supplied for `digest`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L884)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1157)
 
 <a id="function-function-mlc-project-store-function-store-pb-digest-output-path-mlc-project-ml-1878511363"></a>
 ### store
@@ -824,7 +983,7 @@ Updates store.
 | `output_path` | `dynamic` | — | Value supplied for `output_path`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L962)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1235)
 
 <a id="function-function-mlc-project-storeobjects-function-storeobjects-pb-digest-source-dir-mlc-project-ml-833177017"></a>
 ### storeObjects
@@ -842,4 +1001,4 @@ Populate the flat per-fingerprint object directory and publish its state marker 
 | `source_dir` | `dynamic` | — | Value supplied for `source_dir`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1000)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/project.ml#L1273)

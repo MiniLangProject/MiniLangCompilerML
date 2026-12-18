@@ -11,14 +11,20 @@ import std.checksum.crc32c as crc32c
 import std.string as s
 import std.sort as native_sort
 
+/// Build error 1661 carrying the given validation message.
+/// @param message Text stored in the returned error value.
 function _error(message)
   return error(1661, message)
 end function
 
+/// Spell a module record id as the synthetic filename used inside canonical ASTs.
+/// @param id Module record identifier such as f:name or p:package.
 function canonical_filename(id)
   return "<native:" + id + ">"
 end function
 
+/// Format a value as eight lowercase hexadecimal digits.
+/// @param value Integer to render in base 16.
 function _hex32(value)
   digits = "0123456789abcdef"
   result = ""
@@ -30,26 +36,37 @@ function _hex32(value)
   return result
 end function
 
+/// Derive the v1 descriptor getter export name from both checksums of a record id.
+/// @param id Module record identifier whose checksums build the symbol.
 function getter_symbol(id)
   value = bytes(id)
   return "__ml_native_" + _hex32(crc32.compute(value)) + _hex32(crc32c.compute(value)) + "_v1"
 end function
 
+/// Checksum the wire encoding of a value into a CRC32/CRC32C pair, or propagate an encoding error.
+/// @param value Data to encode and checksum.
 function identity(value)
   encoded = try(native_module_wire.encode_data(value))
   if typeof(encoded) == "error" then return encoded end if
   return [crc32.compute(encoded), crc32c.compute(encoded)]
 end function
 
+/// Compare two two-element checksum pairs for equality.
+/// @param left First checksum pair.
+/// @param right Second checksum pair.
 function same_identity(left, right)
   return typeof(left) == "array" and typeof(right) == "array" and len(left) == 2 and len(right) == 2 and left[0] == right[0] and left[1] == right[1]
 end function
 
+/// Accept only integers inside the unsigned 32-bit checksum range.
+/// @param value Candidate checksum value.
 function _valid_crc(value)
   return typeof(value) == "int" and value >= 0 and value <= 0xFFFFFFFF
 end function
 
 /// Operate on portable AST data, so compact arena nodes remain untouched.
+/// @param value Portable AST value to canonicalize.
+/// @param filename Synthetic filename written into _filename fields.
 function _canonical(value, filename)
   if typeof(value) != "array" then return value end if
   // The items array is a payload, not another tagged record. In particular,
@@ -93,6 +110,8 @@ function _canonical(value, filename)
 end function
 
 /// Preserve fixed binding declarations without retaining their initializer.
+/// @param value Declaration expression that may carry a fixed-binding guard.
+/// @param filename Synthetic filename for the placeholder node.
 function _global_placeholder(value, filename)
   placeholder = ["node", "VoidLit", [["_pos", 0], ["_filename", filename]]]
   if typeof(value) != "array" or len(value) != 3 or value[0] != "node" or value[1] != "TypeGuard" then return placeholder end if
@@ -113,6 +132,9 @@ function _global_placeholder(value, filename)
 end function
 
 /// Keep callable contracts/defaults and declarations, never user function bodies.
+/// @param value Portable AST value to strip down to its interface.
+/// @param filename Synthetic filename used for placeholder nodes.
+/// @param declarations Whether declaration initializers become placeholders.
 function _interface(value, filename, declarations = true)
   if typeof(value) != "array" then return value end if
   if len(value) == 2 and value[0] == "array" then
@@ -156,6 +178,8 @@ end function
 
 /// Match Python's parse-time contracts on an independent portable AST copy.
 /// The real native parser applies these later, during language lowering.
+/// @param value Portable AST value to contract-check.
+/// @param in_interface True while traversing an interface body without implementations.
 function _source_contracts(value, in_interface = false)
   if typeof(value) != "array" then return value end if
   // Traverse each array element in its own record context. Interpreting the
@@ -204,6 +228,10 @@ function _source_contracts(value, in_interface = false)
   return result
 end function
 
+/// Project a module program into one canonical declaration record with content checksums.
+/// @param id Module record identifier.
+/// @param package_name Package the record belongs to; empty selects the public package.
+/// @param program Projected AST of the module source.
 function source_record(id, package_name, program)
   projected = try(native_module_ast.project(program))
   if typeof(projected) == "error" then return projected end if
@@ -218,6 +246,9 @@ function source_record(id, package_name, program)
   return [id, public_package, _interface(full, filename), content_id]
 end function
 
+/// Compare two strings by raw byte order, shorter first on ties.
+/// @param left First string.
+/// @param right Second string.
 function _string_less(left, right)
   first = bytes(left)
   second = bytes(right)
@@ -232,14 +263,25 @@ function _string_less(left, right)
   return len(first) < len(second)
 end function
 
+/// Order table entries by comparing only their key fields.
+/// @param left First entry whose key drives the comparison.
+/// @param right Second entry whose key drives the comparison.
 function _entry_less(left, right)
   return _string_less(left[0], right[0])
 end function
 
+/// Sort declaration records by identifier for deterministic output.
+/// @param records Records to order.
 function sorted_records(records)
   return native_sort.sortBy(records, _entry_less)
 end function
 
+/// Checksum the versioned API manifest built from target, entry, records, aliases, and dependencies.
+/// @param target Compilation target name included in the checksum.
+/// @param entry_id Entry record identifier.
+/// @param records Declaration records reduced to id, package, and interface.
+/// @param aliases Import alias pairs.
+/// @param dependencies Native dependency identities.
 function api_identity(target, entry_id, records, aliases, dependencies)
   api_records = array(len(records))
   if len(records) > 0 then
@@ -251,6 +293,10 @@ function api_identity(target, entry_id, records, aliases, dependencies)
   return identity([1, target, entry_id, api_records, aliases, dependencies])
 end function
 
+/// Read one named field from a projected node, falling back when it is absent.
+/// @param node Projected AST node to inspect.
+/// @param name Field key to look for.
+/// @param fallback Value returned when the field is missing.
 function _projected_field(node, name, fallback)
   if typeof(node) != "array" or len(node) != 3 or node[0] != "node" then return fallback end if
   for each pair in node[2]
@@ -259,6 +305,10 @@ function _projected_field(node, name, fallback)
   return fallback
 end function
 
+/// Record every name declared by namespace and type declarations into the known map.
+/// @param value Declaration array to walk.
+/// @param prefix Current namespace prefix.
+/// @param known One-element container holding the fastmap of known names.
 function _declared_names(value, prefix, known)
   if typeof(value) != "array" or len(value) != 2 or value[0] != "array" then return end if
   for each node in value[1]
@@ -278,6 +328,8 @@ end function
 
 /// Preserve globals created only by directives inside opaque function bodies.
 /// Actual probe bindings already implement namespace/package/root resolution.
+/// @param state Compiler state whose API checksum may need refreshing.
+/// @param snapshot Metadata snapshot whose records gain synthetic global declarations.
 function enrich_globals(state, snapshot)
   config = snapshot[0]
   metadata = snapshot[1]
@@ -321,6 +373,8 @@ function enrich_globals(state, snapshot)
 end function
 
 /// Validate the envelope before restoring AST records or following dependencies.
+/// @param metadata Seven-element module envelope to validate.
+/// @param target Expected compilation target name.
 function validate(metadata, target)
   if typeof(metadata) != "array" or len(metadata) != 7 then return _error("Malformed MiniLang native module envelope") end if
   if metadata[0] != "MiniLang-native-module" or metadata[1] != 1 then return _error("Unsupported MiniLang native module schema") end if
@@ -376,6 +430,9 @@ function validate(metadata, target)
 end function
 
 /// Native declarations may contain bindings, but no host-side initialization code.
+/// @param program Declaration array of the native interface.
+/// @param id Module record identifier used for filename checks.
+/// @param package_name Package the interface must declare; void selects the empty package.
 function validate_interface(program, id, package_name)
   if typeof(program) != "array" then return _error("MiniLang native interface is not a declaration array") end if
   filename = canonical_filename(id)
@@ -407,6 +464,9 @@ function validate_interface(program, id, package_name)
 end function
 
 /// Mark executable declarations only; interface requirements have no entry point.
+/// @param program Declaration program to rewrite.
+/// @param prefix Name prefix applied to generated native keys.
+/// @param owner Owner record attached to every marked function.
 function mark_functions(program, prefix, owner)
   for each node in program
     kind = t.ast_kind(node)

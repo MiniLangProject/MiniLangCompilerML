@@ -9,6 +9,7 @@
 ## Symbols
 
 - [`mlc.native_packing._align`](File-mlc-native-packing-ml-215987304.md#function-function-mlc-native-packing-align-function-align-value-alignment-mlc-native-packing-ml-1597715110) — function
+- [`mlc.native_packing._content_end`](File-mlc-native-packing-ml-215987304.md#function-function-mlc-native-packing-content-end-function-content-end-image-mlc-native-packing-ml-1581343495) — function
 - [`mlc.native_packing._elf_rows`](File-mlc-native-packing-ml-215987304.md#function-function-mlc-native-packing-elf-rows-function-elf-rows-image-mlc-native-packing-ml-1930365519) — function
 - [`mlc.native_packing._fnv32`](File-mlc-native-packing-ml-215987304.md#function-function-mlc-native-packing-fnv32-function-fnv32-data-mlc-native-packing-ml-1420346868) — function
 - [`mlc.native_packing._pack_elf`](File-mlc-native-packing-ml-215987304.md#function-function-mlc-native-packing-pack-elf-function-pack-elf-original-mlc-native-packing-ml-55534729) — function

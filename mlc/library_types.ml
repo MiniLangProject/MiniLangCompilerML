@@ -17,6 +17,7 @@ function maximum_arity()
 end function
 
 /// Map native scalar aliases to the types understood by the managed backend.
+/// @param value Type name to map.
 function managed_type(value)
   if typeof(value) != "string" then return value end if
   name = value
@@ -29,6 +30,7 @@ end function
 
 /// Normalize function contracts and expression guards in place.
 /// Native extern signatures and binary-field declarations retain their ABI widths.
+/// @param node AST node, array of nodes or scalar to walk in place.
 function normalize(node)
   global _maximum_arity
   if typeof(node) == "array" then

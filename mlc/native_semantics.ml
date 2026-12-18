@@ -9,10 +9,13 @@ import mlc.data as d
 import mlc.tools as t
 import mlc.minilang_parser as ml
 
+/// Name prefix shared by all generated semantic bridge functions.
 const PREFIX = "__ml_native_semantic_"
+/// Synthetic source filename attributed to generated bridge AST nodes.
 const SOURCE_NAME = "__ml_native_semantics__"
 
 /// Use the same portable UTF-8 symbol spelling as the Python compiler.
+/// @param key Symbol key to encode as lowercase hexadecimal.
 function encoded_key(key)
   raw = bytes(key)
   digits = "0123456789abcdef"
@@ -23,11 +26,15 @@ function encoded_key(key)
   return result
 end function
 
+/// Build the generated bridge function name for one semantic key.
+/// @param key Semantic key behind the bridge.
 function function_name(key)
   return PREFIX + encoded_key(key)
 end function
 
 /// Bridges themselves use the complete local type plan and must not recurse.
+/// @param state Compiler state inspected for module mode and the current function.
+/// @param type_slot_only Restrict activation to type-slot emission without bridge recursion.
 function active(state, type_slot_only = false)
   enabled = try(state.native_module_mode) == true
   if not enabled and typeof(try(state.heap_config)) == "array" then
@@ -40,6 +47,9 @@ function active(state, type_slot_only = false)
   return enabled and try(state.native_semantic_host) != true and not s.startsWith(name, "__ml_lib_") and (type_slot_only or not s.startsWith(name, PREFIX))
 end function
 
+/// Validate an identifier, optionally allowing dot-separated qualified segments.
+/// @param name Candidate identifier text.
+/// @param qualified Whether dots may separate identifier segments.
 function _identifier(name, qualified)
   if typeof(name) != "string" or len(name) == 0 then return false end if
   raw = bytes(name)
@@ -57,6 +67,8 @@ function _identifier(name, qualified)
   return not start
 end function
 
+/// Parse a decimal arity suffix, rejecting empty, non-digit, oversized, or non-canonical text.
+/// @param text Digits to convert into an argument count.
 function _arity(text)
   if typeof(text) != "string" or len(text) == 0 then return -1 end if
   value = 0
@@ -69,6 +81,8 @@ function _arity(text)
   return value
 end function
 
+/// Accept plain identifiers and __ml_hidden qualified member spellings.
+/// @param name Candidate member name.
 function _member_name(name)
   if _identifier(name, false) then return true end if
   if typeof(name) != "string" then return false end if
@@ -77,6 +91,7 @@ function _member_name(name)
 end function
 
 /// Validate data-only metadata before generating a helper declaration.
+/// @param operation Binary operation name to map onto a builtin.
 function binary_builtin(operation)
   if operation == "is" then return "nativeIsBinaryStruct" end if
   if operation == "ptr" then return "nativeBinaryPtr" end if
@@ -85,6 +100,8 @@ function binary_builtin(operation)
   return ""
 end function
 
+/// Split a semantic key into kind, member, and arity, or return error 1662.
+/// @param key Semantic key such as get:field or call:2.
 function describe_key(key)
   if typeof(key) != "string" then return error(1662, "Invalid native semantic key") end if
   parts = s.split(key, ":")
@@ -111,6 +128,9 @@ function describe_key(key)
   return error(1662, "Invalid native semantic key '" + key + "'")
 end function
 
+/// Register a semantic key for bridge generation and return its function label.
+/// @param state Compiler state receiving the request map.
+/// @param key Semantic key to register.
 function request(state, key)
   descriptor = describe_key(key)
   if typeof(descriptor) != "array" then return descriptor end if
@@ -120,11 +140,19 @@ function request(state, key)
   return label
 end function
 
+/// Insert a semantic key into the one-element fastmap container.
+/// @param keys Container holding the key set.
+/// @param key Semantic key to add.
 function _add(keys, key)
   keys[0] = t.fastmap_set(keys[0], key, true)
 end function
 
 /// Collect replacement-compatible keys from every declaration in the type graph.
+/// @param body Declaration nodes to walk.
+/// @param prefix Namespace prefix inherited from enclosing scopes.
+/// @param inherited_file Filename inherited across file switches.
+/// @param packages Container mapping filenames to package prefixes.
+/// @param keys Container collecting the discovered semantic keys.
 function _declarations(body, prefix, inherited_file, packages, keys)
   current_file = inherited_file
   current_prefix = prefix
@@ -194,6 +222,8 @@ function _declarations(body, prefix, inherited_file, packages, keys)
 end function
 
 /// Walk expressions and defaults without depending on compiler-internal fields.
+/// @param node AST node whose subexpressions should be scanned.
+/// @param keys Container collecting the semantic keys used by the node.
 function _uses(node, keys)
   if typeof(node) == "array" then
     for each child in node
@@ -264,6 +294,8 @@ function _uses(node, keys)
 end function
 
 /// Semantic keys are ASCII; compare their bytes consistently across compilers.
+/// @param left First key to compare.
+/// @param right Second key to compare.
 function _key_less(left, right)
   lhs = bytes(left)
   rhs = bytes(right)
@@ -279,6 +311,8 @@ function _key_less(left, right)
 end function
 
 /// Append helpers after language lowering; catalog is [[key, functionName], ...].
+/// @param program Lowered program to extend with bridge functions.
+/// @param requested_keys Explicit keys to generate in addition to the discovered ones.
 function prepare(program, requested_keys = [])
   keys = [t.fastmap_new(64)]
   for each key in requested_keys
@@ -362,6 +396,10 @@ function prepare(program, requested_keys = [])
   return [program + t.arr_chunk_finish(helpers), t.arr_chunk_finish(catalog)]
 end function
 
+/// Find the qualified name of a struct or enum by its local compiler id.
+/// @param state Compiler state holding the type id tables.
+/// @param kind Type kind selecting the struct or enum table.
+/// @param local_id Local numeric type id to resolve.
 function _type_name(state, kind, local_id)
   table = state.struct_ids
   if kind == "enum" then table = state.enum_ids end if
@@ -373,6 +411,10 @@ function _type_name(state, kind, local_id)
 end function
 
 /// The binder writes the host ID directly into this module-owned uint64 slot.
+/// @param state Compiler state receiving the data slot.
+/// @param kind Type kind whose slot is emitted.
+/// @param local_id Local numeric type id stored in the slot.
+/// @param qname Qualified type name; resolved from state when empty.
 function type_slot(state, kind, local_id, qname = "")
   if not active(state, true) or (kind == "struct" and local_id == c.ERROR_STRUCT_ID) then return "" end if
   if qname == "" then qname = _type_name(state, kind, local_id) end if
@@ -387,6 +429,13 @@ function type_slot(state, kind, local_id, qname = "")
   return label
 end function
 
+/// Compare a register against a type id, routing through the shared slot when one exists.
+/// @param state Compiler state receiving the compare instructions.
+/// @param register Register holding the runtime type id.
+/// @param kind Type kind of the compared id.
+/// @param local_id Expected local type id.
+/// @param qname Qualified type name passed to the slot lookup.
+/// @param width Compare width in bits, either 32 or 64.
 function type_cmp(state, register, kind, local_id, qname = "", width = 32)
   label = type_slot(state, kind, local_id, qname)
   if label == "" then
@@ -412,6 +461,13 @@ function type_cmp(state, register, kind, local_id, qname = "", width = 32)
   return state
 end function
 
+/// Store a type id at a memory operand, using the shared slot when one exists.
+/// @param state Compiler state receiving the store instructions.
+/// @param base Base register of the destination operand.
+/// @param offset Byte offset of the destination field.
+/// @param kind Type kind of the stored id.
+/// @param local_id Local numeric type id to store.
+/// @param qname Qualified type name passed to the slot lookup.
 function type_store(state, base, offset, kind, local_id, qname = "")
   label = type_slot(state, kind, local_id, qname)
   if label == "" then
@@ -428,6 +484,11 @@ function type_store(state, base, offset, kind, local_id, qname = "")
   return state
 end function
 
+/// Emit an enum value tag, combining the shared type slot with the variant payload when available.
+/// @param state Compiler state receiving the enum encoding.
+/// @param qname Qualified enum name for the type slot.
+/// @param local_id Local numeric enum id.
+/// @param variant Enum variant payload encoded into the tag.
 function emit_enum(state, qname, local_id, variant)
   label = type_slot(state, "enum", local_id, qname)
   if label == "" then

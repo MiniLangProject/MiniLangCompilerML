@@ -1847,6 +1847,7 @@ end function
 /// @param state Value supplied for `state`.
 /// @param local_name Value supplied for `local_name`.
 /// @param qualified_name Value supplied for `qualified_name`.
+/// @param decl_node Optional AST node of the global declaration, used for diagnostics.
 function declare_function_global(state, local_name, qualified_name, decl_node = void)
   ln = _coerce_name(local_name)
   qn = _coerce_name(qualified_name)

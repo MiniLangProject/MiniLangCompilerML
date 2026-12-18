@@ -212,6 +212,7 @@ end function
 /// Measure the exact metadata payload with the same serializer used by build().
 /// @param imports Value supplied for `imports`.
 /// @param target ELF platform, linux-x64 or minux-x64.
+/// @param runpath Optional DT_RUNPATH string measured for the target platform.
 function dynamic_size_for_target(imports, target, runpath = "")
   if typeof(imports) != "array" or len(imports) <= 0 then return 0 end if
   return len(_dynamic_blob(imports, 0, 0, 0, target, runpath).data)
@@ -232,6 +233,9 @@ end function
 /// @param entry_offset Value supplied for `entry_offset`.
 /// @param imports Value supplied for `imports`.
 /// @param target ELF platform, linux-x64 or minux-x64.
+/// @param runpath Optional DT_RUNPATH string embedded by the dynamic blob.
+/// @param debug_sections Optional [name, bytes] DWARF sections appended after the loadable segments.
+/// @param debug_functions Optional function symbols added to the appended symbol table.
 function build_for_target(text, rdata, data, bss_size, entry_offset, imports, target, runpath = "", debug_sections = [], debug_functions = [])
   dyn_size = dynamic_size_for_target(imports, target, runpath)
   layout = plan_for_target(len(text), len(rdata), len(data), dyn_size, target)
@@ -298,13 +302,17 @@ function build(text, rdata, data, bss_size, entry_offset, imports)
 end function
 
 /// Serialize an ELF64 section header for an ordinary or debug-data section.
-/// @param name_off Offset of the section name within the section-name string table.
+/// @param names Section-name string table searched for the section name.
+/// @param name Section name whose offset is stored in the header.
 /// @param kind ELF section-type value.
 /// @param flags ELF section-flag bitmask.
 /// @param address Virtual address of the section, or zero for non-loadable debug data.
 /// @param offset File offset of the section payload.
 /// @param size Payload size in bytes.
 /// @param alignment Required section alignment in bytes.
+/// @param link Section-header index linked to this section.
+/// @param info Auxiliary section info, such as a hash-table bucket count.
+/// @param entry_size Size of each entry for symbol or dynamic tables.
 /// @internal
 function _debug_section_header(names, name, kind, flags, address, offset, size, alignment = 1, link = 0, info = 0, entry_size = 0)
   return t.u32(s.indexOf(names, name + "\0", 0)) + t.u32(kind) + t.u64(flags) + t.u64(address) +
@@ -313,6 +321,17 @@ function _debug_section_header(names, name, kind, flags, address, offset, size, 
 end function
 
 /// Add DWARF and function symbols after the loadable segments.
+/// @param image Loadable ELF image without a section-header table.
+/// @param layout Section layout produced by plan_for_target.
+/// @param dynamic Serialized dynamic-loader metadata blob.
+/// @param has_dynamic Whether the image carries a PT_DYNAMIC segment.
+/// @param text_size Length of the executable text.
+/// @param rdata_size Length of the read-only data.
+/// @param data_size Length of the initialized writable data.
+/// @param bss_size Length of the zero-initialized storage.
+/// @param sections Extra debug sections as [name, bytes] pairs.
+/// @param functions Function symbols with text offsets and sizes.
+/// @internal
 function _attach_debug(image, layout, dynamic, has_dynamic, text_size, rdata_size, data_size, bss_size, sections, functions)
   names = "\0.text\0.rdata\0.data\0.bss\0"
   count = 5 + len(sections) + 3
@@ -378,6 +397,18 @@ function _attach_debug(image, layout, dynamic, has_dynamic, text_size, rdata_siz
 end function
 
 
+/// Serialize one shared-object section header; the flags decide whether the address equals the file offset.
+/// @param names Section-name string table searched for the section name.
+/// @param name Section name whose offset is stored in the header.
+/// @param kind ELF section-type value.
+/// @param flags ELF section-flag bitmask.
+/// @param off File offset of the section payload.
+/// @param size Payload size in bytes.
+/// @param alignment Required section alignment in bytes.
+/// @param link Section-header index linked to this section.
+/// @param info Auxiliary section info value.
+/// @param entsize Size of each entry for symbol or dynamic tables.
+/// @internal
 function _shared_section(names, name, kind, flags, off, size, alignment, link, info, entsize)
   addr = 0
   if flags != 0 then addr = off end if
@@ -570,6 +601,7 @@ end function
 /// @param imports Dynamic imports using initialized-data pointer slots.
 /// @param relative_count Number of absolute pointers in initialized data.
 /// @param init_offset Optional no-argument native initializer, or -1.
+/// @param runpath Optional DT_RUNPATH string included in the measured metadata.
 function shared_dynamic_size(name, exports, imports, relative_count, init_offset = -1, runpath = "")
   if relative_count < 0 then return error(1, "negative ELF relative relocation count") end if
   result = _shared_dynamic_blob(name, exports, imports, [], 0, 0, 0, init_offset, runpath)
@@ -591,6 +623,7 @@ end function
 /// @param imports Native imports with initialized-data slot offsets.
 /// @param relative_relocations Pairs of pointer RVA and target RVA.
 /// @param init_offset Optional native initializer offset, or -1.
+/// @param runpath Optional DT_RUNPATH string recorded in the dynamic section.
 function build_runtime_shared_elf64(text, rdata, data, bss_size, name, exports, imports, relative_relocations, init_offset = -1, runpath = "")
   dyn_size = shared_dynamic_size(name, exports, imports, len(relative_relocations), init_offset, runpath)
   if dyn_size is error then return dyn_size end if

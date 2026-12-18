@@ -317,6 +317,23 @@ Copies a validated range from a live native blob into managed bytes. Returns: Th
 
 Source: `std/memory.ml:389`
 
+<a id="function-function-std-memory-readnative-function-readnative-address-count-std-memory-ml-96207989"></a>
+### readNative
+
+```ml
+function readNative(address, count)
+```
+
+Copy a native byte range into newly allocated MiniLang bytes. The result never aliases the native region; invalid arguments yield `error(1604, ...)` instead of a partial copy.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `address` | `dynamic` | — | Native source address. |
+| `count` | `dynamic` | — | Byte count to read. |
+
+
+Source: `std/memory.ml:1442`
+
 <a id="function-function-std-memory-remove-synchronized-function-remove-space-name-std-memory-ml-1263367389"></a>
 ### remove
 
@@ -395,3 +412,19 @@ const SNAPSHOT_CHUNK_BYTES = 1048576
 Source: `std/memory.ml:14`
 
 - [std.memory.Space](Type-std-memory-space-607530231.md) — struct
+<a id="function-function-std-memory-writenative-function-writenative-address-value-std-memory-ml-1379750175"></a>
+### writeNative
+
+```ml
+function writeNative(address, value)
+```
+
+Copy MiniLang bytes into a native region. Returns the number of bytes written; invalid arguments yield `error(1604, ...)` before any native write.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `address` | `dynamic` | — | Native destination address. |
+| `value` | `dynamic` | — | Bytes to write. |
+
+
+Source: `std/memory.ml:1464`

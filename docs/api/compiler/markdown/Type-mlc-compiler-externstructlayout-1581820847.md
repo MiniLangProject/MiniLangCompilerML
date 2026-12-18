@@ -12,7 +12,7 @@ struct ExternStructLayout
 Represents extern struct layout.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L5813)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L6153)
 
 ## Members
 
@@ -26,7 +26,7 @@ align
 Align associated with `ExternStructLayout`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L5825)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L6165)
 
 <a id="field-field-mlc-compiler-externstructlayout-fields-fields-mlc-compiler-ml-1793626140"></a>
 ### fields
@@ -38,7 +38,7 @@ fields
 Fields associated with `ExternStructLayout`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L5817)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L6157)
 
 <a id="field-field-mlc-compiler-externstructlayout-is-binary-is-binary-mlc-compiler-ml-755085114"></a>
 ### is_binary
@@ -48,7 +48,7 @@ is_binary
 ```
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L5826)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L6166)
 
 <a id="field-field-mlc-compiler-externstructlayout-offsets-offsets-mlc-compiler-ml-748432026"></a>
 ### offsets
@@ -60,7 +60,7 @@ offsets
 Offsets associated with `ExternStructLayout`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L5821)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L6161)
 
 <a id="field-field-mlc-compiler-externstructlayout-qname-qname-mlc-compiler-ml-666692986"></a>
 ### qname
@@ -72,7 +72,7 @@ qname
 Qname associated with `ExternStructLayout`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L5815)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L6155)
 
 <a id="field-field-mlc-compiler-externstructlayout-size-size-mlc-compiler-ml-1592132696"></a>
 ### size
@@ -84,7 +84,7 @@ size
 Current logical size of `ExternStructLayout`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L5823)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L6163)
 
 <a id="field-field-mlc-compiler-externstructlayout-types-types-mlc-compiler-ml-1288485026"></a>
 ### types
@@ -96,4 +96,4 @@ types
 Types associated with `ExternStructLayout`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L5819)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L6159)

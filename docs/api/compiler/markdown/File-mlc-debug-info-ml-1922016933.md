@@ -11,6 +11,7 @@ Reachable from entry: **yes**
 ## Imports
 
 - `mlc/tools.ml` as `t` → [mlc/tools.ml](File-mlc-tools-ml-988451276.md)
+- `std/path.ml` as `path` → `std/path.ml` — external dependency
 - `std/string.ml` as `s` → `std/string.ml` — external dependency
 
 ## Declarations
@@ -25,7 +26,7 @@ function _abbrev_section()
 Encode the compilation-unit and subprogram abbreviation declarations.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L176)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L177)
 
 <a id="function-function-mlc-debug-info-cstring-function-cstring-value-mlc-debug-info-ml-911680673"></a>
 ### _cstring
@@ -41,7 +42,7 @@ Encode a string followed by its terminating zero byte.
 | `value` | `dynamic` | — | String stored in a DWARF record. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L56)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L57)
 
 <a id="function-function-mlc-debug-info-files-function-files-rows-functions-mlc-debug-info-ml-1664058540"></a>
 ### _files
@@ -58,7 +59,7 @@ Collect source filenames and their one-based DWARF file identifiers.
 | `functions` | `dynamic` | — | Resolved function-range records. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L111)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L112)
 
 <a id="function-function-mlc-debug-info-frame-section-function-frame-section-functions-text-address-mlc-debug-info-ml-1379849837"></a>
 ### _frame_section
@@ -67,15 +68,15 @@ Collect source filenames and their one-based DWARF file identifiers.
 function _frame_section(functions, text_address)
 ```
 
-Encode call-frame information from recorded function prologues and frame sizes.
+Build the .debug_frame section: one CIE plus an FDE for every function range.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `functions` | `dynamic` | — | Function-range records with prologue offsets and frame sizes. |
+| `functions` | `dynamic` | — | Resolved function ranges with prologue ends and frame sizes. |
 | `text_address` | `dynamic` | — | Virtual address of the first emitted code byte. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L216)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L220)
 
 <a id="function-function-mlc-debug-info-info-section-function-info-section-rows-functions-files-file-ids-text-address-sequence-end-mlc-debug-info-ml-307902137"></a>
 ### _info_section
@@ -96,7 +97,7 @@ Build the compilation unit and its function-range entries.
 | `sequence_end` | `dynamic` | — | Code offset at which the compilation unit ends. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L194)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L195)
 
 <a id="function-function-mlc-debug-info-line-section-function-line-section-rows-files-file-ids-text-address-sequence-end-mlc-debug-info-ml-1276167876"></a>
 ### _line_section
@@ -116,7 +117,7 @@ Build the DWARF v2 line program for the recorded source locations.
 | `sequence_end` | `dynamic` | — | Code offset at which the line sequence ends. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L140)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L141)
 
 <a id="function-function-mlc-debug-info-sleb-function-sleb-value-mlc-debug-info-ml-217872595"></a>
 ### _sleb
@@ -132,7 +133,7 @@ Encode a signed integer as signed LEB128.
 | `value` | `dynamic` | — | Signed integer to encode. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L40)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L41)
 
 <a id="function-function-mlc-debug-info-uleb-function-uleb-value-mlc-debug-info-ml-1849283543"></a>
 ### _uleb
@@ -141,14 +142,14 @@ Encode a signed integer as signed LEB128.
 function _uleb(value)
 ```
 
-Encode a nonnegative integer as unsigned LEB128.
+Encode an unsigned integer as unsigned LEB128 bytes.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `value` | `dynamic` | — | Nonnegative integer to encode. |
+| `value` | `dynamic` | — | Unsigned integer to encode. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L25)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L26)
 
 <a id="function-function-mlc-debug-info-unit-function-unit-data-mlc-debug-info-ml-283175374"></a>
 ### _unit
@@ -164,13 +165,13 @@ Prefix a DWARF unit payload with its 32-bit byte length.
 | `data` | `dynamic` | — | Unit payload without the length prefix. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L63)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L64)
 
-<a id="function-function-mlc-debug-info-build-function-build-asm-text-address-mlc-debug-info-ml-613410323"></a>
+<a id="function-function-mlc-debug-info-build-function-build-asm-text-address-records-void-mlc-debug-info-ml-322662444"></a>
 ### build
 
 ```ml
-function build(asm, text_address)
+function build(asm, text_address, records = void)
 ```
 
 Return section pairs: [[name, bytes], ...].
@@ -179,9 +180,10 @@ Return section pairs: [[name, bytes], ...].
 | --- | --- | --- | --- |
 | `asm` | `dynamic` | — | Assembler with finalized labels and debug metadata. |
 | `text_address` | `dynamic` | — | Virtual address corresponding to code offset zero. |
+| `records` | `dynamic` | <code>void</code> | Pre-resolved records from collect_records, or void to resolve them from asm. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L242)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L247)
 
 <a id="function-function-mlc-debug-info-collect-records-function-collect-records-asm-mlc-debug-info-ml-1524474633"></a>
 ### collect_records
@@ -200,4 +202,4 @@ Invalid ranges and repeated source-line offsets are omitted.
 | `asm` | `dynamic` | — | Assembler with finalized label positions and collected debug metadata. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L75)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/debug_info.ml#L76)

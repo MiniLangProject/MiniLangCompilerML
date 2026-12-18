@@ -1,3 +1,4 @@
+// Copyright 2026 Nils Kopal. Licensed under the Apache License, Version 2.0.
 // Managed ABI trampolines and application-side DLL/SO attachment.
 package mlc.native_link
 import std.string as s
@@ -11,6 +12,10 @@ import mlc.codegen.codegen_expr as native_link_expr
 
 const HOST_TABLE = "ml_native_host_symbols"
 
+/// Initialize the per-compilation native import tables, merge the canonical file map into the module config and reserve one descriptor label per imported symbol.
+/// @param state Compiler state receiving the native import tables and data-section labels.
+/// @param imports Parsed native import declarations from the frontend.
+/// @param canonical_file_map Existing canonical file map merged into the module config.
 function prepare(state, imports, canonical_file_map)
   state.native_imports = imports
   state.native_function_bindings = t.fastmap_new(64)
@@ -53,6 +58,9 @@ function prepare(state, imports, canonical_file_map)
   return state
 end function
 
+/// Return the 8-byte pointer slot that caches the resolved address of one native function binding, creating it on first use.
+/// @param state Compiler state holding the binding cache and the data section.
+/// @param fn Native function AST whose `_ml_native_key` and `_ml_native_owner` identify the binding.
 function binding_slot(state, fn)
   key = fn._ml_native_key
   owner = fn._ml_native_owner
@@ -67,6 +75,8 @@ function binding_slot(state, fn)
   return label
 end function
 
+/// Reserve binding slots for every user function so emission can reference them without new allocations.
+/// @param state Compiler state whose user functions are scanned for native keys.
 function plan(state)
   for each pair in state.user_functions
     binding_slot(state, pair[1])
@@ -74,6 +84,10 @@ function plan(state)
   return state
 end function
 
+/// Emit one 16-byte-aligned indirect jump through the function's binding slot, forming its trampoline.
+/// @param state Compiler state receiving the trampoline instructions.
+/// @param fn Native function AST used to look up the binding slot.
+/// @param code_name Emitted symbol name used for the `fn_user_` mark.
 function emit_function(state, fn, code_name)
   slot = binding_slot(state, fn)
   if slot == "" then return state end if
@@ -85,6 +99,8 @@ function emit_function(state, fn, code_name)
   return state
 end function
 
+/// Emit the startup sequence that resolves every native import, fills the binding slots and attaches each host library.
+/// @param state Compiler state holding sorted bindings, descriptor labels and the asm buffer.
 function emit_startup(state)
   if len(state.native_imports) == 0 then return state end if
   state.label_id = state.label_id + 1
@@ -132,6 +148,8 @@ function emit_startup(state)
   return state
 end function
 
+/// Emit the host symbol table listing managed functions plus loaded module identities, then the shared host helpers.
+/// @param state Compiler state holding user functions, imported libraries and the emitted assembly.
 function finalize(state)
   if len(state.native_imports) == 0 then return state end if
   records = t.fastmap_new(256)

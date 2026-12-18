@@ -17,6 +17,9 @@ import mlc.codegen.codegen_memory as memory
 // error status +40, TLS changed +48, nonblocking request +56.
 const FRAME_SIZE = 64
 
+/// Append a value to a slot list only when the list does not contain it yet.
+/// @param values Existing vector or array of names.
+/// @param value Name to add when it is still missing.
 function _append_unique(values, value)
   if t.arr_vec_is(values) then
     count = t.arr_vec_count(values)
@@ -34,6 +37,7 @@ function _append_unique(values, value)
 end function
 
 /// Materialize native entrance state and the persistent initialization root.
+/// @param state Codegen state receiving thread data, data labels and helper registrations.
 function prepare(state)
   state.native_threads_possible = true
   state = threads.ensure_thread_data(state)
@@ -56,6 +60,9 @@ function prepare(state)
   return state
 end function
 
+/// Save caller-saved registers and reserve the wrapper's local stack area.
+/// @param state Codegen state receiving the instructions.
+/// @param local_size Stack bytes to reserve below the saved registers.
 function _prologue(state, local_size)
   for each reg in ["r12", "r13", "r14", "r15", "rdi", "rsi"]
     state.asm = a.push_reg(state.asm, reg)
@@ -65,6 +72,9 @@ function _prologue(state, local_size)
   return state
 end function
 
+/// Release the prologue's stack area, restore its registers and return from the wrapper.
+/// @param state Codegen state receiving the instructions.
+/// @param local_size Stack bytes previously reserved by `_prologue`.
 function _epilogue(state, local_size)
   state.asm = a.add_rsp_imm8(state.asm, local_size)
   for each reg in ["rsi", "rdi", "r15", "r14", "r13", "r12"]
@@ -74,12 +84,18 @@ function _epilogue(state, local_size)
   return state
 end function
 
+/// Enter or leave the GC coordination critical section through its imported API.
+/// @param state Codegen state receiving the call instructions.
+/// @param operation "Enter" or "Leave" selecting the critical-section API.
 function _coord(state, operation)
   state.asm = a.lea_r64_rip(state.asm, "rcx", "gc_coord_monitor")
   state.asm = a.call_rip_qword(state.asm, (("iat_" + operation) + "CriticalSection"))
   return state
 end function
 
+/// Write the saved thread-local value back after a nested native call.
+/// @param state Codegen state receiving the instructions.
+/// @param windows True to restore through the GS register, false via the set_threadarea syscall.
 function _restore_tls(state, windows)
   if windows then
     state.asm = a.mov_r64_membase_disp(state.asm, "rax", "r12", 0)
@@ -93,6 +109,8 @@ function _restore_tls(state, windows)
   return state
 end function
 
+/// Emit the ml_library_enter and ml_library_try_enter helpers that install a managed context for a native call.
+/// @param state Codegen state receiving the helper instructions.
 function emit_enter(state)
   windows = state.target == "windows-x64"
   state.asm = a.mark(state.asm, "ml_library_enter")
@@ -328,6 +346,8 @@ function emit_enter(state)
   return state
 end function
 
+/// Emit the ml_library_leave helper that restores GC state, TLS and the entrance lock after a native call.
+/// @param state Codegen state receiving the helper instructions.
 function emit_leave(state)
   windows = state.target == "windows-x64"
   state.asm = a.mark(state.asm, "ml_library_leave")
@@ -356,6 +376,8 @@ function emit_leave(state)
   return state
 end function
 
+/// Emit ml_library_shutdown_prepare, which validates quiescence before committing the closed state.
+/// @param state Codegen state receiving the helper instructions.
 function _emit_shutdown_prepare(state)
   state.asm = a.mark(state.asm, "ml_library_shutdown_prepare")
   state = _prologue(state, 40)
@@ -437,6 +459,8 @@ function _emit_shutdown_prepare(state)
   return state
 end function
 
+/// Emit ml_library_shutdown_finish, which frees heap and mark-bit mappings and clears the runtime globals.
+/// @param state Codegen state receiving the helper instructions.
 function _emit_shutdown_finish(state)
   windows = state.target == "windows-x64"
   state.asm = a.mark(state.asm, "ml_library_shutdown_finish")
@@ -497,6 +521,9 @@ function _emit_shutdown_finish(state)
   return state
 end function
 
+/// Emit the ml_library_status and ml_library_shutdown exports plus the shutdown prepare and finish helpers.
+/// @param state Codegen state receiving the lifecycle instructions.
+/// @param live_slot_label Label of the global slot tracking live library values.
 function emit_lifecycle(state, live_slot_label)
   start = a.pos(state.asm)
   state.asm = a.mark(state.asm, "ml_library_status")
@@ -576,6 +603,7 @@ function emit_lifecycle(state, live_slot_label)
 end function
 
 /// Emit enter/leave once; ENTER failure already restores TLS and its lock.
+/// @param state Codegen state receiving the entrance helpers.
 function emit_helpers(state)
   state = prepare(state)
   for each label in a.get_labels(state.asm)

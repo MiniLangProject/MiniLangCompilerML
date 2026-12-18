@@ -253,6 +253,9 @@ function add_section(pe, name, data, characteristics)
 end function
 
 // VERSIONINFO strings always use little-endian UTF-16, even for cross-builds.
+/// Encode text as little-endian UTF-16 with a terminating zero code unit.
+/// @param text ASCII or UTF-8 source string.
+/// @internal
 function _utf16z(text)
   raw = bytes(text)
   buffer = bytes((len(raw) + 1) * 2, 0)
@@ -304,6 +307,12 @@ function _utf16z(text)
   return result
 end function
 
+/// Build one VERSIONINFO resource block with a UTF-16 key and 4-byte aligned body.
+/// @param name Block key, such as a string-file entry name.
+/// @param kind Resource data type: 0 for binary values, 1 for strings.
+/// @param value Block payload bytes.
+/// @param children Nested blocks appended after the payload.
+/// @internal
 function _version_block(name, kind, value, children)
   key = _utf16z(name)
   body = key + bytes(t.align_up(6 + len(key), 4) - 6 - len(key), 0) + value
@@ -315,6 +324,9 @@ function _version_block(name, kind, value, children)
   return t.u16(6 + len(body)) + t.u16(value_length) + t.u16(kind) + body
 end function
 
+/// Split a dotted version string into up to four 16-bit components.
+/// @param version Dotted decimal version such as "1.2.3"; an empty string yields all zeros.
+/// @internal
 function _version_parts(version)
   parts = [0, 0, 0, 0]
   if version == "" then return parts end if
@@ -340,6 +352,8 @@ const VERSION_RESOURCE_DATA_ENTRY = 72
 const VERSION_RESOURCE_PAYLOAD = VERSION_RESOURCE_DATA_ENTRY + 16
 
 /// Add a read-only resource section before laying out the image.
+/// @param pe PE image under construction.
+/// @param metadata Version fields as [key, value] pairs; empty leaves the image unchanged.
 function add_version_resource(pe, metadata)
   if len(metadata) == 0 then return pe end if
   strings = []

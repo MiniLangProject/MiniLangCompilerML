@@ -555,6 +555,10 @@ function _ensure_byte_search_table(state)
   return state
 end function
 
+/// Emit the cache-line-aligned header that starts a byte scan loop.
+/// @param state Code generation state whose assembly stream receives the header.
+/// @param target Label marking the first loop iteration.
+/// @internal
 function _emit_byte_scan_loop_header(state, target)
   // Skip longer padding with a five-byte forward jump. Shorter padding
   // falls through, so removing a jump-to-next cannot undo alignment.
@@ -745,6 +749,13 @@ function emit_find_byte_reverse_function(state)
   return state
 end function
 
+/// Address one needle byte and zero-extend it into the comparison register.
+/// @param state Code generation state whose assembly stream receives the load.
+/// @param reg 64-bit register holding the offset into the needle.
+/// @param byte_reg Destination register receiving the zero-extended byte.
+/// @param base Register holding the needle origin address.
+/// @param reverse Negate the offset for backward searches.
+/// @internal
 function _emit_search_byte(state, reg, byte_reg, base, reverse)
   if reverse then
     state.asm = a.neg_r64(state.asm, reg)
@@ -754,6 +765,11 @@ function _emit_search_byte(state, reg, byte_reg, base, reverse)
   return state
 end function
 
+/// Emit the maximal-suffix preprocessing that seeds the two-way search factorization.
+/// @param state Code generation state whose assembly stream receives the loop.
+/// @param reverse Scan the needle from its end instead of its start.
+/// @param opposite_order Invert the candidate comparison for reversed scans.
+/// @internal
 function _emit_maximal_suffix(state, reverse, opposite_order)
   lid = state.label_id
   state.label_id = state.label_id + 1
@@ -810,6 +826,12 @@ function _emit_maximal_suffix(state, reverse, opposite_order)
   return state
 end function
 
+/// Emit the two-way verification loop that confirms candidates of the string search.
+/// @param state Code generation state whose assembly stream receives the loop.
+/// @param reverse Translate the found offset back for reversed searches.
+/// @param l_miss Label jumped to when no occurrence exists.
+/// @param l_return Label jumped to with the match offset in eax.
+/// @internal
 function _emit_two_way_search(state, reverse, l_miss, l_return)
   lid = state.label_id
   state.label_id = state.label_id + 1
@@ -960,6 +982,9 @@ function _emit_two_way_search(state, reverse, l_miss, l_return)
   return state
 end function
 
+/// Store the comparison budget that bounds full compares inside the search loop.
+/// @param state Code generation state whose assembly stream receives the computation.
+/// @internal
 function _emit_search_budget(state)
   lid = state.label_id
   state.label_id = state.label_id + 1

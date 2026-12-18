@@ -271,7 +271,7 @@ Reports whether application code references diagnostic counters.
 | `state` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3155)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3192)
 
 <a id="constant-constant-mlc-codegen-codegen-memory-alloc-min-split-const-alloc-min-split-32-mlc-codegen-codegen-memory-ml-1661056987"></a>
 ### ALLOC_MIN_SPLIT
@@ -299,7 +299,7 @@ Emit cg memory init in the managed-memory runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3533)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3570)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-alloc-function-function-emit-alloc-function-state-mlc-codegen-codegen-memory-ml-1374636448"></a>
 ### emit_alloc_function
@@ -331,7 +331,7 @@ Emit emit decref function in the managed-memory runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2889)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2926)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-gc-clear-root-slots-function-emit-gc-clear-root-slots-state-root-base-root-top-mlc-codegen-codegen-memory-ml-1049458376"></a>
 ### emit_gc_clear_root_slots
@@ -431,7 +431,7 @@ Begin an optional lock-profile interval with a private collector timestamp.
 | `label` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2956)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2993)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-gc-lock-profile-clock-function-function-emit-gc-lock-profile-clock-function-state-mlc-codegen-codegen-memory-ml-586761564"></a>
 ### emit_gc_lock_profile_clock_function
@@ -447,7 +447,7 @@ Return a QPC tick without managed allocation, using the Win64 ABI.
 | `state` | `dynamic` | — | Native runtime emitter state. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2990)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3027)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-gc-lock-profile-finish-function-emit-gc-lock-profile-finish-state-label-category-mlc-codegen-codegen-memory-ml-917018622"></a>
 ### emit_gc_lock_profile_finish
@@ -465,7 +465,7 @@ Finish an optional interval while the collector owns its category.
 | `category` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2966)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3003)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-gc-lock-profile-record-function-function-emit-gc-lock-profile-record-function-state-mlc-codegen-codegen-memory-ml-531139764"></a>
 ### emit_gc_lock_profile_record_function
@@ -481,7 +481,7 @@ Record count, total, maximum, maximum timestamp and 2 ms outliers. RCX=category,
 | `state` | `dynamic` | — | Native runtime emitter state. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3012)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3049)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-gc-lock-stat-function-function-emit-gc-lock-stat-function-state-mlc-codegen-codegen-memory-ml-1559404724"></a>
 ### emit_gc_lock_stat_function
@@ -497,7 +497,7 @@ Read a lock-profile scalar independently of gc_stat().
 | `state` | `dynamic` | — | Native runtime emitter state. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3063)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3100)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-gc-pause-clock-function-emit-gc-pause-clock-state-prefix-mlc-codegen-codegen-memory-ml-666234196"></a>
 ### emit_gc_pause_clock
@@ -616,7 +616,7 @@ Read one diagnostic counter without allocation; invalid indices return void.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3118)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3155)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-gc-write-barrier-function-emit-gc-write-barrier-state-base-displacement-mlc-codegen-codegen-memory-ml-1801355582"></a>
 ### emit_gc_write_barrier
@@ -685,7 +685,7 @@ Emit emit heap bytes committed function in the managed-memory runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3199)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3236)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-heap-bytes-reserved-function-function-emit-heap-bytes-reserved-function-state-mlc-codegen-codegen-memory-ml-1925633220"></a>
 ### emit_heap_bytes_reserved_function
@@ -701,7 +701,7 @@ Emit emit heap bytes reserved function in the managed-memory runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3228)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3265)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-heap-bytes-used-function-function-emit-heap-bytes-used-function-state-mlc-codegen-codegen-memory-ml-216011958"></a>
 ### emit_heap_bytes_used_function
@@ -717,7 +717,7 @@ Return the heap frontier offset, not reachable/live object bytes.
 | `state` | `dynamic` | — | Native runtime emitter state. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3170)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3207)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-heap-count-function-function-emit-heap-count-function-state-mlc-codegen-codegen-memory-ml-2002706044"></a>
 ### emit_heap_count_function
@@ -733,7 +733,7 @@ Emit emit heap count function in the managed-memory runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2897)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2934)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-heap-free-blocks-function-function-emit-heap-free-blocks-function-state-mlc-codegen-codegen-memory-ml-439642176"></a>
 ### emit_heap_free_blocks_function
@@ -749,7 +749,7 @@ Emit emit heap free blocks function in the managed-memory runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3257)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3294)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-heap-free-bytes-function-function-emit-heap-free-bytes-function-state-mlc-codegen-codegen-memory-ml-1853574576"></a>
 ### emit_heap_free_bytes_function
@@ -765,7 +765,7 @@ Emit emit heap free bytes function in the managed-memory runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3328)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3365)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-heap-grow-function-function-emit-heap-grow-function-state-mlc-codegen-codegen-memory-ml-759712978"></a>
 ### emit_heap_grow_function
@@ -781,7 +781,7 @@ Emit emit heap grow function in the managed-memory runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3401)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L3438)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-heap-init-function-emit-heap-init-state-heap-size-mlc-codegen-codegen-memory-ml-438456146"></a>
 ### emit_heap_init
@@ -814,7 +814,7 @@ Emit emit incref function in the managed-memory runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2881)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_memory.ml#L2918)
 
 <a id="function-function-mlc-codegen-codegen-memory-emit-runtime-alignment-function-emit-runtime-alignment-state-mlc-codegen-codegen-memory-ml-540777084"></a>
 ### emit_runtime_alignment

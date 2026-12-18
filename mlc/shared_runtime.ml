@@ -1,3 +1,4 @@
+// Copyright 2026 Nils Kopal. Licensed under the Apache License, Version 2.0.
 // Shared runtime descriptor v1 and allocation-free address-slot binding.
 package mlc.shared_runtime
 import mlc.asm as a
@@ -5,33 +6,57 @@ import mlc.data as d
 import mlc.tools as t
 import std.sort as native_runtime_sort
 
+/// Configuration describing the descriptor identity of one native module.
 struct ModuleConfig
+  /// Export name of the module's descriptor getter function.
   get_symbol,
+  /// CRC32 checksum of the module's public API identity.
   api_crc32,
+  /// CRC32C checksum of the module's public API identity.
   api_crc32c,
+  /// Map from source file paths to their canonical native filenames.
   canonical_file_map,
+  /// Identifier of the module's entry record.
   module_id,
+  /// Native dependency identities with their ABI checksums.
   dependencies,
 end struct
 
+/// Magic word written at the start of the 96-byte native module descriptor.
 const MAGIC = 0x4D4C4E41544956
+/// Descriptor format version accepted by the host binder.
 const VERSION = 1
+/// Label of the module's fixed-layout descriptor record.
 const DESCRIPTOR = "ml_native_descriptor"
+/// Label of the pointer to the host runtime currently attached to this module.
 const ATTACHED = "ml_native_attached_host"
+/// Head of the chain through which modules publish GC root blocks.
 const ROOTS_HEAD = "ml_native_roots_head"
+/// Host helper that resolves a symbol key inside a symbol table.
 const LOOKUP_LABEL = "ml_native_lookup_symbol"
+/// Host helper that validates a descriptor and binds it to a host runtime.
 const BIND_LABEL = "ml_native_bind_descriptor"
+/// Label of the generated one-time module initializer entry.
 const INIT_LABEL = "ml_native_initialize"
+/// First type ID reserved for dynamically bound modules.
 const DYNAMIC_TYPE_FIRST = 0x40000000
+/// Exclusive upper bound of the dynamic type ID range.
 const DYNAMIC_TYPE_LIMIT = 0x60000000
+/// Head of the chain describing dynamically registered modules.
 const DYNAMIC_HEAD = "ml_native_dynamic_head"
+/// Label of the dispatch record exported for dynamic bindings.
 const DYNAMIC_RECORD = "ml_native_dynamic_record"
+/// Host helper that resolves a type ID inside a dynamic module range.
 const DYNAMIC_LOOKUP = "ml_native_lookup_dynamic"
 
+/// List every runtime helper entry name that a shared module may bind to.
 function runtime_helpers()
   return ["fn_add_array", "fn_add_bytes", "fn_add_string", "fn_alloc", "fn_box_float", "fn_build_args", "fn_builtin_copyArray", "fn_builtin_copyBytes", "fn_builtin_copyStringBytes", "fn_builtin_fillBytes", "fn_builtin_gc_collect", "fn_builtin_gc_collect_async", "fn_builtin_gc_frame_step", "fn_builtin_gc_set_limit", "fn_builtin_input", "fn_builtin_len", "fn_bytes_alloc", "fn_bytes_compare", "fn_bytes_constant_time_eq", "fn_bytes_endswith", "fn_bytes_eq", "fn_bytes_hash", "fn_bytes_indexof", "fn_bytes_lastindexof", "fn_bytes_startswith", "fn_callStats", "fn_copy_bytes", "fn_cpu_init", "fn_crc32_update_raw", "fn_crc32c_update_raw", "fn_decode", "fn_decode16Z", "fn_decodeZ", "fn_decode_slice", "fn_decref", "fn_fill_bytes", "fn_fill_qwords", "fn_find_byte_forward", "fn_find_byte_reverse", "fn_fromHex", "fn_gc_coalesce_end", "fn_gc_collect", "fn_gc_concurrent_cycle", "fn_gc_concurrent_request", "fn_gc_concurrent_worker", "fn_gc_frame_gate", "fn_gc_free_flatten", "fn_gc_free_index_update", "fn_gc_free_merge", "fn_gc_free_push", "fn_gc_free_stats", "fn_gc_free_take", "fn_gc_lock_profile_clock", "fn_gc_lock_profile_record", "fn_gc_lock_stat", "fn_gc_managed_exit", "fn_gc_native_enter", "fn_gc_native_leave", "fn_gc_reuse_end", "fn_gc_reuse_publish", "fn_gc_reuse_snapshot", "fn_gc_safepoint", "fn_gc_satb_pop", "fn_gc_satb_record", "fn_gc_stage_flush", "fn_gc_stage_push", "fn_gc_stat", "fn_gc_world_resume", "fn_gc_world_stop", "fn_heap_bytes_committed", "fn_heap_bytes_reserved", "fn_heap_bytes_used", "fn_heap_count", "fn_heap_enter", "fn_heap_free_blocks", "fn_heap_free_bytes", "fn_heap_grow", "fn_heap_leave", "fn_hex", "fn_incref", "fn_init_argvw", "fn_input", "fn_int_to_dec", "fn_make_error_const", "fn_mem_eq_bytes", "fn_mem_indexof", "fn_mem_lastindexof", "fn_move_bytes", "fn_native_crc32", "fn_native_crc32c", "fn_runtime_cpu_active_features", "fn_runtime_cpu_features", "fn_runtime_cpu_set_mask", "fn_scan_byte2_bytes", "fn_scan_nul_bytes", "fn_scan_nul_wchars", "fn_slice", "fn_str_eq", "fn_string_endswith", "fn_string_eq_ignore_case_ascii", "fn_string_hash", "fn_string_indexof", "fn_string_is_blank_ascii", "fn_string_join", "fn_string_lastindexof", "fn_string_ltrim_ascii", "fn_string_repeat", "fn_string_reverse", "fn_string_rtrim_ascii", "fn_string_slice", "fn_string_startswith", "fn_string_to_lower_ascii", "fn_string_to_upper_ascii", "fn_string_trim_ascii", "fn_strlen", "fn_sync_enter", "fn_sync_leave", "fn_thread_alive", "fn_thread_alloc", "fn_thread_close", "fn_thread_current_logical_id", "fn_thread_entry", "fn_thread_id", "fn_thread_join", "fn_thread_logical_id", "fn_thread_new", "fn_thread_result", "fn_thread_set_logical_id", "fn_thread_start", "fn_thread_status", "fn_thread_stop", "fn_thread_stop_requested", "fn_toFloat", "fn_toNumber", "fn_typeName", "fn_typed_array_element", "fn_typeof", "fn_unhandled_error_exit", "fn_val_eq", "fn_value_to_string"]
 end function
 
+/// Read one boolean heap configuration option from the compilation state.
+/// @param state Compiler state holding the heap configuration array.
+/// @param name Option name to look for.
 function _heap_flag(state, name)
   if typeof(state.heap_config) != "array" then return false end if
   for each item in state.heap_config
@@ -40,6 +65,8 @@ function _heap_flag(state, name)
   return false
 end function
 
+/// Encode the concurrent-GC and lock-profiling heap flags into the descriptor configuration word.
+/// @param state Compiler state whose heap configuration is encoded.
 function config_bits(state)
   result = 0
   if _heap_flag(state, "gc_concurrent") then result = result | 1 end if
@@ -47,19 +74,29 @@ function config_bits(state)
   return result
 end function
 
+/// Test whether a string begins with a given prefix.
+/// @param text String to inspect.
+/// @param prefix Required leading substring.
 function _starts(text, prefix)
   if len(text) < len(prefix) then return false end if
   return stringSlice(text, 0, len(prefix)) == prefix
 end function
 
+/// Build the address-slot label for one symbol key from its hex-encoded bytes.
+/// @param key Symbol key that identifies the slot.
 function _slot(key)
   return "ml_native_slot_" + hex(bytes(key))
 end function
 
+/// Recognize compiler-generated helper names that stay out of the module symbol table.
+/// @param name Function or binding name to classify.
 function _private(name)
   return _starts(name, "__ml_lib_") or _starts(name, "__ml_native_semantic_")
 end function
 
+/// Append a value to a list only when no equal entry exists yet.
+/// @param values Existing list of entries.
+/// @param value Candidate entry to append.
 function _append_unique(values, value)
   for each existing in values
     if existing == value then return values end if
@@ -67,6 +104,8 @@ function _append_unique(values, value)
   return values + [value]
 end function
 
+/// Normalize fastmap, array, or record entries into plain key/value pairs.
+/// @param values Container whose entries should be normalized.
 function _pairs(values)
   if typeof(values) == "struct" then return t.fastmap_items(values) end if
   result = []
@@ -81,6 +120,9 @@ function _pairs(values)
   return result
 end function
 
+/// Order two symbol records by the bytes of their keys, shorter first on ties.
+/// @param left First record whose key drives the comparison.
+/// @param right Second record whose key drives the comparison.
 function _record_less(left, right)
   first = bytes(left[0])
   second = bytes(right[0])
@@ -95,6 +137,10 @@ function _record_less(left, right)
   return len(first) < len(second)
 end function
 
+/// Add an eight-byte-aligned u64 entry for a label unless it already exists.
+/// @param state Compiler state whose data section is extended.
+/// @param label Data label to guarantee.
+/// @param value Initial u64 payload written for a new entry.
 function _ensure_data(state, label, value = 0)
   if d.data_has_label(state.data, label) == false then
     state.data = d.data_pad_align(state.data, 8)
@@ -103,6 +149,9 @@ function _ensure_data(state, label, value = 0)
   return state
 end function
 
+/// Report whether a list already contains an equal entry.
+/// @param values List to search.
+/// @param value Entry to look for.
 function _contains(values, value)
   for each existing in values
     if existing == value then return true end if
@@ -110,6 +159,8 @@ function _contains(values, value)
   return false
 end function
 
+/// Switch the compilation to host mode and mark every supported runtime helper as used.
+/// @param state Compiler state to update.
 function prepare_host(state)
   state.native_host_mode = true
   state.native_threads_possible = true
@@ -120,6 +171,10 @@ function prepare_host(state)
   return state
 end function
 
+/// Emit a dynamic type resolution call for one symbol key through the host lookup helper.
+/// @param state Compiler state receiving the emitted instructions.
+/// @param key Symbol key to resolve dynamically.
+/// @param type_register Register holding the caller's type identifier.
 function emit_dynamic_lookup(state, key, type_register)
   key_label = "ml_native_key_" + hex(bytes(key))
   if not d.rdata_has_label(state.rdata, key_label) then
@@ -131,6 +186,8 @@ function emit_dynamic_lookup(state, key, type_register)
   return state
 end function
 
+/// Collect bindable data, function, type, and initialization symbols into sorted table records.
+/// @param state Compiler state to scan for exported symbols.
 function symbol_records(state)
   records = t.fastmap_new(256)
   data_names = ["thread_contexts_head", "main_thread_context", "managed_thread_count", "sync_monitor", "ml_argc", "ml_argvw", "linux_initial_rsp", "obj_empty_bytes", "bytesRead", "bytesWritten", "printSrcPtr", "printSrcLen", "intbuf", "intbuf_end", "floatbuf", "widebuf", "widebuf1", "widebuf2", "widebuf3", "inbuf", ROOTS_HEAD]
@@ -206,6 +263,10 @@ function symbol_records(state)
   return native_runtime_sort.sortBy(result, _record_less)
 end function
 
+/// Enter module export mode by merging file maps and classifying symbol records into data and call slots.
+/// @param state Compiler state to switch into module mode.
+/// @param config Module configuration describing the descriptor identity.
+/// @param probe Probe state whose inherited file map is merged; ignored unless a struct.
 function prepare_module(state, config, probe = void)
   state.native_module_config = config
   state.native_module_mode = true
@@ -254,6 +315,10 @@ function prepare_module(state, config, probe = void)
   return state
 end function
 
+/// Write the eight little-endian bytes of a u64 into a raw data buffer.
+/// @param data Raw buffer receiving the encoded value.
+/// @param offset Byte offset of the write.
+/// @param value Integer to encode into eight bytes.
 function _put_u64(data, offset, value)
   raw = t.u64(value)
   for index = 0 to 7
@@ -262,6 +327,10 @@ function _put_u64(data, offset, value)
   return data
 end function
 
+/// Emit a symbol table of 16-byte key/address records under one label.
+/// @param state Compiler state receiving the data section.
+/// @param label Label of the emitted table.
+/// @param records Symbol records to serialize.
 function emit_symbol_table(state, label, records)
   state.data = d.data_pad_align(state.data, 8)
   start = state.data.used
@@ -284,6 +353,8 @@ function emit_symbol_table(state, label, records)
   return state
 end function
 
+/// Emit the finished module descriptor with input, output, and root tables plus its getter export.
+/// @param state Compiler state finalized into a native module.
 function finalize_module(state)
   config = state.native_module_config
   inputs = []
@@ -381,6 +452,11 @@ function finalize_module(state)
   return [state, [config.get_symbol, config.api_crc32, config.api_crc32c, config_bits(state), config.dependencies, keys]]
 end function
 
+/// Emit code that builds a runtime error constant from a message string and error number.
+/// @param state Compiler state receiving the error construction.
+/// @param label Read-only label of the message string.
+/// @param message Text stored with the error.
+/// @param number Error number loaded into rcx.
 function _error(state, label, message, number = 1981)
   state.rdata = d.rdata_add_obj_string(state.rdata, label, message)
   state.asm = a.mov_r64_imm64(state.asm, "rcx", t.enc_int(number))
@@ -390,6 +466,8 @@ function _error(state, label, message, number = 1981)
   return state
 end function
 
+/// Emit the module initializer that runs __ml_entry once and caches success or error state.
+/// @param state Compiler state receiving the initializer code.
 function _emit_module_init(state)
   state.asm = a.mark(state.asm, INIT_LABEL)
   state.asm = a.sub_rsp_imm8(state.asm, 40)
@@ -430,6 +508,10 @@ function _emit_module_init(state)
   return state
 end function
 
+/// Emit a symbol-table lookup call for one key against the given table.
+/// @param state Compiler state receiving the emitted instructions.
+/// @param table_label Label of the symbol table to search.
+/// @param key Symbol key to look up.
 function emit_lookup(state, table_label, key)
   key_label = ("ml_native_key_" + hex(bytes(key)))
   if d.rdata_has_label(state.rdata, key_label) == false then
@@ -441,6 +523,12 @@ function emit_lookup(state, table_label, key)
   return state
 end function
 
+/// Emit the sequence that fetches a descriptor and binds it to the host symbol table.
+/// @param state Compiler state receiving the attach sequence.
+/// @param descriptor_import_label Import label calling the module's descriptor getter.
+/// @param expected_crc32 CRC32 the module API must present.
+/// @param expected_crc32c CRC32C the module API must present.
+/// @param host_table_label Label of the host symbol table.
 function emit_host_attach(state, descriptor_import_label, expected_crc32, expected_crc32c, host_table_label)
   state.asm = a.call_rip_qword(state.asm, descriptor_import_label)
   state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
@@ -451,6 +539,9 @@ function emit_host_attach(state, descriptor_import_label, expected_crc32, expect
   return state
 end function
 
+/// Emit the call that fetches and invokes the descriptor's initialization entry.
+/// @param state Compiler state receiving the initialization call.
+/// @param descriptor_import_label Import label calling the module's descriptor getter.
 function emit_host_init(state, descriptor_import_label)
   state.asm = a.call_rip_qword(state.asm, descriptor_import_label)
   state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rax", 64)
@@ -458,6 +549,8 @@ function emit_host_init(state, descriptor_import_label)
   return state
 end function
 
+/// Emit the host-side symbol lookup and descriptor binding helpers once per compilation.
+/// @param state Compiler state receiving the helper code.
 function emit_host_helpers(state)
   if state.native_host_helpers_emitted then
     return state
@@ -699,6 +792,8 @@ function emit_host_helpers(state)
   return state
 end function
 
+/// Filter the runtime helper list down to the helpers enabled by the heap configuration.
+/// @param state Compiler state whose heap configuration selects helpers.
 function supported_runtime_helpers(state)
   concurrent_helpers = ["fn_gc_coalesce_end", "fn_gc_concurrent_cycle", "fn_gc_concurrent_request", "fn_gc_concurrent_worker", "fn_gc_frame_gate", "fn_gc_free_flatten", "fn_gc_free_index_update", "fn_gc_free_merge", "fn_gc_free_push", "fn_gc_free_stats", "fn_gc_free_take", "fn_gc_reuse_end", "fn_gc_reuse_publish", "fn_gc_reuse_snapshot", "fn_gc_satb_pop", "fn_gc_satb_record", "fn_gc_stage_flush", "fn_gc_stage_push"]
   result = []

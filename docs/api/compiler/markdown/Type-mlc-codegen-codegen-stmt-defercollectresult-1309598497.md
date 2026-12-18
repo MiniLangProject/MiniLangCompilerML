@@ -12,7 +12,7 @@ struct DeferCollectResult
 Represents defer collect result.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_stmt.ml#L863)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_stmt.ml#L870)
 
 ## Members
 
@@ -26,7 +26,7 @@ builder
 Builder associated with `DeferCollectResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_stmt.ml#L867)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_stmt.ml#L874)
 
 <a id="field-field-mlc-codegen-codegen-stmt-defercollectresult-count-count-mlc-codegen-codegen-stmt-ml-1051602405"></a>
 ### count
@@ -38,7 +38,7 @@ count
 Count associated with `DeferCollectResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_stmt.ml#L869)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_stmt.ml#L876)
 
 <a id="field-field-mlc-codegen-codegen-stmt-defercollectresult-state-state-mlc-codegen-codegen-stmt-ml-1305723005"></a>
 ### state
@@ -50,4 +50,4 @@ state
 State associated with `DeferCollectResult`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_stmt.ml#L865)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_stmt.ml#L872)

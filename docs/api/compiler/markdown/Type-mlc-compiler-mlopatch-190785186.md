@@ -12,7 +12,7 @@ struct MloPatch
 Represents mlo patch.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L312)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L356)
 
 ## Members
 
@@ -26,7 +26,7 @@ kind
 Kind associated with `MloPatch`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L318)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L362)
 
 <a id="field-field-mlc-compiler-mlopatch-offset-offset-mlc-compiler-ml-411789049"></a>
 ### offset
@@ -38,7 +38,7 @@ offset
 Offset associated with `MloPatch`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L314)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L358)
 
 <a id="field-field-mlc-compiler-mlopatch-target-target-mlc-compiler-ml-1657136773"></a>
 ### target
@@ -50,4 +50,4 @@ target
 Target associated with `MloPatch`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L316)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L360)

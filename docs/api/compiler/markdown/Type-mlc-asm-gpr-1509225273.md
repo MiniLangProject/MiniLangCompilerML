@@ -12,7 +12,7 @@ struct GPR
 Encoded general-purpose-register number, width and REX requirement.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L103)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L107)
 
 ## Members
 
@@ -26,7 +26,7 @@ force_rex
 Force rex associated with `GPR`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L109)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L113)
 
 <a id="field-field-mlc-asm-gpr-id-id-mlc-asm-ml-2034229620"></a>
 ### id
@@ -38,7 +38,7 @@ id
 Id associated with `GPR`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L105)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L109)
 
 <a id="field-field-mlc-asm-gpr-size-size-mlc-asm-ml-512474348"></a>
 ### size
@@ -50,4 +50,4 @@ size
 Current logical size of `GPR`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L107)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L111)

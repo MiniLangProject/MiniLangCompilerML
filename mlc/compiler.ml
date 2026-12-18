@@ -48,9 +48,9 @@ import mlc.shared_runtime as native_shared
 import mlc.native_semantics as native_semantics
 
 /// Track compiler version.
-const COMPILER_VERSION = "1.3.33"
+const COMPILER_VERSION = "1.3.34"
 /// Track compiler version text.
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.33"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.34"
 /// Track direct section label threshold.
 const DIRECT_SECTION_LABEL_THRESHOLD = 262144
 /// Track auto object pipeline score.
@@ -7533,17 +7533,8 @@ function _emit_obj_dir_in_fresh_process(args)
   return 0
 end function
 
-/// Compile and link one complete program in memory.
-/// @param input_ml Value supplied for `input_ml`.
-/// @param output_exe Value supplied for `output_exe`.
-/// @param include_dirs Value supplied for `include_dirs`.
-/// @param keep_going Value supplied for `keep_going`.
-/// @param max_errors Value supplied for `max_errors`.
-/// @param runtime_config Value supplied for `runtime_config`.
-/// @param call_profile Value supplied for `call_profile`.
-/// @param trace_calls Value supplied for `trace_calls`.
-/// @param subsystem Value supplied for `subsystem`.
-/// @param syntax Entry-file grammar: auto, classic or modern; imports use their own extensions.
+/// Build the native module config and metadata snapshot for a library-mode program.
+/// @param load Loaded program carrying the native entry id, imports, records, aliases and file map.
 function _native_library_snapshot(load)
   if load.native_entry_id == "" then return error(1661, "MiniLang library has no entry module declarations") end if
   dependencies = []
@@ -7558,6 +7549,10 @@ function _native_library_snapshot(load)
 end function
 
 /// Store declaration metadata and deploy the actual replaceable runtime images.
+/// @param output_path Path of the written native image to extend and beside which libraries deploy.
+/// @param snapshot `[config, metadata]` pair from the library snapshot, or void outside library mode.
+/// @param manifest Optional module manifest stored inside the metadata record.
+/// @param imports Native libraries copied next to the output image.
 function _native_finish_output(output_path, snapshot, manifest, imports)
   if typeof(snapshot) == "array" then
     metadata = snapshot[1]
@@ -7589,6 +7584,18 @@ function _native_finish_output(output_path, snapshot, manifest, imports)
   return 0
 end function
 
+/// Compile and link one complete program in memory without the object pipeline.
+/// @param input_ml Entry MiniLang source file.
+/// @param output_exe Path of the executable or shared library to write.
+/// @param include_dirs Directories searched for imported modules.
+/// @param keep_going Whether diagnostics keep being reported after the first error.
+/// @param max_errors Diagnostic count at which compilation stops.
+/// @param runtime_config Runtime and code-generation options.
+/// @param call_profile Call-graph optimization profile.
+/// @param trace_calls Whether to emit call tracing.
+/// @param subsystem Requested Windows subsystem of the produced image.
+/// @param syntax Entry-file grammar: auto, classic or modern; imports use their own extensions.
+/// @param version_metadata Optional version metadata embedded as a PE version resource.
 function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto", version_metadata = [])
   /// Current dump labels path used by this routine.
   /// @internal
@@ -8910,6 +8917,7 @@ end function
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
 /// @param syntax Entry-file grammar: auto, classic or modern; imports select their own grammar.
+/// @param version_metadata Optional version metadata embedded as a PE version resource.
 function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto", version_metadata = [])
   if _object_pipeline_enabled and not _cfg_get_bool(runtime_config, "library_mode", false) then
     return compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
@@ -8929,6 +8937,7 @@ end function
 /// @param obj_dir Value supplied for `obj_dir`.
 /// @param output_exe Value supplied for `output_exe`.
 /// @param subsystem Value supplied for `subsystem`.
+/// @param version_metadata Optional version metadata embedded as a PE version resource.
 function link_obj_dir_to_exe(obj_dir, output_exe, subsystem, version_metadata = [])
   _progress_phase("link object directory")
   _progress_link("object dir=" + obj_dir)

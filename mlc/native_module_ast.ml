@@ -25,6 +25,8 @@ binary struct Float64Bits
 end struct
 
 /// Set the first useful diagnostic without throwing during recursive work.
+/// @param state Traversal whose first failure is recorded.
+/// @param message Diagnostic text stored when the traversal is still valid.
 function _fail(state, message)
   if state.valid then state.message = message end if
   state.valid = false
@@ -32,6 +34,8 @@ function _fail(state, message)
 end function
 
 /// Charge the same nesting and node budgets used by the primitive reader.
+/// @param state Traversal carrying the remaining node budget.
+/// @param depth Current nesting depth checked against MAX_DEPTH.
 function _enter(state, depth)
   if not state.valid then return false end if
   if depth > MAX_DEPTH then _fail(state, "AST nesting exceeds the module limit"); return false end if
@@ -41,6 +45,7 @@ function _enter(state, depth)
 end function
 
 /// Copy a checked float into a portable little-endian payload on x64.
+/// @param value Float whose IEEE bits are preserved.
 function _pack_float(value)
   record = Float64Bits(value)
   raw = bytes(8, 0)
@@ -49,6 +54,7 @@ function _pack_float(value)
 end function
 
 /// Copy eight validated bytes into an ordinary managed float carrier.
+/// @param raw Exactly eight bytes produced by `_pack_float`.
 function _unpack_float(raw)
   record = Float64Bits(0.0)
   t._copy_native_bytes(nativeBinaryPtr(record), nativeBytesPtr(raw), 8)
@@ -56,6 +62,12 @@ function _unpack_float(raw)
 end function
 
 /// Project a field without mistaking negative scalar values for arena handles.
+/// @param state Traversal carrying the node budget and first diagnostic.
+/// @param value Field value to project.
+/// @param depth Current nesting depth for the budget check.
+/// @param ast_context Whether child values may contain parser AST nodes.
+/// @param allow_float Whether float leaves are encoded as tagged records.
+/// @param zero_is_void Whether integer zero encodes as an absent child.
 function _project(state, value, depth, ast_context, allow_float = false, zero_is_void = false)
   if not _enter(state, depth) then return end if
   value_type = typeof(value)
@@ -81,6 +93,11 @@ function _project(state, value, depth, ast_context, allow_float = false, zero_is
 end function
 
 /// Reconstruct only explicit tagged records and known parser constructors.
+/// @param state Traversal carrying the node budget and first diagnostic.
+/// @param value Tagged record or plain scalar to restore.
+/// @param depth Current nesting depth for the budget check.
+/// @param ast_context Whether node records may be reconstructed.
+/// @param allow_float Whether float records are accepted.
 function _restore(state, value, depth, ast_context, allow_float = false)
   if not _enter(state, depth) then return end if
   value_type = typeof(value)
@@ -118,6 +135,9 @@ function _restore(state, value, depth, ast_context, allow_float = false)
 end function
 
 /// Check the exact ordered schema before allocating a parser node.
+/// @param state Traversal recording the first schema violation.
+/// @param fields Ordered `[name, value]` pairs decoded from the record.
+/// @param names Expected field names in exact order.
 function _check_fields(state, fields, names)
   if len(fields) != len(names) then return _fail(state, "Missing or unexpected AST fields") end if
   if len(names) > 0 then
@@ -132,6 +152,7 @@ function _check_fields(state, fields, names)
 end function
 
 /// Return data records without evaluating source or loading a native image.
+/// @param program Parser AST to project into raw records.
 function project(program)
   state = Traversal(true, MAX_NODES, "")
   result = _project(state, program, 0, true)
@@ -140,6 +161,7 @@ function project(program)
 end function
 
 /// Validate data records and restore an independent, ordinary parser AST.
+/// @param projected Raw record tree produced by `project`.
 function restore(projected)
   state = Traversal(true, MAX_NODES, "")
   result = _restore(state, projected, 0, true)
@@ -148,6 +170,7 @@ function restore(projected)
 end function
 
 /// Encode a complete raw AST using the shared bounded primitive wire codec.
+/// @param program Parser AST to encode end to end.
 function encode(program)
   projected = try(project(program))
   if typeof(projected) == "error" then return projected end if
@@ -157,6 +180,7 @@ function encode(program)
 end function
 
 /// Decode a whole wire payload; truncation and trailing bytes are rejected.
+/// @param raw Wire payload produced by `encode`.
 function decode(raw)
   if typeof(raw) != "bytes" or len(raw) > MAX_BYTES then return error(1660, "Invalid AST payload size") end if
   projected = try(native_module_wire.decode_data(raw))
@@ -165,6 +189,10 @@ function decode(raw)
 end function
 
 /// Explicit field projection, including arena-backed leaf and binary nodes.
+/// @param state Traversal carrying the node budget and first diagnostic.
+/// @param node Parser AST node to project.
+/// @param kind Node kind dispatched by the generated allowlist.
+/// @param depth Current nesting depth for the budget check.
 function _project_node(state, node, kind, depth)
   if kind == "Num" then
     fields = array(3)
@@ -860,6 +888,10 @@ function _project_node(state, node, kind, depth)
 end function
 
 /// Decode only the generated allowlist; analysis state is reset locally.
+/// @param state Traversal carrying the node budget and first diagnostic.
+/// @param kind Node kind selected from the generated allowlist.
+/// @param fields Ordered field pairs validated by `_check_fields`.
+/// @param depth Current nesting depth for the budget check.
 function _restore_node(state, kind, fields, depth)
   if kind == "Num" then
     _check_fields(state, fields, ["value", "_pos", "_filename"])
