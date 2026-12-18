@@ -8,6 +8,12 @@ This compiler is written in MiniLang and compiles Classic `.ml` and Modern `.ml2
 itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniLangCompilerPy)
 provides the bootstrap implementation and a second code-generation path.
 
+Version 1.3.36 repairs `--emit library` chains: a library that exports functions
+using the `std.bytes` float accessors can be imported by another library or
+program again, because binary struct fields keep their fixed-width types when
+library metadata is decoded. See the
+[release notes](RELEASE_NOTES_1.3.36.md).
+
 Version 1.3.35 fixes three regressions: Linux x64 doubles now print exactly
 like the Windows CRT (`1.e+015`, `100.`, `-0.`), `--emit library` builds can
 import `std.bytes` again after the Windows `RtlMoveMemory` bindings were aligned
