@@ -81,6 +81,10 @@ function Invoke-NativeStep {
   Write-LogLine ("> " + (Format-Command $FilePath $Arguments))
 
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
+  # Fixtures such as process_spawn write to stderr on purpose. PowerShell turns
+  # that into an ErrorRecord, which the script-wide Stop preference would
+  # escalate to a terminating error and abort the whole run.
+  $ErrorActionPreference = "Continue"
   & $FilePath @Arguments 2>&1 | ForEach-Object {
     $line = "" + $_
     Write-LogLine $line
@@ -133,10 +137,11 @@ function Invoke-CompilerVersionCheck {
   Write-LogLine ""
   Write-LogLine "== $Name =="
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
-  $expected = "MiniLang Compiler 1.3.12"
+  $expected = "MiniLang Compiler 1.3.35"
   $exitCode = 0
 
   foreach ($flag in @("-version", "--version")) {
+    $ErrorActionPreference = "Continue"
     $lines = @(& $CompilerPath $flag 2>&1 | ForEach-Object { "" + $_ })
     $currentExit = [int]$LASTEXITCODE
     foreach ($line in $lines) {
@@ -168,6 +173,7 @@ function Invoke-ExpectedCompilerFailure {
   Write-LogLine ""
   Write-LogLine "== $Name =="
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
+  $ErrorActionPreference = "Continue"
   $lines = @(& $CompilerPath @Arguments 2>&1 | ForEach-Object { "" + $_ })
   $nativeExit = [int]$LASTEXITCODE
   foreach ($line in $lines) { Write-Host $line; Write-LogLine $line }
