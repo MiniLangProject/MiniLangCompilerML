@@ -331,6 +331,8 @@ struct CgState
   native_semantic_catalog,
   /// Active emitted function; semantic bridges must use their local lowering.
   _debug_current_function = "",
+  /// Source file whose import-alias scope is active while naming is resolved.
+  current_alias_file = "",
 end struct
 
 /// Compatibility lookup records used where older compiler images pass arrays.
@@ -810,7 +812,8 @@ function cg_core_new(source, filename, import_aliases, extern_sigs, extern_struc
   t.fastmap_new(64),
   t.fastmap_new(16),
   [],
-  []
+  [],
+  ""
   )
   cg.library_mode = mem._heap_cfg_get_bool(cg, "library_mode", false)
   cg = _seed_rdata(cg)
@@ -1077,6 +1080,35 @@ function _flatten_member_chain_as_qualname(expr)
   return 0
 end function
 
+/// Compose the file-local import-alias lookup key (`<file>::<alias>`).
+/// @internal
+function _alias_scoped_key(filename, alias)
+  if typeof(filename) != "string" or filename == "" then return "" end if
+  if typeof(alias) != "string" or alias == "" then return "" end if
+  return filename + "::" + alias
+end function
+
+/// Resolve one import alias inside the origin file currently being emitted.
+/// @internal
+function _alias_scope_lookup(state, alias)
+  key = _alias_scoped_key(try(state.current_alias_file), alias)
+  if key == "" then return "" end if
+  ia = try(state.import_aliases)
+  if typeof(ia) == "array" and len(ia) > 0 then
+    for i = 0 to len(ia) - 1
+      it = ia[i]
+      if typeof(it) == "struct" and it.key == key and typeof(it.value) == "string" then return it.value end if
+    end for
+    return ""
+  end if
+  idx = try(state.import_alias_index)
+  if typeof(idx) == "struct" then
+    v = t.fastmap_get(idx, key, "")
+    if typeof(v) == "string" then return v end if
+  end if
+  return ""
+end function
+
 /// Emit apply import alias as shared native-codegen support.
 /// @internal
 function _apply_import_alias(state, qname)
@@ -1103,6 +1135,14 @@ function _apply_import_alias(state, qname)
         tail = tail + qname[ti]
       end for
     end if
+  end if
+
+  // File-local scope first: the alias must have been declared by the file the
+  // current declaration/expression came from.
+  scoped = _alias_scope_lookup(state, head)
+  if scoped != "" then
+    if tail == "" then return scoped end if
+    return scoped + "." + tail
   end if
 
   ia = state.import_aliases

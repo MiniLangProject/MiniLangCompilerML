@@ -1067,6 +1067,9 @@ function main(args)
   if _test_adv(compiler_path, repo_root, "py_package_basic", "tests/ported_py/test_package_basic/main_pkg.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_package_dotted", "tests/ported_py/test_package_dotted/main_pkg_dotted.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_import_as_alias", "tests/ported_py/test_import_as_alias/main_import_as.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if
+  if _test_adv(compiler_path, repo_root, "py_import_alias_scopes", "tests/ported_py/test_import_alias_scopes/main_alias_scopes.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if
+  if _test_adv(compiler_path, repo_root, "py_import_alias_no_leak", "tests/ported_py/test_import_alias_no_leak/main_alias_leak.ml", "compile_fail", "", "") then pass = pass + 1 else fail = fail + 1 end if
+  if _test_adv(compiler_path, repo_root, "py_import_alias_duplicate", "tests/ported_py/test_import_alias_duplicate/main_alias_dup.ml", "compile_fail", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_import_mod_pkg_mismatch", "tests/ported_py/test_import_module_package_mismatch/main_import_mod.ml", "compile_fail", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_import_pkg_path_mismatch", "tests/ported_py/test_import_package_path_mismatch/main_import_path_pkg_mismatch.ml", "compile_fail", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_import_alias_file_skips_pkg_path", "tests/ported_py/test_import_alias_file_skips_package_path_check/main_alias_file.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if

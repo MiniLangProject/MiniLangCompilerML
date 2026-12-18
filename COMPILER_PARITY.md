@@ -1,5 +1,40 @@
 # Compiler parity and self-hosting
 
+## 1.3.33 release verification - 18 December 2026
+
+`import ... as <alias>` is now file-local in both compilers. Equal aliases in
+different files compile and run, an alias declared in an imported file is
+rejected in the importing file, and a duplicate alias inside one file is still a
+compile error. Both compilers share the regression programs in
+`tests/ported_py/test_import_alias_scopes`, `..._no_leak` and
+`..._duplicate`.
+
+The Python reference compiler and the self-hosted compiler also emit
+byte-identical images for the release corpus. Seven programs were compiled from
+the same sources and compared by SHA-256:
+
+| Program | Bytes |
+| --- | ---: |
+| `tests/language_suite.ml` | 1,247,744 |
+| `tests/codegen_optimizations.ml` | 463,360 |
+| `tests/crypto_modern.ml` | 1,718,784 |
+| `tests/binary_memory_space.ml` | 2,043,904 |
+| `tests/compression_codecs.ml` | 531,968 |
+| `tests/array_equality.ml` | 246,784 |
+| `tests/checksum_runtime.ml` | 193,536 |
+
+All seven images matched byte for byte. The native harness reports 187 passes
+plus six failures that already exist in 1.3.32 (`proven_check_elision`,
+`numeric_typeflow_boxing`, `language_packed_array`, `language_extensions`,
+`language_performance_features`, `language_async_variadic`); the unmodified
+1.3.32 compiler reports the same six failures with 184 passes. The Python
+reference suite reports 291 passes and the same six failures; its 1.3.32
+baseline reports those six plus one timing-sensitive `gc_lock_profile` failure
+that does not reproduce with 1.3.33. The `std._native_memory._copy` pointer signature makes a program that
+imports both `std.net` and `std.memory` build and print `net+memory ok` on both
+compilers.
+
+
 ## 1.3.6 release verification — 14 November 2026
 
 The [OOP dispatch evaluation](docs/reports/OOP_DISPATCH_2026-11-14.md)

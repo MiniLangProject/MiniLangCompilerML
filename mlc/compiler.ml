@@ -48,9 +48,9 @@ import mlc.shared_runtime as native_shared
 import mlc.native_semantics as native_semantics
 
 /// Track compiler version.
-const COMPILER_VERSION = "1.3.32"
+const COMPILER_VERSION = "1.3.33"
 /// Track compiler version text.
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.32"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.33"
 /// Track direct section label threshold.
 const DIRECT_SECTION_LABEL_THRESHOLD = 262144
 /// Track auto object pipeline score.
@@ -1559,6 +1559,16 @@ function _module_set_package(modules, path, package_name)
   return modules +[ModuleInfo(path, package_name)]
 end function
 
+/// Compose the file-local import-alias key used by the loader and codegen.
+/// Aliases declared by an import belong to the importing file only, so the
+/// storage key is `<file>::<alias>`. File paths cannot contain `::`.
+/// @internal
+function _alias_scope_key(path, alias)
+  if typeof(path) != "string" or path == "" then return "" end if
+  if typeof(alias) != "string" or alias == "" then return "" end if
+  return path + "::" + alias
+end function
+
 /// Perform the inline compiler phase.
 /// @internal
 function inline _alias_get(aliases, key)
@@ -2177,12 +2187,12 @@ function _module_visit_native(path, entry_path, include_dirs, stack, visited, mo
     end if
   end for
   for each alias in metadata[5]
-    previous = _alias_get(aliases, alias[0])
+    previous = _alias_get(aliases, _alias_scope_key(path, alias[0]))
     if previous != "" and previous != alias[1] then
-      diags = _add_diag(diags, "CompileError", path, 0, "Native import alias " + alias[0] + " refers to multiple packages")
+      diags = _add_diag(diags, "CompileError", path, 0, "Native import alias " + alias[0] + " refers to multiple packages in this file")
       return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
     end if
-    aliases = _alias_set(aliases, alias[0], alias[1])
+    aliases = _alias_set(aliases, _alias_scope_key(path, alias[0]), alias[1])
   end for
   module_ids = []
   for each record in records
@@ -2439,28 +2449,28 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
           end if
           continue
         end if
-        prev = _alias_get(aliases, alias)
+        prev = _alias_get(aliases, _alias_scope_key(path, alias))
         if prev != "" and prev != declared_pkg then
           diags = _add_diag_from_stmt(
           diags,
           "CompileError",
           st,
           path,
-          "import alias " + alias + " refers to multiple packages: " + prev + " and " + declared_pkg
+          "import alias " + alias + " refers to multiple packages in this file: " + prev + " and " + declared_pkg
         )
           if keep_going == false then
             return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
           end if
           continue
         end if
-        aliases = _alias_set(aliases, alias, declared_pkg)
+        aliases = _alias_set(aliases, _alias_scope_key(path, alias), declared_pkg)
       else
         if declared_pkg != "" and _containsDot(declared_pkg) then
           implicit = _last_segment_after_dot(declared_pkg)
           if implicit != "try" and implicit != "error" then
-            prev2 = _alias_get(aliases, implicit)
+            prev2 = _alias_get(aliases, _alias_scope_key(path, implicit))
             if prev2 == "" then
-              aliases = _alias_set(aliases, implicit, declared_pkg)
+              aliases = _alias_set(aliases, _alias_scope_key(path, implicit), declared_pkg)
             else
               if prev2 != declared_pkg then
                 diags = _add_diag_from_stmt(
@@ -2468,7 +2478,7 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
                 "CompileError",
                 st,
                 path,
-                "Implicit import alias '" + implicit + "' is ambiguous between packages " + prev2 + " and " + declared_pkg + ". Use 'import ... as <alias>' to disambiguate."
+                "Implicit import alias '" + implicit + "' is ambiguous between packages " + prev2 + " and " + declared_pkg + " in this file. Use 'import ... as <alias>' to disambiguate."
               )
                 if keep_going == false then
                   return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
@@ -2623,7 +2633,35 @@ function _run_frontcheck(entry, include_dirs, keep_going, max_errors, syntax = "
       res = _module_visit(pool_resolve.resolved, entry_abs, dirs, 0, res.visited, res.modules, res.aliases, res.parsed_modules, res.diagnostics, keep_going, max_errors, syntax)
     end if
   end if
-  return FrontCheckResult(res.diagnostics, _visited_finish(res.visited, entry_abs), res.modules, _alias_to_array(res.aliases), res.parsed_modules)
+  // Aliases are stored per importing file (`<file>::<alias>`). The entry
+  // file's aliases are additionally exposed under their bare names so
+  // synthesized nodes that carry no origin file still resolve them.
+  alias_pairs = _alias_to_array(res.aliases)
+  entry_key = _path_norm_cached(entry_abs)
+  alias_out_chunks = []
+  alias_out_tail = []
+  if len(alias_pairs) > 0 then
+    for ai = 0 to len(alias_pairs) - 1
+      ap0 = alias_pairs[ai]
+      appa = t.arr_chunked_push(alias_out_chunks, alias_out_tail, ap0, 32)
+      alias_out_chunks = appa[0]
+      alias_out_tail = appa[1]
+      if typeof(ap0) == "struct" and typeof(ap0.key) == "string" and typeof(ap0.value) == "string" then
+        sep = s.lastIndexOf(ap0.key, "::")
+        if sep > 0 then
+          scope_path = s.substr(ap0.key, 0, sep)
+          bare = s.substr(ap0.key, sep + 2, len(ap0.key) - sep - 2)
+          if bare != "" and _path_norm_cached(scope_path) == entry_key then
+            appb = t.arr_chunked_push(alias_out_chunks, alias_out_tail, StrPair(bare, ap0.value), 32)
+            alias_out_chunks = appb[0]
+            alias_out_tail = appb[1]
+          end if
+        end if
+      end if
+    end for
+  end if
+  alias_pairs_final = t.arr_chunked_finish(alias_out_chunks, alias_out_tail)
+  return FrontCheckResult(res.diagnostics, _visited_finish(res.visited, entry_abs), res.modules, alias_pairs_final, res.parsed_modules)
 end function
 
 /// Perform the print diag compiler phase.

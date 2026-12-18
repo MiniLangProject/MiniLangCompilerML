@@ -2236,6 +2236,7 @@ function cg_emit_stmt(state, stmt)
   sf0 = _decl_st_file(stmt)
   if typeof(sf0) == "string" and sf0 != "" then
     state.current_file_prefix = _strpair_get(state.file_prefix_map, sf0)
+    state.current_alias_file = sf0
   else
     state.current_file_prefix = ""
   end if
@@ -7231,6 +7232,7 @@ function _analysis_prepare_function(state, fn_node)
   saved_boxed = state.current_fn_boxed_names
   saved_qpref = state.current_qname_prefix
   saved_file_pref = state.current_file_prefix
+  saved_alias_file = state.current_alias_file
   saved_qualify = state.qualify_cache
   saved_func_globals = state.func_globals
   saved_func_global_map = state.func_global_map
@@ -7290,6 +7292,7 @@ function _analysis_prepare_function(state, fn_node)
   fn_file = _st_file(fn_node)
   if typeof(fn_file) == "string" and fn_file != "" then
     state.current_file_prefix = _strpair_get(state.file_prefix_map, fn_file)
+    state.current_alias_file = fn_file
   else
     state.current_file_prefix = ""
   end if
@@ -7332,6 +7335,7 @@ function _analysis_prepare_function(state, fn_node)
   state.current_fn_boxed_names = saved_boxed
   state.current_qname_prefix = saved_qpref
   state.current_file_prefix = saved_file_pref
+  state.current_alias_file = saved_alias_file
   state.qualify_cache = saved_qualify
   state.func_globals = saved_func_globals
   state.func_global_map = saved_func_global_map
@@ -9796,6 +9800,7 @@ function _precompute_top_level_const_bindings(state, program)
   progress = true
   old_qpref = state.current_qname_prefix
   old_fpref = state.current_file_prefix
+  old_alias_file = state.current_alias_file
 
   while progress and pass < max_passes
     progress = false
@@ -9818,6 +9823,8 @@ function _precompute_top_level_const_bindings(state, program)
       if typeof(raw_pref) == "string" then pref = raw_pref end if
       state.current_qname_prefix = pref
       state.current_file_prefix = pref
+      const_file = t.ast_filename(st)
+      if typeof(const_file) == "string" and const_file != "" then state.current_alias_file = const_file end if
 
       cv = exprmod.cg_expr_try_const_decl_value(state, st.expr)
       if cv.ok then
@@ -9829,6 +9836,7 @@ function _precompute_top_level_const_bindings(state, program)
 
   state.current_qname_prefix = old_qpref
   state.current_file_prefix = old_fpref
+  state.current_alias_file = old_alias_file
   return state
 end function
 
@@ -11694,8 +11702,11 @@ function emit_user_function(state, fn_node, analysis_scratch)
   // whichever module initializer or object fragment happened to run before it.
   valueflow_saved_qpref = state.current_qname_prefix
   valueflow_saved_fpref = state.current_file_prefix
+  valueflow_saved_alias_file = state.current_alias_file
   state.current_qname_prefix = _qname_parent_prefix(qn)
-  state.current_file_prefix = _strpair_get(state.file_prefix_map, _st_file(fn_node))
+  valueflow_file = _st_file(fn_node)
+  state.current_file_prefix = _strpair_get(state.file_prefix_map, valueflow_file)
+  if typeof(valueflow_file) == "string" and valueflow_file != "" then state.current_alias_file = valueflow_file end if
   known_value_types_for_fn = _infer_known_value_types(state, fn_node, flow_inputs_for_fn, analysis_scratch)
   // Existing consumers retain the exact legacy facts. Stronger numeric
   // proofs live separately and are requested only by new lowering paths.
@@ -11704,6 +11715,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   state.scalar_structs = _scalar_candidates(state, fn_node)
   state.current_qname_prefix = valueflow_saved_qpref
   state.current_file_prefix = valueflow_saved_fpref
+  state.current_alias_file = valueflow_saved_alias_file
   promoted_result = _select_promoted_local_registers(state, fn_node, known_value_types_for_fn, flow_inputs_for_fn[9], analysis_scratch)
   state = promoted_result[0]
   promoted_local_regs = promoted_result[1]
@@ -11799,6 +11811,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   old_in = state.in_function
   old_pref = state.current_qname_prefix
   old_file_pref = state.current_file_prefix
+  old_alias_file = state.current_alias_file
   old_var_slots = state.var_slots
   old_ret = state.func_ret_label
   old_frame = state.func_frame_size
@@ -11856,6 +11869,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   // context used by body emission and the value-flow pass above.
   intflow_saved_qpref = state.current_qname_prefix
   intflow_saved_fpref = state.current_file_prefix
+  intflow_saved_alias_file = state.current_alias_file
   intflow_qpref = ""
   if s.contains(qn, ".") then
     intflow_parts = s.split(qn, ".")
@@ -11873,12 +11887,14 @@ function emit_user_function(state, fn_node, analysis_scratch)
   intflow_file = _st_file(fn_node)
   if typeof(intflow_file) == "string" and intflow_file != "" then
     state.current_file_prefix = _strpair_get(state.file_prefix_map, intflow_file)
+    state.current_alias_file = intflow_file
   else
     state.current_file_prefix = ""
   end if
   state.known_int_names = _infer_known_int_names(state, fn_node, flow_inputs_for_fn, analysis_scratch)
   state.current_qname_prefix = intflow_saved_qpref
   state.current_file_prefix = intflow_saved_fpref
+  state.current_alias_file = intflow_saved_alias_file
   state.known_value_types = known_value_types_for_fn
   state.known_numeric_value_types = known_numeric_types_for_fn
   state.loop_index_fast_stack = []
@@ -12210,6 +12226,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   fn_file = _st_file(fn_node)
   if typeof(fn_file) == "string" and fn_file != "" then
     state.current_file_prefix = _strpair_get(state.file_prefix_map, fn_file)
+    state.current_alias_file = fn_file
   else
     state.current_file_prefix = ""
   end if
@@ -12306,6 +12323,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   state.in_function = old_in
   state.current_qname_prefix = old_pref
   state.current_file_prefix = old_file_pref
+  state.current_alias_file = old_alias_file
   state.var_slots = old_var_slots
   state.func_ret_label = old_ret
   state.func_frame_size = old_frame

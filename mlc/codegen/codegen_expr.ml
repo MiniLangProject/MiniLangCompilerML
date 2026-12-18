@@ -152,6 +152,7 @@ function _emit_declared_default(state, expr)
   saved_scalars = state.scalar_structs
   saved_qprefix = state.current_qname_prefix
   saved_fprefix = state.current_file_prefix
+  saved_alias_file = state.current_alias_file
   saved_qualify = state.qualify_cache
   saved_param_names = try(state.current_fn_param_names)
 
@@ -177,6 +178,8 @@ function _emit_declared_default(state, expr)
   state.current_qname_prefix = ""
   if dot >= 0 then state.current_qname_prefix = s.substr(qname, 0, dot + 1) end if
   state.current_file_prefix = _strpair_get(state.file_prefix_map, expr._filename)
+  dfn = try(expr._filename)
+  if typeof(dfn) == "string" and dfn != "" then state.current_alias_file = dfn end if
   state.qualify_cache = t.fastmap_new(64)
 
   // Native inline emission stores its callback in _inline_param_stack; its
@@ -198,6 +201,7 @@ function _emit_declared_default(state, expr)
   if typeof(saved_param_names) == "array" then state.current_fn_param_names = saved_param_names end if
   state.current_qname_prefix = saved_qprefix
   state.current_file_prefix = saved_fprefix
+  state.current_alias_file = saved_alias_file
   state.qualify_cache = saved_qualify
   return state
 end function
@@ -995,16 +999,18 @@ function _apply_import_alias(state, qname)
   end for
   if dot < 0 then return qname end if
   alias = s.substr(qname, 0, dot)
-  target = ""
-  if typeof(state.import_aliases) == "array" then
-    target = _alias_lookup_array_exact(state.import_aliases, alias)
-  else
-    if typeof(state.import_alias_index) == "struct" then
-      t0 = t.fastmap_get(state.import_alias_index, alias, "")
-      if typeof(t0) == "string" then target = t0 end if
-    end if
-    if target == "" then
-      target = _alias_lookup(state.import_aliases, alias)
+  target = core._alias_scope_lookup(state, alias)
+  if target == "" then
+    if typeof(state.import_aliases) == "array" then
+      target = _alias_lookup_array_exact(state.import_aliases, alias)
+    else
+      if typeof(state.import_alias_index) == "struct" then
+        t0 = t.fastmap_get(state.import_alias_index, alias, "")
+        if typeof(t0) == "string" then target = t0 end if
+      end if
+      if target == "" then
+        target = _alias_lookup(state.import_aliases, alias)
+      end if
     end if
   end if
   if target == "" then return qname end if
@@ -1039,6 +1045,8 @@ end function
 /// @internal
 function _alias_target_for_base(state, base)
   if typeof(base) != "string" or base == "" then return "" end if
+  scoped = core._alias_scope_lookup(state, base)
+  if scoped != "" then return scoped end if
   if typeof(state.import_aliases) == "array" then
     return _alias_lookup_array_exact(state.import_aliases, base)
   end if
@@ -11746,16 +11754,18 @@ function _qname_of(state, ex)
     end for
   end if
 
-  alias_target0 = ""
-  if typeof(state.import_aliases) == "array" then
-    alias_target0 = _alias_lookup_array_exact(state.import_aliases, base0)
-  else
-    if typeof(state.import_alias_index) == "struct" then
-      at0 = t.fastmap_get(state.import_alias_index, base0, "")
-      if typeof(at0) == "string" then alias_target0 = at0 end if
-    end if
-    if alias_target0 == "" then
-      alias_target0 = _alias_lookup(state.import_aliases, base0)
+  alias_target0 = core._alias_scope_lookup(state, base0)
+  if alias_target0 == "" then
+    if typeof(state.import_aliases) == "array" then
+      alias_target0 = _alias_lookup_array_exact(state.import_aliases, base0)
+    else
+      if typeof(state.import_alias_index) == "struct" then
+        at0 = t.fastmap_get(state.import_alias_index, base0, "")
+        if typeof(at0) == "string" then alias_target0 = at0 end if
+      end if
+      if alias_target0 == "" then
+        alias_target0 = _alias_lookup(state.import_aliases, base0)
+      end if
     end if
   end if
 
@@ -13459,6 +13469,7 @@ function _emit_inline_call(state, callee, args)
   saved_func_global_map_index = state.func_global_map_index
   saved_qpref = state.current_qname_prefix
   saved_filepref = state.current_file_prefix
+  saved_alias_file = state.current_alias_file
   saved_debug_current_function = state._debug_current_function
   saved_boxed = state.current_fn_boxed_names
   saved_env_index = state.current_fn_env_index
@@ -13570,6 +13581,7 @@ function _emit_inline_call(state, callee, args)
   if typeof(fn_file) == "string" and fn_file != "" then
     fp = _strpair_get(state.file_prefix_map, fn_file)
     if fp != "" then state.current_file_prefix = fp end if
+    state.current_alias_file = fn_file
   end if
 
   if len(params) > 0 then
@@ -13639,6 +13651,7 @@ function _emit_inline_call(state, callee, args)
   state.func_global_map_index = saved_func_global_map_index
   state.current_qname_prefix = saved_qpref
   state.current_file_prefix = saved_filepref
+  state.current_alias_file = saved_alias_file
   state._debug_current_function = saved_debug_current_function
   state.current_fn_boxed_names = saved_boxed
   state.current_fn_env_index = saved_env_index
@@ -13968,6 +13981,7 @@ end function
 function _modern_constructor_function(state, fn, shadows)
   saved_prefix = state.current_qname_prefix
   saved_file = state.current_file_prefix
+  saved_alias_file = state.current_alias_file
   saved_cache = state.qualify_cache
   qname = fn.name
   if s.contains(qname, ".") == false then qname = saved_prefix + qname end if
@@ -13975,6 +13989,8 @@ function _modern_constructor_function(state, fn, shadows)
   state.current_qname_prefix = ""
   if dot >= 0 then state.current_qname_prefix = s.substr(qname, 0, dot + 1) end if
   state.current_file_prefix = _strpair_get(state.file_prefix_map, t.ast_filename(fn))
+  ctor_alias_file = t.ast_filename(fn)
+  if typeof(ctor_alias_file) == "string" and ctor_alias_file != "" then state.current_alias_file = ctor_alias_file end if
   state.qualify_cache = t.fastmap_new(64)
   state = _modern_constructor_expression(state, fn.param_defaults, shadows)
   globals = _modern_constructor_globals(fn.body, [])
@@ -13987,6 +14003,7 @@ function _modern_constructor_function(state, fn, shadows)
   state = result[0]
   state.current_qname_prefix = saved_prefix
   state.current_file_prefix = saved_file
+  state.current_alias_file = saved_alias_file
   state.qualify_cache = saved_cache
   return state
 end function
@@ -13998,7 +14015,9 @@ function _modern_constructor_block(state, body, shadows, global_names, in_functi
   for each stmt in body
     kind = t.ast_kind(stmt)
     if in_function == false then
-      state.current_file_prefix = _strpair_get(state.file_prefix_map, t.ast_filename(stmt))
+      stmt_file = t.ast_filename(stmt)
+      state.current_file_prefix = _strpair_get(state.file_prefix_map, stmt_file)
+      if typeof(stmt_file) == "string" and stmt_file != "" then state.current_alias_file = stmt_file end if
       state.current_qname_prefix = state.current_file_prefix
       if namespace_prefix != "" then state.current_qname_prefix = namespace_prefix end if
       state.qualify_cache = t.fastmap_new(64)
@@ -14090,11 +14109,13 @@ function validate_modern_constructors(state, program)
   if ml.has_modern_constructors() == false then return state end if
   saved_prefix = state.current_qname_prefix
   saved_file = state.current_file_prefix
+  saved_alias_file = state.current_alias_file
   saved_cache = state.qualify_cache
   result = _modern_constructor_block(state, program, [], [], false, "")
   state = result[0]
   state.current_qname_prefix = saved_prefix
   state.current_file_prefix = saved_file
+  state.current_alias_file = saved_alias_file
   state.qualify_cache = saved_cache
   return state
 end function

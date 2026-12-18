@@ -1,0 +1,101 @@
+{
+  "release": "1.3.33",
+  "date": "2026-12-18",
+  "compilers": {
+    "python": {
+      "repository": "MiniLangProject/MiniLangCompilerPy",
+      "version": "1.3.33"
+    },
+    "selfHosted": {
+      "repository": "MiniLangProject/MiniLangCompilerML",
+      "version": "1.3.33"
+    }
+  },
+  "parity": {
+    "description": "Python reference and self-hosted compiler images built from the same sources and compared by SHA-256",
+    "identical": 7,
+    "images": [
+      {
+        "program": "tests/language_suite.ml",
+        "bytes": 1247744,
+        "sha256": "0578dc84ebc9d8610c044d1834eff3c07b4cf690567a17443e82a81801c0a0a7"
+      },
+      {
+        "program": "tests/codegen_optimizations.ml",
+        "bytes": 463360,
+        "sha256": "4c7b4bcadc736ce97baa425b57ec43834f787abb899634d425dac8a222bbe2e5"
+      },
+      {
+        "program": "tests/crypto_modern.ml",
+        "bytes": 1718784,
+        "sha256": "0af810446752ddd47566cd71f5c52fe9f593f51f7248e6129330be37cfb84e30"
+      },
+      {
+        "program": "tests/binary_memory_space.ml",
+        "bytes": 2043904,
+        "sha256": "4906d70fe61a6024785b9a071148e4ccd43e026f00a802893f21712203af94fe"
+      },
+      {
+        "program": "tests/compression_codecs.ml",
+        "bytes": 531968,
+        "sha256": "48e601299fbc8391247a472b748c0472004d1769f0feecd8012e500d85a9a9db"
+      },
+      {
+        "program": "tests/array_equality.ml",
+        "bytes": 246784,
+        "sha256": "be33c9e594654624ad73aa2a55dc7e3fda9b023c692a19737d44bec6d50dd3a2"
+      },
+      {
+        "program": "tests/checksum_runtime.ml",
+        "bytes": 193536,
+        "sha256": "e013a80b0917e4627b4b57370cc343da05dc2184a1bc6f3508e551fd59ef24f4"
+      }
+    ]
+  },
+  "tests": {
+    "selfHosted": {
+      "pass": 187,
+      "fail": 6,
+      "baseline1332": {
+        "pass": 184,
+        "fail": 6
+      },
+      "failing": [
+        "proven_check_elision",
+        "numeric_typeflow_boxing",
+        "language_packed_array",
+        "language_extensions",
+        "language_performance_features",
+        "language_async_variadic"
+      ]
+    },
+    "python": {
+      "pass": 291,
+      "fail": 6,
+      "baseline1332": {
+        "pass": 287,
+        "fail": 7
+      },
+      "failing": [
+        "language_packed_array.ml",
+        "struct namespace: imported constructor arity",
+        "struct namespace: same-arity field order",
+        "extern ABI: invalid struct field rejected",
+        "codegen: proven check elision preserves contracts and errors",
+        "codegen: numeric type flow and bounded float boxing"
+      ],
+      "note": "The 1.3.32 baseline additionally failed the timing-sensitive gc_lock_profile test once; it passes with 1.3.33."
+    }
+  },
+  "importAliasScoping": {
+    "fileLocal": true,
+    "duplicateAliasInOneFileRejected": true,
+    "aliasVisibleToImporters": false,
+    "diagnostic": "import alias <alias> refers to multiple packages in this file: <pkg> and <pkg>"
+  },
+  "stdlibAbi": {
+    "program": "import std.net with import std.memory",
+    "pythonCompiler": "net+memory ok",
+    "selfHostedCompiler": "net+memory ok"
+  }
+}
