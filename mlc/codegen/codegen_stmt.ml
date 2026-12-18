@@ -1077,7 +1077,7 @@ end function
 /// Lower defer capture node statement behavior to native x64.
 /// @internal
 function _defer_capture_node(stmt, off)
-  return ml.DeferredCapture("DeferredCapture", off, try(stmt._pos), try(stmt._filename))
+  return ml.DeferredCapture("DeferredCapture", off, -1, "")
 end function
 
 /// Lower defer replay call statement behavior to native x64.
@@ -1087,7 +1087,7 @@ function _defer_replay_call(stmt)
   offs = stmt.offsets
   callee = call.callee
   if stmt.capture_kind == "member" then
-    callee = ml.Member("Member", _defer_capture_node(stmt, offs[1]), call.callee.name, try(stmt._pos), try(stmt._filename))
+    callee = ml.Member("Member", _defer_capture_node(stmt, offs[1]), call.callee.name, -1, "")
   else if stmt.capture_kind == "dynamic" then
     callee = _defer_capture_node(stmt, offs[1])
   end if
@@ -2332,8 +2332,8 @@ function cg_emit_stmt(state, stmt)
     state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
     state.asm = a.mov_rsp_disp32_rax(state.asm, offs[0])
 
-    captured = ml.DeferredCapture("DeferredCapture", offs[1], try(stmt._pos), try(stmt._filename))
-    acquire_member = ml.Member("Member", captured, "acquire", try(stmt._pos), try(stmt._filename))
+    captured = ml.DeferredCapture("DeferredCapture", offs[1], -1, "")
+    acquire_member = ml.Member("Member", captured, "acquire", -1, "")
     acquire_call = ml.Call("Call", acquire_member, [], [], try(stmt._pos), try(stmt._filename))
     state = exprmod.cg_emit_expr(state, acquire_call)
     lid_acquire = state.label_id
