@@ -229,7 +229,7 @@ function Test-LinuxRuntimeBlobLayout {
   foreach ($constantName in @(
       "RUNTIME_LEGACY_THREAD_START", "RUNTIME_LEGACY_THREAD_END",
       "RUNTIME_PTHREAD_CREATE_PATCH", "RUNTIME_PTHREAD_WAIT_PATCH",
-      "RUNTIME_PTHREAD_CLOSE_PATCH")) {
+      "RUNTIME_PTHREAD_CLOSE_PATCH", "RUNTIME_SNPRINTF_PATCH")) {
     $match = [regex]::Match($source, "const $constantName = ([0-9]+)")
     if (-not $match.Success) {
       $passed = $false
@@ -239,7 +239,8 @@ function Test-LinuxRuntimeBlobLayout {
   }
 
   if ($passed) {
-    $rawBytes = $rawMatch.Groups[1].Value.Length / 2
+    $rawHex = $rawMatch.Groups[1].Value
+    $rawBytes = $rawHex.Length / 2
     $pthreadHex = $pthreadMatch.Groups[1].Value
     $pthreadBytes = $pthreadHex.Length / 2
     $start = $constant["RUNTIME_LEGACY_THREAD_START"]
@@ -247,9 +248,10 @@ function Test-LinuxRuntimeBlobLayout {
     $finalBytes = $start + $pthreadBytes + ($rawBytes - $end)
     # Canonical forward-branch relaxation shortens both the syscall prefix and
     # pthread shim. The separate Python blob gate verifies every byte/label;
-    # this dependency-free native gate pins the refreshed layout and imports.
-    $passed = ($rawBytes -eq 1805 -and $pthreadBytes -eq 1074 -and
-               $start -eq 526 -and $end -eq 1390 -and $finalBytes -eq 2015)
+    # this dependency-free native gate pins the refreshed layout and imports,
+    # including the libc snprintf thunk used for exact double formatting.
+    $passed = ($rawBytes -eq 2429 -and $pthreadBytes -eq 1074 -and
+               $start -eq 526 -and $end -eq 1390 -and $finalBytes -eq 2639)
     # The blob emitter consumes labels in source order; a correct inventory
     # with unsorted offsets would duplicate slices and silently change code.
     $previousOffset = -1
@@ -259,15 +261,19 @@ function Test-LinuxRuntimeBlobLayout {
       $previousOffset = $offset
     }
 
+    # Every dynamic-import patch must land on an indirect
+    # `call qword ptr [rip+disp32]` (FF 15) in the spliced blob so the ELF
+    # loader can rewrite the displacement.
+    $finalHex = $rawHex.Substring(0, $start * 2) + $pthreadHex + $rawHex.Substring($end * 2)
     foreach ($patchName in @(
         "RUNTIME_PTHREAD_CREATE_PATCH", "RUNTIME_PTHREAD_WAIT_PATCH",
-        "RUNTIME_PTHREAD_CLOSE_PATCH")) {
-      $relative = $constant[$patchName] - $start
-      if ($relative -lt 2 -or $relative + 3 -ge $pthreadBytes) {
+        "RUNTIME_PTHREAD_CLOSE_PATCH", "RUNTIME_SNPRINTF_PATCH")) {
+      $offset = $constant[$patchName]
+      if ($offset -lt 2 -or $offset + 3 -ge $finalBytes) {
         $passed = $false
         continue
       }
-      $opcode = $pthreadHex.Substring(($relative - 2) * 2, 4)
+      $opcode = $finalHex.Substring(($offset - 2) * 2, 4)
       if ($opcode -cne "ff15") { $passed = $false }
     }
   }
@@ -469,7 +475,7 @@ try {
       [pscustomobject]@{ Name = "Linux exact library spelling"; Source = "linux_ffi_whitespace_library.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux FFI resolution errors"; Source = "linux_ffi_resolution_error.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux concurrent FFI resolution"; Source = "linux_ffi_concurrent_resolution.ml"; RunArgs = @() },
-      [pscustomobject]@{ Name = "Linux float rounding carry"; Source = "linux_float_format.ml"; RunArgs = @() },
+      [pscustomobject]@{ Name = "Linux float formatting matches Windows"; Source = "linux_float_format.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux shared heap and threads"; Source = "thread_features.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux atomic Thread.Start"; Source = "thread_concurrent_start.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux thread lifecycle races"; Source = "thread_lifecycle_races.ml"; RunArgs = @() },

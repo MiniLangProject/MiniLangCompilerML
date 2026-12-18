@@ -44,6 +44,8 @@ const RUNTIME_PTHREAD_CREATE_PATCH = 720
 const RUNTIME_PTHREAD_WAIT_PATCH = 1189
 /// Track runtime pthread close patch.
 const RUNTIME_PTHREAD_CLOSE_PATCH = 1470
+/// Track runtime snprintf patch.
+const RUNTIME_SNPRINTF_PATCH = 1720
 
 /// Emit extern dll base for the Linux x64 runtime.
 /// @internal
@@ -57,9 +59,9 @@ function prepare_dynamic_imports(state)
   imports = []
   // Runtime-created workers must go through pthreads so every worker owns the
   // libc TLS needed by malloc, recursive mutexes, OpenSSL and other providers.
-  runtime_libraries = ["libpthread.so.0", "libpthread.so.0", "libdl.so.2", "libdl.so.2", "libdl.so.2"]
-  runtime_symbols = ["pthread_create", "pthread_join", "dlopen", "dlsym", "dlclose"]
-  runtime_labels = ["elfiat_runtime_pthread_create", "elfiat_runtime_pthread_join", "elfiat_runtime_dlopen", "elfiat_runtime_dlsym", "elfiat_runtime_dlclose"]
+  runtime_libraries = ["libpthread.so.0", "libpthread.so.0", "libdl.so.2", "libdl.so.2", "libdl.so.2", "libc.so.6"]
+  runtime_symbols = ["pthread_create", "pthread_join", "dlopen", "dlsym", "dlclose", "snprintf"]
+  runtime_labels = ["elfiat_runtime_pthread_create", "elfiat_runtime_pthread_join", "elfiat_runtime_dlopen", "elfiat_runtime_dlsym", "elfiat_runtime_dlclose", "elfiat_runtime_snprintf"]
   if state.library_mode then
     // Foreign libraries can hide this worker's GS; identify its own context.
     runtime_libraries = runtime_libraries + ["libpthread.so.0"]
@@ -166,26 +168,34 @@ function _runtime_labels()
     RuntimeLabel("linux_WriteFile", 29), RuntimeLabel("linux_write_fail", 66), RuntimeLabel("linux_write_done", 68),
     RuntimeLabel("linux_ReadFile", 71), RuntimeLabel("linux_read_fail", 105), RuntimeLabel("linux_read_done", 107),
     RuntimeLabel("linux_ExitProcess", 110), RuntimeLabel("linux_VirtualAlloc", 121), RuntimeLabel("linux_valloc_res_prot", 181),
-    RuntimeLabel("linux_valloc_commit", 225), RuntimeLabel("linux_valloc_fail", 259),
-    RuntimeLabel("linux_valloc_reset", 262), RuntimeLabel("linux_valloc_reset_done", 290), RuntimeLabel("linux_VirtualFree", 301),
-    RuntimeLabel("linux_vfree_done", 335),
+    RuntimeLabel("linux_valloc_commit", 225), RuntimeLabel("linux_valloc_fail", 259), RuntimeLabel("linux_valloc_reset", 262),
+    RuntimeLabel("linux_valloc_reset_done", 290), RuntimeLabel("linux_VirtualFree", 301), RuntimeLabel("linux_vfree_done", 335),
     RuntimeLabel("linux_Sleep", 347), RuntimeLabel("linux_sleep_poll", 366), RuntimeLabel("linux_sleep_done", 379),
-    RuntimeLabel("linux_InitializeCriticalSection", 382), RuntimeLabel("linux_EnterCriticalSection", 389),
-    RuntimeLabel("linux_cs_lock_loop", 422), RuntimeLabel("linux_cs_lock_done", 451), RuntimeLabel("linux_LeaveCriticalSection", 464),
-    RuntimeLabel("linux_cs_leave_release", 502), RuntimeLabel("linux_cs_leave_done", 525), RuntimeLabel("linux_CreateThread", 526),
-    RuntimeLabel("linux_pthread_start", 837), RuntimeLabel("linux_thread_create_cleanup", 897), RuntimeLabel("linux_thread_create_fail", 912),
-    RuntimeLabel("linux_WaitForSingleObject", 1006), RuntimeLabel("linux_thread_wait_loop", 1100), RuntimeLabel("linux_thread_wait_join", 1143),
-    RuntimeLabel("linux_thread_wait_join_claim", 1143), RuntimeLabel("linux_thread_wait_join_owned", 1215), RuntimeLabel("linux_thread_wait_join_release", 1227),
-    RuntimeLabel("linux_thread_wait_ok", 1241), RuntimeLabel("linux_thread_wait_failed", 1248), RuntimeLabel("linux_thread_wait_timeout", 1255),
-    RuntimeLabel("linux_thread_wait_done", 1260), RuntimeLabel("linux_CloseHandle", 1349), RuntimeLabel("linux_thread_close_unmap", 1482),
-    RuntimeLabel("linux_thread_close_fail", 1513), RuntimeLabel("linux_thread_close_done", 1515), RuntimeLabel("linux_fmod", 1600),
-    RuntimeLabel("linux__gcvt", 1623), RuntimeLabel("linux_gcvt_abs", 1676), RuntimeLabel("linux_gcvt_int_loop", 1706),
-    RuntimeLabel("linux_gcvt_reverse_loop", 1746), RuntimeLabel("linux_gcvt_int_done", 1775), RuntimeLabel("linux_gcvt_carry_loop", 1830),
-    RuntimeLabel("linux_gcvt_carry_increment", 1870), RuntimeLabel("linux_gcvt_fraction_ready", 1880), RuntimeLabel("linux_gcvt_frac_loop", 1903),
-    RuntimeLabel("linux_gcvt_trim", 1945), RuntimeLabel("linux_gcvt_terminate", 1962), RuntimeLabel("linux_SetConsoleOutputCP", 1982),
-    RuntimeLabel("linux_FreeConsole", 1988), RuntimeLabel("linux_LocalFree", 1994), RuntimeLabel("linux_GetCommandLineW", 2000),
-    RuntimeLabel("linux_CommandLineToArgvW", 2003), RuntimeLabel("linux_WriteConsoleW", 2006), RuntimeLabel("linux_MultiByteToWideChar", 2009),
-    RuntimeLabel("linux_WideCharToMultiByte", 2012)
+    RuntimeLabel("linux_InitializeCriticalSection", 382), RuntimeLabel("linux_EnterCriticalSection", 389), RuntimeLabel("linux_cs_lock_loop", 422),
+    RuntimeLabel("linux_cs_lock_done", 451), RuntimeLabel("linux_LeaveCriticalSection", 464), RuntimeLabel("linux_cs_leave_release", 502),
+    RuntimeLabel("linux_cs_leave_done", 525), RuntimeLabel("linux_CreateThread", 526), RuntimeLabel("linux_pthread_start", 837),
+    RuntimeLabel("linux_thread_create_cleanup", 897), RuntimeLabel("linux_thread_create_fail", 912), RuntimeLabel("linux_WaitForSingleObject", 1006),
+    RuntimeLabel("linux_thread_wait_loop", 1100), RuntimeLabel("linux_thread_wait_join", 1143), RuntimeLabel("linux_thread_wait_join_claim", 1143),
+    RuntimeLabel("linux_thread_wait_join_owned", 1215), RuntimeLabel("linux_thread_wait_join_release", 1227), RuntimeLabel("linux_thread_wait_ok", 1241),
+    RuntimeLabel("linux_thread_wait_failed", 1248), RuntimeLabel("linux_thread_wait_timeout", 1255), RuntimeLabel("linux_thread_wait_done", 1260),
+    RuntimeLabel("linux_CloseHandle", 1349), RuntimeLabel("linux_thread_close_unmap", 1482), RuntimeLabel("linux_thread_close_fail", 1513),
+    RuntimeLabel("linux_thread_close_done", 1515), RuntimeLabel("linux_fmod", 1600), RuntimeLabel("linux__gcvt", 1623),
+    RuntimeLabel("linux_gcvt_find_e", 1727), RuntimeLabel("linux_gcvt_exp_found", 1744), RuntimeLabel("linux_gcvt_exp_plus", 1777),
+    RuntimeLabel("linux_gcvt_exp_digits", 1785), RuntimeLabel("linux_gcvt_exp_done", 1811), RuntimeLabel("linux_gcvt_exp_nonnegative", 1818),
+    RuntimeLabel("linux_gcvt_digits_start", 1839), RuntimeLabel("linux_gcvt_digits_copy", 1859), RuntimeLabel("linux_gcvt_round17", 1898),
+    RuntimeLabel("linux_gcvt_round17_zero", 1932), RuntimeLabel("linux_gcvt_round17_digit", 1952), RuntimeLabel("linux_gcvt_round17_done", 1958),
+    RuntimeLabel("linux_gcvt_round", 1980), RuntimeLabel("linux_gcvt_round_zero", 2014), RuntimeLabel("linux_gcvt_round_digit", 2034),
+    RuntimeLabel("linux_gcvt_round_done", 2040), RuntimeLabel("linux_gcvt_sign_done", 2058), RuntimeLabel("linux_gcvt_fixed_int", 2114),
+    RuntimeLabel("linux_gcvt_fixed_zero", 2148), RuntimeLabel("linux_gcvt_fixed_int_done", 2154), RuntimeLabel("linux_gcvt_fixed_frac", 2188),
+    RuntimeLabel("linux_gcvt_fixed_pad", 2204), RuntimeLabel("linux_gcvt_fixed_pad_loop", 2222), RuntimeLabel("linux_gcvt_fixed_trim", 2233),
+    RuntimeLabel("linux_gcvt_fixed_trim_loop", 2239), RuntimeLabel("linux_gcvt_fixed_trim_done", 2257), RuntimeLabel("linux_gcvt_exponential", 2268),
+    RuntimeLabel("linux_gcvt_exp_trim", 2273), RuntimeLabel("linux_gcvt_exp_trim_done", 2294), RuntimeLabel("linux_gcvt_exp_copy", 2324),
+    RuntimeLabel("linux_gcvt_exp_digits_done", 2340), RuntimeLabel("linux_gcvt_exp_signed", 2375), RuntimeLabel("linux_gcvt_exp_sign_done", 2381),
+    RuntimeLabel("linux_gcvt_special", 2436), RuntimeLabel("linux_gcvt_not_inf", 2471), RuntimeLabel("linux_gcvt_indefinite", 2539),
+    RuntimeLabel("linux_gcvt_special_copy", 2560), RuntimeLabel("linux_gcvt_special_store", 2579), RuntimeLabel("linux_gcvt_done", 2584),
+    RuntimeLabel("linux_gcvt_return", 2587), RuntimeLabel("linux_SetConsoleOutputCP", 2606), RuntimeLabel("linux_FreeConsole", 2612),
+    RuntimeLabel("linux_LocalFree", 2618), RuntimeLabel("linux_GetCommandLineW", 2624), RuntimeLabel("linux_CommandLineToArgvW", 2627),
+    RuntimeLabel("linux_WriteConsoleW", 2630), RuntimeLabel("linux_MultiByteToWideChar", 2633), RuntimeLabel("linux_WideCharToMultiByte", 2636)
   ]
 end function
 
@@ -197,7 +207,7 @@ function _runtime_blob_raw()
   // implementation below. Sleep(0) and contended runtime-monitor acquisition
   // use sched_yield so a collector cannot starve the mutator whose safepoint or
   // monitor release it is awaiting.
-  return fromHex("83f9f60f840b00000083f9f57409b802000000c333c0c3b801000000c35756488bf9488bf2418bd0b8010000000f054885c00f880a000000418901b801000000eb0233c05e5fc35756488bf9488bf2418bd033c00f054885c00f880a000000418901b801000000eb0233c05e5fc38bf9b83c0000000f050f0b49f7c0000008000f85800000004585c0418bc025002000000f844a0000005756488bf9488bf2418bc02500100000ba0000000085c07405ba0300000041ba2200000049c7c0ffffffff4533c9b8090000000f054c8bd85e5f498bc3483d01f0ffff0f8323000000c35756488bf9488bf2ba03000000b80a0000000f054c8bd85e5f4d85db7504488bc1c333c0c35756488bf9488bf2ba04000000b81c0000000f054885c07503488bc75e5f483d01f0ffff73d7c35756488bf9488bf2ba04000000b81c0000000f054885c0750933d2b80a0000000f055e5f4885c00f94c00fb6c0c3575685c90f8509000000b8180000000f05eb0d33ff33f68bd1b8070000000f055e5fc3c70100000000c34c8bd1b8ba0000000f05448bc8418b4204413bc1750b418b4208ffc041894208c333c0ba01000000f0410fb1120f840b000000f390b8180000000f05ebe345894a0441c7420801000000c34c8bd1b8ba0000000f05418b52043bd00f8527000000418b520883fa017e07ffca41895208c341c742080000000041c742040000000041c70200000000c3415441554156415757564d8be84d8bf14c8b7c246033ffbe00001000ba0300000041ba2200000049c7c0ffffffff4533c9b8090000000f054881f801f0ffff0f83800000004c8be0498db42400001000bf000f3501498bd44d8bd44533c0b8380000000f054885c00f841d0000004885c00f883f0000004189074d8bdc5e5f415f415e415d415c498bc3c3498d442440488bf0bf01100000b89e0000000f054883ec20498bce498bc5ffd0b83c00000033ff0f050f0b498bfcbe00001000b80b0000000f055e5f415f415e415d415c33c0c3415441554c8be1448bea418b042485c00f841e0000004585ed0f841c000000b901000000e847feffff4183fdff74db41ffcdebd633c0e905000000b802010000415d415cc35756488bf9be00001000b80b0000000f055e5f4833c04885c0b801000000c34154415541564881eca0000000f30f7f3424f30f7f7c2410f3440f7f442420f3440f7f4c2430f3440f7f542440f3440f7f5c2450f3440f7f642460f3440f7f6c2470f3440f7fb42480000000f3440f7fbc24900000004c8be1448bea418b44240885c00f841e0000004585ed0f8450000000b901000000e8e5fcffff4183fdff74da41ffcdebd5418b44242085c00f851d000000498b3c2433f6ff150000000085c00f851000000041c74424200100000033c0e90f000000b8ffffffffe905000000b802010000f30f6f3424f30f6f7c2410f3440f6f442420f3440f6f4c2430f3440f6f542440f3440f6f5c2450f3440f6f642460f3440f6f6c2470f3440f6fb42480000000f3440f6fbc24900000004881c4a0000000415e415d415cc3415457564881eca0000000f30f7f3424f30f7f7c2410f3440f7f442420f3440f7f4c2430f3440f7f542440f3440f7f4c2430f3440f7f542440f3440f7f5c2450f3440f7f642460f3440f7f6c2470f3440f7fb42480000000f3440f7fbc24900000004c8be1418b44240885c00f8543000000418b44242085c00f8514000000498b3c2433f6ff150000000085c00f8522000000498bfcbe00100000b80b0000000f054885c00f850a000000b801000000e90200000033c0f30f6f3424f30f6f7c2410f3440f6f442420f3440f6f4c2430f3440f6f542440f3440f6f5c2450f3440f6f642460f3440f6f6c2470f3440f6fb42480000000f3440f6fbc24900000004881c4a00000005e5f415cc3f20f10d0f20f5ed1660f3a0bd203f20f59d1f20f5cc2c353415441554156415756574d8be04d8be866480f7ec04c8bd849c1eb3f48d1e048d1e866480f6ec04d85db740841c645002d49ffc5f24c0f2cf04d8bfd4d85f60f850d00000041c645003049ffc5e945000000498bc64899bb0a00000048f7f383c2304188550049ffc54c8bf04d85f675e14d8bd74d8bdd49ffcb4d3bd30f8314000000418a02418a1341881241880349ffc249ffcbebe3f24c0f2cf0f2490f2acef20f5cc1b840420f00f2480f2ac8f20f59c1660f3a0bc000f24c0f2cf04981fe40420f000f85350000004d8bd549ffca418a023c390f851a00000041c602304d3bd777e941c6073141c645003049ffc5e95c0000000401418802e9520000004d85f60f844900000041c645002e49ffc541bfa0860100498bc6489949f7f783c0304188450049ffc54c8bf2498bc74899bb0a00000048f7f34c8bf84d85ff75d6418a45ff3c300f850500000049ffcdebef41c6450000498bc45f5e415f415e415d415c5bc3b801000000c3b801000000c3b801000000c333c0c333c0c333c0c333c0c333c0c3")
+  return fromHex("83f9f60f840b00000083f9f57409b802000000c333c0c3b801000000c35756488bf9488bf2418bd0b8010000000f054885c00f880a000000418901b801000000eb0233c05e5fc35756488bf9488bf2418bd033c00f054885c00f880a000000418901b801000000eb0233c05e5fc38bf9b83c0000000f050f0b49f7c0000008000f85800000004585c0418bc025002000000f844a0000005756488bf9488bf2418bc02500100000ba0000000085c07405ba0300000041ba2200000049c7c0ffffffff4533c9b8090000000f054c8bd85e5f498bc3483d01f0ffff0f8323000000c35756488bf9488bf2ba03000000b80a0000000f054c8bd85e5f4d85db7504488bc1c333c0c35756488bf9488bf2ba04000000b81c0000000f054885c07503488bc75e5f483d01f0ffff73d7c35756488bf9488bf2ba04000000b81c0000000f054885c0750933d2b80a0000000f055e5f4885c00f94c00fb6c0c3575685c90f8509000000b8180000000f05eb0d33ff33f68bd1b8070000000f055e5fc3c70100000000c34c8bd1b8ba0000000f05448bc8418b4204413bc1750b418b4208ffc041894208c333c0ba01000000f0410fb1120f840b000000f390b8180000000f05ebe345894a0441c7420801000000c34c8bd1b8ba0000000f05418b52043bd00f8527000000418b520883fa017e07ffca41895208c341c742080000000041c742040000000041c70200000000c3415441554156415757564d8be84d8bf14c8b7c246033ffbe00001000ba0300000041ba2200000049c7c0ffffffff4533c9b8090000000f054881f801f0ffff0f83800000004c8be0498db42400001000bf000f3501498bd44d8bd44533c0b8380000000f054885c00f841d0000004885c00f883f0000004189074d8bdc5e5f415f415e415d415c498bc3c3498d442440488bf0bf01100000b89e0000000f054883ec20498bce498bc5ffd0b83c00000033ff0f050f0b498bfcbe00001000b80b0000000f055e5f415f415e415d415c33c0c3415441554c8be1448bea418b042485c00f841e0000004585ed0f841c000000b901000000e847feffff4183fdff74db41ffcdebd633c0e905000000b802010000415d415cc35756488bf9be00001000b80b0000000f055e5f4833c04885c0b801000000c34154415541564881eca0000000f30f7f3424f30f7f7c2410f3440f7f442420f3440f7f4c2430f3440f7f542440f3440f7f5c2450f3440f7f642460f3440f7f6c2470f3440f7fb42480000000f3440f7fbc24900000004c8be1448bea418b44240885c00f841e0000004585ed0f8450000000b901000000e8e5fcffff4183fdff74da41ffcdebd5418b44242085c00f851d000000498b3c2433f6ff150000000085c00f851000000041c74424200100000033c0e90f000000b8ffffffffe905000000b802010000f30f6f3424f30f6f7c2410f3440f6f442420f3440f6f4c2430f3440f6f542440f3440f6f5c2450f3440f6f642460f3440f6f6c2470f3440f6fb42480000000f3440f6fbc24900000004881c4a0000000415e415d415cc3415457564881eca0000000f30f7f3424f30f7f7c2410f3440f7f442420f3440f7f4c2430f3440f7f542440f3440f7f4c2430f3440f7f542440f3440f7f5c2450f3440f7f642460f3440f7f6c2470f3440f7fb42480000000f3440f7fbc24900000004c8be1418b44240885c00f8543000000418b44242085c00f8514000000498b3c2433f6ff150000000085c00f8522000000498bfcbe00100000b80b0000000f054885c00f850a000000b801000000e90200000033c0f30f6f3424f30f6f7c2410f3440f6f442420f3440f6f4c2430f3440f6f542440f3440f6f5c2450f3440f6f642460f3440f6f6c2470f3440f6fb42480000000f3440f6fbc24900000004881c4a00000005e5f415cc3f20f10d0f20f5ed1660f3a0bd203f20f59d1f20f5cc2c353415441554156415756574883ec404d8be0448beaf20f11042466480f7ec0488bd848d1e348d1eb4c8bd349c1ea344981faff0700000f84f1020000b8252e2a654889442428498bcd4883c105498bfcbe40000000488d542428b801000000ff1500000000498bf40fb60683f8650f840500000048ffc6ebef48ffc64533f633db0fb60683f82d0f850d000000bb0100000048ffc6e90800000083f82b750348ffc60fb60685c00f840f0000004d6bf60a83e8304c03f048ffc6ebe685db740349f7de49ffc64533c04d8bd4410fb60283f82d750349ffc24c8d7c2410418a024188074983c202bb10000000418a024188470149ffc249ffc7ffcb75ef4983ef10410fb60283f8350f8c41000000bb100000004d8d1c1f410fb60383f8390f852500000041c60330ffcb79e741c60731bb010000004d8d1c1f41c60330ffc383fb117cf149ffc0eb0683c0014188034d8d5f0f410fb60383f8350f8c41000000bb0e0000004d8d1c1f410fb60383f8390f852500000041c60330ffcb79e741c60731bb010000004d8d1c1f41c60330ffc383fb0f7cf149ffc0eb0683c001418803498bf4488b04244885c07906c6062d48ffc64d85f60f88c90000004d3bf50f8fc0000000498bdd492bde4d8bd64d03d04d85d20f84330000004d8bdf498bfa4883ff0f7e05bf0f000000418a03880649ffc348ffc648ffcf75f04983fa0f0f8e0e000000c6063048ffc6eb06c6063048ffc64885db0f84a5010000c6062e48ffc64f8d1c17498bfd492bfa4885ff0f8410000000418a03880649ffc348ffc648ffcf75f0488bfb4903fa492bfd4885ff0f840b000000c6063048ffc648ffcf75f54c8bde49ffcb410fb60383f8300f850500000049ffcbebee49ffc3498bf3e93c010000bb0e0000004d8d1c1f410fb60383f8300f8504000000ffcb79eb418a07880648ffc6c6062e48ffc6488bfb4885ff0f84140000004d8d5f01418a03880649ffc348ffc648ffcf75f04d8bd64d03d049ffcac6066548ffc64d85d20f890b000000c6062d48ffc649f7daeb06c6062b48ffc6498bc24899bb6400000048f7f383c030880648ffc6488bc24899bb0a00000048f7f383c030880648ffc680c230881648ffc6e9940000004c8bdb49c1e30c49c1eb0c4d85db0f850f00000048ba312e23494e460000e95900000066490f7ec248b8000000000000f8ff4c3bd00f842c00000048ba312e23534e414e00498bc348c1e83348a9010000000f842400000048ba312e23514e414e00e91500000048ba2d312e23494e4400498bf4488916e91b000000498bf466490f7ec24d85d27906c6062d48ffc6488916eb03c60600498bc44883c4405f5e415f415e415d415c5bc3b801000000c3b801000000c3b801000000c333c0c333c0c333c0c333c0c333c0c3")
 end function
 
 /// Split the stable non-thread helpers around the complete superseded native thread range. emit_runtime inserts the canonical pthread block between them.
@@ -255,6 +265,7 @@ function emit_runtime(state)
   state.asm = a.add_patch(state.asm, blob_base + RUNTIME_PTHREAD_CREATE_PATCH, "elfiat_runtime_pthread_create", "rip32")
   state.asm = a.add_patch(state.asm, blob_base + RUNTIME_PTHREAD_WAIT_PATCH, "elfiat_runtime_pthread_join", "rip32")
   state.asm = a.add_patch(state.asm, blob_base + RUNTIME_PTHREAD_CLOSE_PATCH, "elfiat_runtime_pthread_join", "rip32")
+  state.asm = a.add_patch(state.asm, blob_base + RUNTIME_SNPRINTF_PATCH, "elfiat_runtime_snprintf", "rip32")
   state = sysv.emit_extern_thunks(state, false)
   return state
 end function

@@ -37,7 +37,8 @@ def main() -> int:
             struct.pack_into('<i', code, pos, cg.asm.labels[target] - pos - 4)
         else:
             external.append((pos, target))
-    assert [name for _, name in external] == ['elfiat_runtime_pthread_create', 'elfiat_runtime_pthread_join', 'elfiat_runtime_pthread_join']
+    assert [name for _, name in external] == ['elfiat_runtime_pthread_create', 'elfiat_runtime_pthread_join',
+                                              'elfiat_runtime_pthread_join', 'elfiat_runtime_snprintf']
     path = ml_root / 'mlc/linux_runtime.ml'
     source = path.read_text(encoding='utf-8')
     constants = dict((name, int(value)) for name, value in re.findall(r'const (RUNTIME_\w+) = (\d+)', source))
@@ -58,7 +59,9 @@ def main() -> int:
                       lambda m: m[1] + code[start:end].hex() + m[2], expected)
     offsets = {'RUNTIME_EXIT_SYSCALL_OFFSET': exit_offset, 'RUNTIME_LEGACY_THREAD_START': start,
                'RUNTIME_LEGACY_THREAD_END': start + len(legacy),
-               **dict(zip(('RUNTIME_PTHREAD_CREATE_PATCH', 'RUNTIME_PTHREAD_WAIT_PATCH', 'RUNTIME_PTHREAD_CLOSE_PATCH'), (p for p, _ in external)))}
+               **dict(zip(('RUNTIME_PTHREAD_CREATE_PATCH', 'RUNTIME_PTHREAD_WAIT_PATCH',
+                           'RUNTIME_PTHREAD_CLOSE_PATCH', 'RUNTIME_SNPRINTF_PATCH'),
+                          (p for p, _ in external)))}
     for name, value in offsets.items():
         expected = re.sub(rf'(const {name} = )\d+', lambda m: m[1] + str(value), expected)
     expected = re.sub(r'(RuntimeLabel\("([^"]+)", )\d+(\))',
@@ -68,7 +71,8 @@ def main() -> int:
     offsets_in_order = [cg.asm.labels[name] for name in declared]
     assert offsets_in_order == sorted(offsets_in_order), 'Runtime labels must be in emission order'
     if expected == source:
-        print(f'OK: canonical Linux runtime blob ({len(code)} bytes; {len(declared)} labels; 3 external relocations)')
+        print(f'OK: canonical Linux runtime blob ({len(code)} bytes; {len(declared)} labels; '
+              f'{len(external)} external relocations)')
         return 0
     if not args.patch:
         print('FAIL: ML Linux runtime blob differs from the current Python assembler; run this script with --patch')
