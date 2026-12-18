@@ -1041,6 +1041,7 @@ function main(args)
   if _test(compiler_path, repo_root, "bytes_64bit", "tests\\bytes_64bit.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
   if _test(compiler_path, repo_root, "process_spawn", "tests\\process_spawn.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
   if _test(compiler_path, repo_root, "net_ipv6", "tests\\net_ipv6.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+if _test(compiler_path, repo_root, "json_runtime", "tests\\json_runtime.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
 
   // Existing ns/import framework tests
   if _test(compiler_path, repo_root, "ns_basic", "tests\\ns_import_tests\\cases\\basic\\main.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
