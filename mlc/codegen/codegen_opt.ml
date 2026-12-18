@@ -44,6 +44,10 @@ function unused_functions(state)
   declarations = t.fastmap_new(256)
   for each file_entry in t.fastmap_items(files)
     if file_entry[0] == "" then continue end if
+    // Lowered async, iterator and `select` bodies carry the synthetic source
+    // name `__ml_generated__`, which has no file on disk. Python aborts the
+    // whole pruning pass when a source cannot be read; keep that behaviour.
+    if fs.exists(file_entry[0]) == false then return result end if
     source = fs.readAllBytes(file_entry[0])
     if typeof(source) != "bytes" then return result end if
     position = 0
