@@ -137,7 +137,7 @@ function Invoke-CompilerVersionCheck {
   Write-LogLine ""
   Write-LogLine "== $Name =="
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
-  $expected = "MiniLang Compiler 1.3.37"
+  $expected = "MiniLang Compiler 1.3.38"
   $exitCode = 0
 
   foreach ($flag in @("-version", "--version")) {
@@ -256,8 +256,8 @@ function Test-LinuxRuntimeBlobLayout {
     # pthread shim. The separate Python blob gate verifies every byte/label;
     # this dependency-free native gate pins the refreshed layout and imports,
     # including the libc snprintf thunk used for exact double formatting.
-    $passed = ($rawBytes -eq 2429 -and $pthreadBytes -eq 1074 -and
-               $start -eq 526 -and $end -eq 1390 -and $finalBytes -eq 2639)
+    $passed = ($rawBytes -eq 2458 -and $pthreadBytes -eq 1074 -and
+               $start -eq 526 -and $end -eq 1390 -and $finalBytes -eq 2668)
     # The blob emitter consumes labels in source order; a correct inventory
     # with unsorted offsets would duplicate slices and silently change code.
     $previousOffset = -1

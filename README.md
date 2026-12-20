@@ -8,10 +8,10 @@ This compiler is written in MiniLang and compiles Classic `.ml` and Modern `.ml2
 itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniLangCompilerPy)
 provides the bootstrap implementation and a second code-generation path.
 
-Version 1.3.37 packs Linux x64 shared objects: `--emit library --target
+The built-in packer supports Linux x64 shared objects: `--emit library --target
 linux-x64 --pack` produces a drop-in `.so` that unpacks itself from `DT_INIT`
 before the first call, and `--unpack-exe` restores the original bytes. See the
-[release notes](RELEASE_NOTES_1.3.37.md).
+[release notes](RELEASE_NOTES_1.3.38.md).
 
 Version 1.3.36 repairs `--emit library` chains: a library that exports functions
 using the `std.bytes` float accessors can be imported by another library or

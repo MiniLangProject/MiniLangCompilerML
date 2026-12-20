@@ -409,30 +409,25 @@ function _phdr_rows(image)
   rows = []
   for i = 0 to count - 1
     pos = phoff + i * 56
+    // Keep unsigned ELF fields representable as positive MiniLang integers.
+    for field = 1 to 6
+      if _u32(image, pos + field * 8 + 4) >= 0x10000000 then return error(1, "invalid ELF program header field") end if
+    end for
     rows = rows + [[_u32(image, pos), _u32(image, pos + 4), _u64(image, pos + 8), _u64(image, pos + 16), _u64(image, pos + 24), _u64(image, pos + 32), _u64(image, pos + 40), _u64(image, pos + 48)]]
   end for
   return rows
 end function
 
-/// Convert a mapped virtual address to its file offset within the load segments.
+/// Check a complete file-backed span in the original shared object.
 /// @param loads Load segment program headers.
-/// @param address Virtual address from a relocation table.
-function _load_offset(loads, address)
+/// @param address Original file offset and virtual address.
+/// @param size Span size in bytes.
+/// @param flags Required ELF segment permission bits.
+function _mapped_span(loads, address, size, flags)
   for each row in loads
-    if address >= row[3] and address < row[3] + row[5] then return row[2] + address - row[3] end if
+    if (row[1] & flags) == flags and address >= row[2] and address + size <= row[2] + row[5] then return true end if
   end for
-  return -1
-end function
-
-/// Return the last dynamic value for a tag, or -1 when the tag is absent.
-/// @param entries Parsed dynamic table entries.
-/// @param tag Dynamic tag to look up.
-function _dyn_value(entries, tag)
-  value = -1
-  for each entry in entries
-    if entry[0] == tag then value = entry[1] end if
-  end for
-  return value
+  return false
 end function
 
 /// Report the compacted trailer size and file shift of a packed shared object.
@@ -450,11 +445,11 @@ function _elf_shared_trail(image)
 end function
 
 /// Pack a generated ELF shared object by emptying its executable segment.
-/// The loader stub, compressed code and a copied dynamic table take the place
-/// of the removed text pages. DT_INIT points at the stub, so the loader decodes
-/// the text before any exported function can run.
+/// Compact the remaining file data while keeping its virtual addresses. Append
+/// the loader stub, compressed code and a copy of the dynamic table with DT_INIT.
 /// @param original Compiler-generated ELF shared object bytes.
-function _pack_shared_elf(original)
+/// @param content_end End of the ELF data before the optional MiniLang overlay.
+function _pack_shared_elf(original, content_end)
   if len(original) < 4096 or len(original) > IMAGE_LIMIT or slice(original, 0, 4) != bytes([127, 69, 76, 70]) or slice(original, 4, 2) != bytes([2, 1]) then
     return error(1, "only compiler-generated ELF64 images are supported")
   end if
@@ -463,7 +458,7 @@ function _pack_shared_elf(original)
   end if
   rows = try(_phdr_rows(original))
   if typeof(rows) == "error" then return error(1, "unsupported ELF program headers") end if
-  if 64 + (len(rows) + 3) * 56 > 4096 then return error(1, "unsupported ELF program headers") end if
+  if len(rows) > 29 then return error(1, "unsupported ELF program headers") end if
   loads = []
   text_index = -1
   dynamic_index = -1
@@ -484,50 +479,78 @@ function _pack_shared_elf(original)
   text = rows[text_index]
   text_off = text[2]
   text_size = text[5]
-  if text_off != 4096 or text[3] != 4096 or text_size <= 0 or text_size != text[6] or text_off + text_size > len(original) then
+  if text[1] != 5 or text_off != 4096 or text[3] != 4096 or text_size <= 0 or text_size != text[6] or text_size > content_end - text_off then
     return error(1, "invalid ELF text segment")
   end if
   hole_end = 4096 + _align(text_size, 4096)
+  load_end = 0
+  for each row in loads
+    off = row[2]
+    file_size = row[5]
+    mem_size = row[6]
+    if off != row[3] or row[7] != 4096 or off % 4096 != 0 or off < load_end or off > content_end or file_size > mem_size or file_size > content_end - off or mem_size > IMAGE_LIMIT then
+      return error(1, "unsupported ELF load segment")
+    end if
+    load_end = _align(off + mem_size, 4096)
+  end for
   for i = 0 to len(rows) - 1
     if rows[i][0] == 3 then return error(1, "position-independent executables are not supported") end if
-    if i != text_index and rows[i][2] != 0 and rows[i][2] > 4096 and rows[i][2] < hole_end then return error(1, "unsupported ELF segment layout") end if
+    if i != text_index and rows[i][2] >= 4096 and rows[i][2] < hole_end then return error(1, "unsupported ELF segment layout") end if
   end for
   dynamic = rows[dynamic_index]
-  if dynamic[5] < 16 or dynamic[5] % 16 != 0 or dynamic[2] + dynamic[5] > len(original) then return error(1, "invalid ELF dynamic segment") end if
-  total = dynamic[5] div 16
-  if _u64(original, dynamic[2] + (total - 1) * 16) != 0 then return error(1, "unterminated ELF dynamic segment") end if
-  count = total
-  while count > 0 and _u64(original, dynamic[2] + (count - 1) * 16) == 0
-    count = count - 1
-  end while
-  if count == 0 then return error(1, "shared objects with entry code, text relocations or RELR are not supported") end if
-  entries = []
-  for i = 0 to count - 1
-    pos = dynamic[2] + i * 16
-    entries = entries + [[_u64(original, pos), _u64(original, pos + 8)]]
-  end for
-  for each entry in entries
-    tag = entry[0]
-    if tag == 12 or tag == 13 or tag == 22 or tag == 25 or tag == 26 or tag == 32 or tag == 35 or tag == 36 or tag == 37 then
+  table_off = dynamic[2]
+  if dynamic[5] < 16 or dynamic[5] > content_end or dynamic[5] % 16 != 0 or table_off != dynamic[3] or _mapped_span(loads, table_off, dynamic[5], 2) == false then return error(1, "invalid ELF dynamic segment") end if
+  count = -1
+  seen = 0
+  rela_address = 0
+  rela_size = -1
+  rela_width = 0
+  for i = 0 to (dynamic[5] div 16) - 1
+    pos = table_off + i * 16
+    tag = _u32(original, pos)
+    if _u32(original, pos + 4) != 0 then return error(1, "unsupported ELF dynamic tag") end if
+    if tag == 0 then
+      if count < 0 then count = i end if
+      continue
+    end if
+    if count >= 0 then return error(1, "data after ELF DT_NULL") end if
+    if tag == 12 or tag == 13 or tag == 22 or tag == 25 or tag == 26 or tag == 32 or tag == 35 or tag == 36 or tag == 37 or (tag == 30 and (_u32(original, pos + 8) & 4) != 0) then
       return error(1, "shared objects with entry code, text relocations or RELR are not supported")
     end if
+    // Only the tags produced by the MiniLang shared-object builders are supported.
+    if tag == 1 then continue end if // DT_NEEDED can repeat.
+    bit = tag
+    if tag == 0x6FFFFFF9 then
+      bit = 31 // DT_RELACOUNT
+    else if tag != 4 and tag != 5 and tag != 6 and tag != 7 and tag != 8 and tag != 9 and tag != 10 and tag != 11 and tag != 14 and tag != 29 then
+      return error(1, "unsupported ELF dynamic tag")
+    end if
+    if (seen & (1 << bit)) != 0 then return error(1, "unsupported ELF dynamic tag") end if
+    seen = seen | (1 << bit)
+    if tag >= 7 and tag <= 9 then
+      if _u32(original, pos + 12) != 0 then return error(1, "invalid ELF relocation table") end if
+      value = _u32(original, pos + 8)
+      if tag == 7 then rela_address = value end if
+      if tag == 8 then rela_size = value end if
+      if tag == 9 then rela_width = value end if
+    end if
   end for
-  for each check in [[7, 8, 24], [17, 18, 16], [23, 2, 24]]
-    address = _dyn_value(entries, check[0])
-    size = _dyn_value(entries, check[1])
-    if size <= 0 then continue end if
-    if address <= 0 or size % check[2] != 0 or address + size > IMAGE_LIMIT then return error(1, "invalid ELF relocation table") end if
-    position = _load_offset(loads, address)
-    if position < 0 then return error(1, "unmapped ELF relocation address") end if
-    for index = 0 to size div check[2] - 1
-      target = _u64(original, position + index * check[2])
-      if target < 4096 or (target >= text[3] and target < text[3] + text_size) then return error(1, "text relocations are not supported") end if
+  if count <= 0 then return error(1, "unterminated or empty ELF dynamic segment") end if
+  if (seen & ((1 << 7) | (1 << 8) | (1 << 9))) != 0 then
+    if rela_width != 24 or rela_address < hole_end or rela_size < 0 or rela_size % 24 != 0 or _mapped_span(loads, rela_address, rela_size, 0) == false then
+      return error(1, "invalid ELF relocation table")
+    end if
+    for index = 0 to (rela_size div 24) - 1
+      pos = rela_address + index * 24
+      if _u32(original, pos + 4) != 0 then return error(1, "unsupported ELF relocation") end if
+      target = _u32(original, pos)
+      if target < hole_end then return error(1, "text relocations are not supported") end if
+      kind = _u32(original, pos + 8)
+      if (kind != 6 and kind != 8) or _mapped_span(loads, target, 8, 2) == false then return error(1, "unsupported ELF relocation") end if
     end for
-  end for
+  end if
   compressed = try(lz4.encode(slice(original, text_off, text_size)))
   if typeof(compressed) == "error" then return compressed end if
-  content_end = try(_content_end(original))
-  if typeof(content_end) == "error" then return content_end end if
   shift = hole_end - text_off
   if content_end < hole_end then return error(1, "invalid ELF image size") end if
   trail_start = 0
@@ -570,10 +593,7 @@ function _pack_shared_elf(original)
   new_rows = new_rows + [[1, 6, packed_off, packed_va, packed_va, payload_end - packed_off, payload_end - packed_off, 4096]]
   new_rows = new_rows + [[0, 0, SHARED_MARKER, 0, 0, content_end - trail_start, shift, 0]]
   table = bytes(dynamic_size, 0)
-  for i = 0 to count - 1
-    copyBytes(table, i * 16, t.u64(entries[i][0]), 0, 8)
-    copyBytes(table, i * 16 + 8, t.u64(entries[i][1]), 0, 8)
-  end for
+  copyBytes(table, 0, original, table_off, count * 16)
   copyBytes(table, count * 16, t.u64(12), 0, 8)
   copyBytes(table, count * 16 + 8, t.u64(loader_va), 0, 8)
   image = bytes(payload_end, 0)
@@ -582,6 +602,11 @@ function _pack_shared_elf(original)
   copyBytes(image, loader_off, stub, 0, len(stub))
   copyBytes(image, packed_off, compressed, 0, len(compressed))
   copyBytes(image, dynamic_off, table, 0, dynamic_size)
+  // Section offsets describe the original file and are restored on unpack.
+  image = _set64(image, 40, 0)
+  image = _set16(image, 58, 0)
+  image = _set16(image, 60, 0)
+  image = _set16(image, 62, 0)
   image = _set16(image, 56, len(new_rows))
   for i = 0 to len(new_rows) - 1
     row = new_rows[i]
@@ -702,8 +727,9 @@ function packImage(original)
   if slice(original, 0, 2) == bytes("MZ") then
     layout = try(_pack_pe(original))
   else if slice(original, 0, 4) == bytes([127, 69, 76, 70]) then
+    if len(original) < 64 then return error(1, "invalid ELF image") end if
     if _u16(original, 16) == 3 then
-      layout = try(_pack_shared_elf(original))
+      layout = try(_pack_shared_elf(original, content_end))
     else
       layout = try(_pack_elf(original))
     end if
