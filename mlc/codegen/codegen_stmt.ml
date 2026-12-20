@@ -4623,7 +4623,7 @@ function _typeflow_expr_type(state, ex, known, extended = false)
       if extended and exprmod._opt_builtin_name_is_direct(state, "len") == false then return "" end if
       return "int"
     end if
-    if raw == "typeof" or raw == "typeName" then return "string" end if
+    if (raw == "typeof" or raw == "typeName") and exprmod._opt_builtin_name_is_direct(state, raw) then return "string" end if
     fn_qname = exprmod._opt_static_user_fn(state, cal)
     if fn_qname != "" then
       declared_fn = exprmod._user_function_get(state, fn_qname)

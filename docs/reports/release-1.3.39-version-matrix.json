@@ -1,0 +1,391 @@
+{
+  "release": "1.3.39",
+  "date": "2026-12-20",
+  "baseline": "1.3.38",
+  "compilerVersionFlags": "MiniLang Compiler 1.3.39",
+  "regressionsResolved": [
+    "language_packed_array",
+    "proven_check_elision",
+    "numeric_typeflow_boxing"
+  ],
+  "backendParity": {
+    "windows-x64": {
+      "identicalImageSets": 51,
+      "images": 153,
+      "nativeExecutions": 51,
+      "fixedFixtures": [
+        {
+          "fixture": "proven_check_elision",
+          "bytes": 379392,
+          "sha256": "154d04608db9ee38bebcebf3830dff9adcc132e90469e6a7bd109a0eb6328d02",
+          "sourceSha256": "92772ecfbcbccf1149fa073535103dac676a11ab14b9b2236a07ba54b2aa2bb2",
+          "compilerPaths": [
+            {
+              "host": "python",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native-mlo",
+              "pipeline": "--object-pipeline"
+            }
+          ]
+        },
+        {
+          "fixture": "numeric_typeflow_boxing",
+          "bytes": 375808,
+          "sha256": "efaebbea3dfd0b01dcc0657323bddb6292f9ae7641af40cf90144e8d766c7467",
+          "sourceSha256": "722d4d45bc4cf3f650a9dbea45b2d0b3b1b519ea817f3dad5856225f4c2f0ba5",
+          "compilerPaths": [
+            {
+              "host": "python",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native-mlo",
+              "pipeline": "--object-pipeline"
+            }
+          ]
+        },
+        {
+          "fixture": "language_packed_array",
+          "bytes": 138240,
+          "sha256": "d8ab277909c8df36dfc2453e3530361676a437e4024e5fead11d86d08044578b",
+          "sourceSha256": "8dbfaa1859b1e3fdbe630e538e4bf5c773826967eb9f2ede40009ef20d92905c",
+          "compilerPaths": [
+            {
+              "host": "python",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native-mlo",
+              "pipeline": "--object-pipeline"
+            }
+          ]
+        }
+      ]
+    },
+    "linux-x64": {
+      "identicalImageSets": 51,
+      "images": 153,
+      "nativeExecutions": 51,
+      "fixedFixtures": [
+        {
+          "fixture": "proven_check_elision",
+          "bytes": 387440,
+          "sha256": "de72ed8475a6be5e78dca0e599eb69848d98b461aeb245aa7043b9fda9274edb",
+          "sourceSha256": "92772ecfbcbccf1149fa073535103dac676a11ab14b9b2236a07ba54b2aa2bb2",
+          "compilerPaths": [
+            {
+              "host": "python",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native-mlo",
+              "pipeline": "--object-pipeline"
+            }
+          ]
+        },
+        {
+          "fixture": "numeric_typeflow_boxing",
+          "bytes": 383408,
+          "sha256": "eb40dbe3da2f0948987605d6b0f3f785498fea66a08bf36accc371d3d8540a71",
+          "sourceSha256": "722d4d45bc4cf3f650a9dbea45b2d0b3b1b519ea817f3dad5856225f4c2f0ba5",
+          "compilerPaths": [
+            {
+              "host": "python",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native-mlo",
+              "pipeline": "--object-pipeline"
+            }
+          ]
+        },
+        {
+          "fixture": "language_packed_array",
+          "bytes": 145504,
+          "sha256": "836f4a31cf9fd9b07cf93d87f76d5e51a120a7a0fe61379a9739f7501d8ea135",
+          "sourceSha256": "8dbfaa1859b1e3fdbe630e538e4bf5c773826967eb9f2ede40009ef20d92905c",
+          "compilerPaths": [
+            {
+              "host": "python",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native",
+              "pipeline": "--no-object-pipeline"
+            },
+            {
+              "host": "native-mlo",
+              "pipeline": "--object-pipeline"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "knownParityDifferences": {
+    "windows-x64": [
+      {
+        "fixture": "language_type_guard_object",
+        "target": "windows-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "9994f04e5085a6cca1b6dd4d38c6bef63a94181f74c5cd730eb3bc03d153f9ab"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "acd949c03f7d4d990f0a1cfe721ac5bc0ef38a54cd547095b342b63172dd4987"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "acd949c03f7d4d990f0a1cfe721ac5bc0ef38a54cd547095b342b63172dd4987"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      },
+      {
+        "fixture": "language_performance_features",
+        "target": "windows-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "6a20b3084944117b578cd12631e267263a99b6537a0472ced00817a1bb91d925"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "89f1ff33dede4ce3555666b7e29d3b274f4a24be78c6d08dbd77d26c8cc53c10"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "89f1ff33dede4ce3555666b7e29d3b274f4a24be78c6d08dbd77d26c8cc53c10"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      },
+      {
+        "fixture": "language_extensions",
+        "target": "windows-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "8f4c7e9ad81f66b606b47afeb16094f35af7e3e51b0607df2f5349d9defa5a8e"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "7f056a93dbf52abf0c89362e2b59447625cb26d1582f82877352e1597835ce36"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "7f056a93dbf52abf0c89362e2b59447625cb26d1582f82877352e1597835ce36"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      },
+      {
+        "fixture": "language_class",
+        "target": "windows-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "27aa3f358b3dce9768704b565a8f84f82527e6e06f885fa5886d31f9561cf064"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "fe0b4d9183be4b6010919f4e022d4e992c911339064d13f1c7e5ab774df3e19d"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "fe0b4d9183be4b6010919f4e022d4e992c911339064d13f1c7e5ab774df3e19d"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      },
+      {
+        "fixture": "language_class_features",
+        "target": "windows-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "f621de071a859259dde97b5e4871058e3c41c5c9b1ec3d98fa1dab4558ed4f81"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "0e10a7fae7ef3f2582e31bbdf7f01acc5dfbfa66b98f2e7c27d1aa1433d50bda"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "0e10a7fae7ef3f2582e31bbdf7f01acc5dfbfa66b98f2e7c27d1aa1433d50bda"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      }
+    ],
+    "linux-x64": [
+      {
+        "fixture": "language_type_guard_object",
+        "target": "linux-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "a0f668fa12af5d3615b03e095198b688276f5c126aa231b54e7b46c3167889e7"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "1b6e54a36cfd0a1ac21d48ae8095f5f6bb15b05f8006a2f9970aac527a94473d"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "1b6e54a36cfd0a1ac21d48ae8095f5f6bb15b05f8006a2f9970aac527a94473d"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      },
+      {
+        "fixture": "language_performance_features",
+        "target": "linux-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "e4e1aeef1d0f1bd790a8e11a51ca9edb8e53b5e844ec1aac3bf07d8507bdb210"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "4942e57a439d90ac2131f16a82d7ec7c0c30072d232ccf3b5aa192d38b146b60"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "4942e57a439d90ac2131f16a82d7ec7c0c30072d232ccf3b5aa192d38b146b60"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      },
+      {
+        "fixture": "language_extensions",
+        "target": "linux-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "66c805171e6eef426636dddce77ba2657fa861d26a9e284b98012692961519f9"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "6321c45dda95370fa9245ee028b77db7793491bb7f05b2bd5c236b7be3cc9c78"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "6321c45dda95370fa9245ee028b77db7793491bb7f05b2bd5c236b7be3cc9c78"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      },
+      {
+        "fixture": "language_class",
+        "target": "linux-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "d632a85433529dc5db19ee8aaba33697693105a074c92b5c48ded3d65287efde"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "62a037c0ead990998ee61dfb284944584ec719434846a054b3a2ab5bf330ad6e"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "62a037c0ead990998ee61dfb284944584ec719434846a054b3a2ab5bf330ad6e"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      },
+      {
+        "fixture": "language_class_features",
+        "target": "linux-x64",
+        "paths": [
+          {
+            "host": "python",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "ab6962b9faa261e3a4041b61b40caac239fc4d735bcca5d7250ccd18e05341df"
+          },
+          {
+            "host": "native",
+            "pipeline": "--no-object-pipeline",
+            "sha256": "530069c67bf70ecdf4e536f0834d28922cd78972ce3a111138b6097d2be46f97"
+          },
+          {
+            "host": "native-mlo",
+            "pipeline": "--object-pipeline",
+            "sha256": "530069c67bf70ecdf4e536f0834d28922cd78972ce3a111138b6097d2be46f97"
+          }
+        ],
+        "allRuntimesPassed": true,
+        "matchesBaselinePerBackend": true
+      }
+    ]
+  },
+  "nativePacking": {
+    "images": 15,
+    "allChecksPassed": true
+  },
+  "sharedStdlib": {
+    "files": 85,
+    "differ": 0
+  }
+}

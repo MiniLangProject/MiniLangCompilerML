@@ -1177,7 +1177,6 @@ function _qualify_identifier(state, name)
   fn_pref = qpref0
   pkg_pref = ""
   if typeof(state.current_file_prefix) == "string" then pkg_pref = state.current_file_prefix end if
-  if pkg_pref == "" then pkg_pref = fn_pref end if
 
   cands_b = t.arr_chunk_new(8)
   // Already-qualified names keep their explicit target. Bare names search
@@ -1234,6 +1233,9 @@ function _qualify_identifier(state, name)
   end if
 
   pools = [state.user_functions, state.extern_sigs, state.struct_fields, state.enum_ids]
+  // A namespace-only file uses the function prefix for the suffix search
+  // after root and sibling resolution, so a method cannot jump ahead of root.
+  if pkg_pref == "" then pkg_pref = fn_pref end if
   if pkg_pref != "" then
     suffix = "." + n1
     // The ordinary qualification key contains binding_id because lexical
@@ -3005,6 +3007,11 @@ function _emit_expr_type_guard(state, expr, failure = "")
   else if primitive then
     typeof_call = ml.Call("Call", ml.Var("Var", "typeof", -1, ""), [loaded], [], -1, "")
     check = ml.Bin("Bin", typeof_call, "==", ml.Str("Str", canonical, -1, ""), -1, "")
+    if _qname_of(state, typeof_call.callee) != "typeof" then
+      // An explicit call may resolve in its namespace. An inserted guard
+      // uses the root validator and retains its caller's frame.
+      check = _declared_default_expr(check, "")
+    end if
     state = cg_emit_expr(state, check)
   else
     check = ml.IsType("IsType", loaded, raw_type, false, -1, "")
@@ -4243,7 +4250,11 @@ function _opt_builtin_name_is_direct(state, name)
   binding = scope.resolve_binding(state, name)
   if typeof(binding) == "struct" and binding.kind != "global" then return false end if
   if _qualify_identifier(state, name) != name then return false end if
-  if typeof(_user_function_get(state, name)) == "struct" then return false end if
+  if typeof(state.user_function_index) == "struct" then
+    if t.fastmap_has(state.user_function_index, name) then return false end if
+  else if typeof(_user_function_get(state, name)) == "struct" then
+    return false
+  end if
   if typeof(_extern_sig_get(state, name)) == "struct" then return false end if
   if typeof(_state_struct_fields_get(state, name)) == "array" then return false end if
   if _state_enum_id_get(state, name, -1) >= 0 then return false end if
@@ -5552,14 +5563,13 @@ function _typeof_fold_arg(state, expr)
       if typeof(names[i]) == "string" then return 0 end if
     end for
   end if
-  // Declared functions can normalize defaults or resolve in a namespace.
-  // Probe the index directly: a missing builtin must not scan every function.
+  // Declared functions may normalize defaults or resolve in a namespace.
   call_name = _qname_of(state, callee)
   if call_name != "typeof" then return 0 end if
   if typeof(state.user_function_index) == "struct" then
     if t.fastmap_has(state.user_function_index, call_name) then return 0 end if
-  else
-    if typeof(_user_function_get(state, call_name)) == "struct" then return 0 end if
+  else if typeof(_user_function_get(state, call_name)) == "struct" then
+    return 0
   end if
   arg0 = args[0]
   if t.ast_is_node(arg0) == false then return 0 end if
@@ -7231,11 +7241,13 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
   // All call paths must use the resolved declaration. A bare spelling such
   // as slice must not reactivate a builtin after resolving to package.slice.
   if callee != "" and raw_name != "" and callee != raw_name then raw_name = callee end if
-  if typeof(_state_struct_fields_get(state, callee)) == "array" then
-    constructor_binding = scope.cg_resolve_binding(state, callee)
-    if typeof(constructor_binding) == "struct" and constructor_binding.kind != "global" then
-      // The local value chooses the constructor, including its arity/defaults.
+  if typeof(_state_struct_fields_get(state, callee)) == "array" or callee == "toFloat" then
+    binding = scope.cg_resolve_binding(state, callee)
+    if typeof(binding) == "struct" and binding.kind != "global" then
+      // The lexical value selects the call, even when it shares a spelling
+      // with a builtin or constructor.
       callee = ""
+      raw_name = ""
     end if
   end if
 
