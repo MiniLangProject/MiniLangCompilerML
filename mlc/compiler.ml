@@ -48,9 +48,9 @@ import mlc.shared_runtime as native_shared
 import mlc.native_semantics as native_semantics
 
 /// Track compiler version.
-const COMPILER_VERSION = "1.3.36"
+const COMPILER_VERSION = "1.3.37"
 /// Track compiler version text.
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.36"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.37"
 /// Track direct section label threshold.
 const DIRECT_SECTION_LABEL_THRESHOLD = 262144
 /// Track auto object pipeline score.
@@ -9145,6 +9145,7 @@ function run_cli(args)
     if emit_mode == "program" then version_metadata = project_build.metadata end if
   end if
   packed_windows = _compile_target == "windows-x64" and packing_tool == ""
+  library_builtin = (_compile_target == "windows-x64" or _compile_target == "linux-x64") and packing_tool == ""
   if len(embedded) > 0 and ((pack_options.mode != "" and not packed_windows) or _object_emit_only or _has_flag(args, "--link-obj-dir") or (_compile_target != "windows-x64" and _compile_target != "linux-x64")) then
     print "CompileOptionError: embedded resources require Windows x64 with built-in packing or an unpacked Windows/Linux x64 image"
     return 2
@@ -9154,8 +9155,8 @@ function run_cli(args)
     return 2
   end if
   if emit_mode == "library" then
-    if (pack_options.mode != "" and not packed_windows) or _has_flag(args, "--object-pipeline") or _has_flag(args, "--link-obj-dir") or _object_emit_only then
-      print "CompileOptionError: library packing requires the built-in Windows x64 packer and no object linking options"
+    if (pack_options.mode != "" and not library_builtin) or _has_flag(args, "--object-pipeline") or _has_flag(args, "--link-obj-dir") or _object_emit_only then
+      print "CompileOptionError: library packing requires the built-in Windows or Linux x64 packer and no object linking options"
       return 2
     end if
     if typeof(project_build) == "struct" and project.ensureOutputDirectory(out_path) == false then

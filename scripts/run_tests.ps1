@@ -137,7 +137,7 @@ function Invoke-CompilerVersionCheck {
   Write-LogLine ""
   Write-LogLine "== $Name =="
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
-  $expected = "MiniLang Compiler 1.3.36"
+  $expected = "MiniLang Compiler 1.3.37"
   $exitCode = 0
 
   foreach ($flag in @("-version", "--version")) {
@@ -556,6 +556,55 @@ try {
       $linuxPath = @(& wsl.exe wslpath -a -u ($linuxImage.Replace('\', '/')) 2>&1)[0]
       & wsl.exe chmod +x $linuxPath
       $results += Invoke-NativeStep ("run " + $linuxCase.Name) "wsl.exe" (@("timeout", "120s", $linuxPath) + $linuxCase.RunArgs)
+    }
+
+    # A packed shared object unpacks itself from DT_INIT, so an ordinary consumer
+    # must link against and load it exactly like the unpacked library.
+    $sharedRoot = Join-Path $script:ResolvedArtifactsDir "shared-pack"
+    $sharedPlainDir = Join-Path $sharedRoot "plain"
+    $sharedPackedDir = Join-Path $sharedRoot "packed"
+    $sharedRestoredDir = Join-Path $sharedRoot "restored"
+    foreach ($sharedDir in @($sharedPlainDir, $sharedPackedDir, $sharedRestoredDir)) {
+      New-Item -ItemType Directory -Force -Path $sharedDir | Out-Null
+    }
+    $sharedName = "native_packing_shared.so"
+    $sharedPlain = Join-Path $sharedPlainDir $sharedName
+    $sharedPacked = Join-Path $sharedPackedDir $sharedName
+    $sharedRestored = Join-Path $sharedRestoredDir $sharedName
+    $sharedSource = Join-Path $Root "tests\native_packing_shared.ml"
+    $sharedArgs = @($sharedSource, $sharedPlain, "-I", $Root, "--target", "linux-x64",
+                    "--emit", "library") + $effectiveCompilerArgs
+    $results += Invoke-NativeStep "compile Linux shared library" $Compiler $sharedArgs
+    if ($results[-1].ExitCode -eq 0) {
+      $results += Invoke-NativeStep "pack Linux shared library" $Compiler @("--pack-exe", $sharedPlain, $sharedPacked)
+    }
+    if ($results[-1].ExitCode -eq 0) {
+      $plainSize = (Get-Item -LiteralPath $sharedPlain).Length
+      $packedSize = (Get-Item -LiteralPath $sharedPacked).Length
+      $shrank = $packedSize -lt $plainSize
+      $results += [pscustomobject]@{ Name = "packed Linux shared library is smaller"; ExitCode = $(if ($shrank) { 0 } else { 1 }); Seconds = 0.0 }
+      $results += Invoke-NativeStep "restore Linux shared library" $Compiler @("--unpack-exe", $sharedPacked, $sharedRestored)
+      if ($results[-1].ExitCode -eq 0) {
+        $restoredExact = (Get-FileHash -Algorithm SHA256 -LiteralPath $sharedPlain).Hash -eq `
+                         (Get-FileHash -Algorithm SHA256 -LiteralPath $sharedRestored).Hash
+        $results += [pscustomobject]@{ Name = "restored Linux shared library matches"; ExitCode = $(if ($restoredExact) { 0 } else { 1 }); Seconds = 0.0 }
+      }
+      $sharedConsumer = Join-Path $sharedRoot "consumer.elf"
+      $sharedConsumerSource = Join-Path (Join-Path $sharedRoot "consumer") "consumer.ml"
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $sharedConsumerSource) | Out-Null
+      Copy-Item -LiteralPath (Join-Path $Root "tests\native_packing_shared_consumer.ml") -Destination $sharedConsumerSource -Force
+      $sharedConsumerArgs = @($sharedConsumerSource, $sharedConsumer,
+                              "-I", $sharedPackedDir, "--target", "linux-x64") + $effectiveCompilerArgs
+      $results += Invoke-NativeStep "compile packed shared library consumer" $Compiler $sharedConsumerArgs
+      if ($results[-1].ExitCode -eq 0) {
+        $consumerPath = @(& wsl.exe wslpath -a -u ($sharedConsumer.Replace('\', '/')) 2>&1)[0]
+        $sharedLibraryPath = @(& wsl.exe wslpath -a -u ($sharedPackedDir.Replace('\', '/')) 2>&1)[0]
+        & wsl.exe chmod +x $consumerPath
+        $sharedOutput = ("" + ((& wsl.exe "env" ("LD_LIBRARY_PATH=" + $sharedLibraryPath) $consumerPath 2>&1) -join "`n"))
+        $sharedRan = $LASTEXITCODE -eq 0 -and $sharedOutput.Contains("native shared total 55 / native shared pack [OK]")
+        Write-LogLine $sharedOutput
+        $results += [pscustomobject]@{ Name = "run packed Linux shared library"; ExitCode = $(if ($sharedRan) { 0 } else { 1 }); Seconds = 0.0 }
+      }
     }
 
     $linuxObjectImage = Join-Path $script:ResolvedArtifactsDir "linux_target_smoke_object.elf"
