@@ -324,13 +324,14 @@ manifest syntax, cache validation and reuse limits. Direct builds can use
 
 | Option | Use |
 | --- | --- |
-| `--target windows-x64\|linux-x64` | Select the output platform. |
+| `--target windows-x64\|linux-x64\|minux-x64\|macos-arm64` | Select the output platform. |
 | `-I DIR` | Add an import root; repeat as needed. |
 | `-DNAME[=VALUE]` | Set a typed conditional-compilation option. |
 | `--subsystem windows` | Build a Windows GUI application. |
 | `--object-pipeline` | Force `.mlo` object generation and linking. |
 | `--asm`, `--asm-data` | Emit an assembly listing and optional data sections. |
 | `--heap-reserve SIZE`, `--gc-limit SIZE` | Configure the native runtime. |
+| `--compiler-gc-limit SIZE` | Set the self-hosted compiler's GC threshold for large builds. |
 | `--profile-calls`, `--pgo-profile FILE` | Collect call counts and guide inlining. |
 | `--profile-compiler` | Report compiler phase timings. |
 | `--debug-info`, `--pdb` | Embed DWARF source lines; on Windows, also write a PDB. |

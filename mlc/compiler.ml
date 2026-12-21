@@ -587,6 +587,7 @@ function _usage()
   print "  --profile-compiler    print wall-clock time for compiler phases"
   print "  --profile-compiler-batches  also print function-batch/module timings"
   print "  --profile-compiler-ast  also print AST arena and node-kind telemetry"
+  print "  --compiler-gc-limit SIZE  periodic GC threshold for the self-hosted compiler"
   print "  --debug-info          embed DWARF function and source-line records"
   print "  --pdb                 also generate a Windows PDB (requires MSVC link.exe)"
   print "Listings:"
@@ -2858,7 +2859,7 @@ function _validate_size_flags(args)
   i = 0
   while i < len(args)
     a = args[i]
-    if a == "--heap-reserve" or a == "--heap-commit" or a == "--heap-grow" or a == "--heap-shrink-min" or a == "--gc-limit" or a == "--gc-satb-limit" then
+    if a == "--heap-reserve" or a == "--heap-commit" or a == "--heap-grow" or a == "--heap-shrink-min" or a == "--gc-limit" or a == "--gc-satb-limit" or a == "--compiler-gc-limit" then
       if i + 1 >= len(args) then
         return "invalid size"
       end if
@@ -3001,6 +3002,7 @@ function _collect_runtime_config(args)
     if a == "--heap-shrink-min" then key = "shrink_min_bytes" end if
     if a == "--gc-limit" then key = "gc_bytes_limit" end if
     if a == "--gc-satb-limit" then key = "gc_satb_limit_bytes" end if
+    if a == "--compiler-gc-limit" then key = "compiler_gc_limit_bytes" end if
     if key != "" then
       if i + 1 < len(args) then
         pv = _parse_size_text(args[i + 1])
@@ -7357,7 +7359,7 @@ function _link_obj_dir_in_fresh_process(input_ml, obj_dir, output_exe, subsystem
 
   compiler_gc_limit = _fresh_link_gc_limit_from_config(runtime_config)
   if typeof(compiler_gc_limit) == "int" and compiler_gc_limit > 0 then
-    child_args = child_args + ["--gc-limit", "" + compiler_gc_limit]
+    child_args = child_args + ["--compiler-gc-limit", "" + compiler_gc_limit]
   end if
   if typeof(_dump_labels_path) == "string" and _dump_labels_path != "" then
     child_args = child_args + ["--dump-labels", _dump_labels_path]
