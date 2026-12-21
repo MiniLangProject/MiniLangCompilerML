@@ -487,8 +487,9 @@ function _condition(asm, cc, rd = 16)
   end if
 end function
 
-function align_loop(asm, stream_base = 0)
-  while ((asm.native.size + stream_base) % 16)
+function align_loop(asm, stream_base = 0, alignment = 16)
+  if alignment < 4 or (alignment % 4) != 0 or (stream_base % 4) != 0 then return end if
+  while ((asm.native.size + stream_base) % alignment)
     nop(asm)
   end while
 end function

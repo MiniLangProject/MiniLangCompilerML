@@ -20,6 +20,7 @@ limitations under the License.
 package mlc.pe
 import mlc.tools as t
 import std.sort as sort
+import std.string as s
 
 /// Track kernel32.
 const KERNEL32 = "kernel32.dll"
@@ -251,6 +252,146 @@ function add_section(pe, name, data, characteristics)
   return pe
 end function
 
+// VERSIONINFO strings always use little-endian UTF-16, even for cross-builds.
+/// Encode text as little-endian UTF-16 with a terminating zero code unit.
+/// @param text ASCII or UTF-8 source string.
+/// @internal
+function _utf16z(text)
+  raw = bytes(text)
+  buffer = bytes((len(raw) + 1) * 2, 0)
+  i = 0
+  size = 0
+  while i < len(raw)
+    code = raw[i]
+    trailing = 0
+    minimum = 1
+    if code > 0xF4 then return error(1, "invalid UTF-8 in Windows version resource") end if
+    if code >= 0xF0 then
+      code = code & 7
+      trailing = 3
+      minimum = 0x10000
+    else if code >= 0xE0 then
+      code = code & 15
+      trailing = 2
+      minimum = 0x800
+    else if code >= 0xC0 then
+      code = code & 31
+      trailing = 1
+      minimum = 0x80
+    else if code >= 0x80 then
+      return error(1, "invalid UTF-8 in Windows version resource")
+    end if
+    i = i + 1
+    if i + trailing > len(raw) then return error(1, "truncated UTF-8 in Windows version resource") end if
+    while trailing > 0
+      next_byte = raw[i]
+      if (next_byte & 0xC0) != 0x80 then return error(1, "invalid UTF-8 in Windows version resource") end if
+      code = (code << 6) | (next_byte & 63)
+      i = i + 1
+      trailing = trailing - 1
+    end while
+    if code < minimum or code > 0x10FFFF or (code >= 0xD800 and code <= 0xDFFF) then
+      return error(1, "invalid character in Windows version resource")
+    end if
+    if code > 0xFFFF then
+      code = code - 0x10000
+      copyBytes(buffer, size, t.u16(0xD800 | (code >> 10)), 0, 2)
+      size = size + 2
+      code = 0xDC00 | (code & 1023)
+    end if
+    copyBytes(buffer, size, t.u16(code), 0, 2)
+    size = size + 2
+  end while
+  result = bytes(size + 2, 0)
+  copyBytes(result, 0, buffer, 0, size)
+  return result
+end function
+
+/// Build one VERSIONINFO resource block with a UTF-16 key and 4-byte aligned body.
+/// @param name Block key, such as a string-file entry name.
+/// @param kind Resource data type: 0 for binary values, 1 for strings.
+/// @param value Block payload bytes.
+/// @param children Nested blocks appended after the payload.
+/// @internal
+function _version_block(name, kind, value, children)
+  key = _utf16z(name)
+  body = key + bytes(t.align_up(6 + len(key), 4) - 6 - len(key), 0) + value
+  for each child in children
+    body = body + bytes(t.align_up(6 + len(body), 4) - 6 - len(body), 0) + child
+  end for
+  value_length = len(value)
+  if kind == 1 then value_length = value_length / 2 end if
+  return t.u16(6 + len(body)) + t.u16(value_length) + t.u16(kind) + body
+end function
+
+/// Split a dotted version string into up to four 16-bit components.
+/// @param version Dotted decimal version such as "1.2.3"; an empty string yields all zeros.
+/// @internal
+function _version_parts(version)
+  parts = [0, 0, 0, 0]
+  if version == "" then return parts end if
+  problem = "metadata version must have one to four decimal components (0 to 65535 each)"
+  pieces = s.split(version, ".")
+  if len(pieces) > 4 then return error(1, problem) end if
+  for i = 0 to len(pieces) - 1
+    raw = bytes(pieces[i])
+    if len(raw) == 0 or len(raw) > 5 then return error(1, problem) end if
+    part = 0
+    for j = 0 to len(raw) - 1
+      digit = raw[j] - 48
+      if digit < 0 or digit > 9 then return error(1, problem) end if
+      part = part * 10 + digit
+    end for
+    if part > 65535 then return error(1, problem) end if
+    parts[i] = part
+  end for
+  return parts
+end function
+
+const VERSION_RESOURCE_DATA_ENTRY = 72
+const VERSION_RESOURCE_PAYLOAD = VERSION_RESOURCE_DATA_ENTRY + 16
+
+/// Add a read-only resource section before laying out the image.
+/// @param pe PE image under construction.
+/// @param metadata Version fields as [key, value] pairs; empty leaves the image unchanged.
+function add_version_resource(pe, metadata)
+  if len(metadata) == 0 then return pe end if
+  strings = []
+  version = ""
+  for each field in metadata
+    value = try(_utf16z(field[1]))
+    if typeof(value) == "error" then return value end if
+    strings = strings + [_version_block(field[0], 1, value, [])]
+    if field[0] == "FileVersion" then version = field[1] end if
+  end for
+  parts = try(_version_parts(version))
+  if typeof(parts) == "error" then return parts end if
+  if version == "" then
+    // Keep the string table readable by consumers that require FileVersion.
+    strings = strings + [_version_block("FileVersion", 1, _utf16z("0.0.0.0"), [])]
+  else
+    strings = strings + [_version_block("ProductVersion", 1, _utf16z(version), [])]
+  end if
+  version_words = t.u32((parts[0] << 16) | parts[1]) + t.u32((parts[2] << 16) | parts[3])
+  fixed = t.u32(0xFEEF04BD) + t.u32(0x10000) + version_words + version_words
+  fixed = fixed + t.u32(0x3F) + t.u32(0) + t.u32(0x40004) + t.u32(1) + bytes(12, 0)
+  table = _version_block("000004B0", 1, bytes(0), strings) // Neutral language, Unicode.
+  translation = _version_block("Translation", 0, t.u16(0) + t.u16(1200), [])
+  info = _version_block("VS_VERSION_INFO", 0, fixed, [
+    _version_block("StringFileInfo", 1, bytes(0), [table]),
+    _version_block("VarFileInfo", 1, bytes(0), [translation])
+  ])
+  if len(info) > 65535 then return error(1, "Windows version resource exceeds 65535 bytes") end if
+
+  // RT_VERSION, resource ID 1, neutral language. Subdirectory offsets are relative to .rsrc.
+  header = bytes(14, 0) + t.u16(1)
+  tree = header + t.u32(16) + t.u32(0x80000018)
+  tree = tree + header + t.u32(1) + t.u32(0x80000030)
+  tree = tree + header + t.u32(0) + t.u32(VERSION_RESOURCE_DATA_ENTRY)
+  entry = t.u32(0) + t.u32(len(info)) + t.u32(1200) + t.u32(0)
+  return add_section(pe, ".rsrc", tree + entry + info, 0x40000040)
+end function
+
 /// Assign deterministic virtual and file offsets to every section.
 /// @param pe Value supplied for `pe`.
 function layout(pe)
@@ -371,7 +512,7 @@ function build(pe)
   subsystem = pe.subsystem
   if subsystem == 0 then subsystem = 3 end if
   dll_chars = 0x0100 | 0x8000
-  if pe.is_dll then dll_chars = dll_chars | 0x0040 end if
+  if pe.reloc_size > 0 then dll_chars = dll_chars | 0x0040 end if
 
   opt = bytes(0)
   opt = opt + t.u16(magic)
@@ -397,6 +538,10 @@ function build(pe)
   opt = opt + t.u32(0)
   opt = opt + t.u32(16)
 
+  resource = _find_section_by_name(pe, ".rsrc")
+  if typeof(resource) == "struct" then
+    copyBytes(resource.data, VERSION_RESOURCE_DATA_ENTRY, t.u32(resource.virt_addr + VERSION_RESOURCE_PAYLOAD), 0, 4)
+  end if
   for i = 0 to 15
     rva = 0
     sz = 0
@@ -406,6 +551,9 @@ function build(pe)
     else if i == 1 then
       rva = pe.import_rva
       sz = pe.import_size
+    else if i == 2 and typeof(resource) == "struct" then
+      rva = resource.virt_addr
+      sz = len(resource.data)
     else if i == 5 then
       rva = pe.reloc_rva
       sz = pe.reloc_size
@@ -590,10 +738,20 @@ function build_idata(imports, base_rva)
 end function
 
 
+/// Compare two export entries by their bytewise symbol-name ordering.
+/// @param left Export entry whose first element contains its symbol name.
+/// @param right Export entry to compare with the left entry.
+/// @internal
 function _export_name_before(left, right)
   return bytesCompare(bytes(left[0]), bytes(right[0])) < 0
 end function
 
+/// Serialize the PE export directory, address tables, ordinals, and name strings.
+/// @param name DLL filename written to the export directory's name string.
+/// @param exports Name-sorted entries containing symbol names and text-relative offsets.
+/// @param text_rva Relative virtual address of the executable text section.
+/// @param base_rva Relative virtual address of the export directory section.
+/// @internal
 function _exports(name, exports, text_rva, base_rva)
   count = len(exports)
   funcs = 40
@@ -617,6 +775,9 @@ function _exports(name, exports, text_rva, base_rva)
 end function
 
 /// Build a relocatable PE DLL containing position-independent leaf functions.
+/// @param text Position-independent machine-code bytes for the exported functions.
+/// @param name DLL filename recorded in its export directory.
+/// @param exports Entries containing each exported name and text-relative function offset.
 function build_dll(text, name, exports)
   sorted_exports = sort.sortBy(exports, _export_name_before)
   pe = newPEBuilder()
@@ -637,4 +798,58 @@ function build_dll(text, name, exports)
   pe.reloc_rva = reloc.virt_addr
   pe.reloc_size = len(reloc.data)
   return build(pe)
+end function
+
+/// Serialize named entry points for a full-runtime DLL.
+/// @param name DLL basename recorded in the export directory.
+/// @param exports Entries containing name, text-relative offset and code size.
+/// @param text_rva RVA of the executable section.
+/// @param base_rva RVA of the export directory.
+function build_exports(name, exports, text_rva, base_rva)
+  return _exports(name, sort.sortBy(exports, _export_name_before), text_rva, base_rva)
+end function
+
+/// Compare two absolute relocation RVAs.
+/// @internal
+function _relocation_before(left, right)
+  return left < right
+end function
+
+/// Append the relocation directory after imports and optional exports.
+/// @param pe PE image with its code and data RVAs already assigned.
+/// @param relocations Absolute pointer RVAs in the final data sections.
+function add_base_relocations(pe, relocations)
+  blocks = try(build_base_relocations(relocations))
+  if typeof(blocks) == "error" then return blocks end if
+  pe = add_section(pe, ".reloc", blocks, 0x42000040)
+  pe = layout(pe)
+  pe.reloc_rva = pe.sections[len(pe.sections) - 1].virt_addr
+  pe.reloc_size = len(blocks)
+  return pe
+end function
+
+/// Serialize page-grouped DIR64 fixups for absolute pointers in EXEs and DLLs.
+/// @param relocations RVAs of 64-bit pointers requiring loader rebasing.
+function build_base_relocations(relocations)
+  addresses = sort.sortBy(relocations, _relocation_before)
+  if len(addresses) == 0 then return t.u32(0) + t.u32(12) + t.u32(0) end if
+  blocks = bytes(0)
+  index = 0
+  previous = -1
+  while index < len(addresses)
+    page = addresses[index] & -4096
+    entries = bytes(0)
+    while index < len(addresses) and (addresses[index] & -4096) == page
+      address = addresses[index]
+      if address < 0 or address > 0xFFFFFFF8 then
+        return error(1, "PE base relocation lies outside the image RVA range")
+      end if
+      if address != previous then entries = entries + t.u16(0xA000 | (address - page)) end if
+      previous = address
+      index = index + 1
+    end while
+    if len(entries) % 4 != 0 then entries = entries + t.u16(0) end if
+    blocks = blocks + t.u32(page) + t.u32(8 + len(entries)) + entries
+  end while
+  return blocks
 end function

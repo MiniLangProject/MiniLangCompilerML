@@ -136,6 +136,48 @@ Chunk tail associated with `AsmBuilder`.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L68)
 
+<a id="field-field-mlc-asm-asmbuilder-debug-enabled-debug-enabled-mlc-asm-ml-1130606185"></a>
+### debug_enabled
+
+```ml
+debug_enabled
+```
+
+Source locations are recorded only for explicitly requested debug builds.
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L96)
+
+<a id="field-field-mlc-asm-asmbuilder-debug-functions-debug-functions-mlc-asm-ml-1198903505"></a>
+### debug_functions
+
+```ml
+debug_functions
+```
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L98)
+
+<a id="field-field-mlc-asm-asmbuilder-debug-locations-debug-locations-mlc-asm-ml-1129547417"></a>
+### debug_locations
+
+```ml
+debug_locations
+```
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L97)
+
+<a id="field-field-mlc-asm-asmbuilder-debug-next-id-debug-next-id-mlc-asm-ml-130170305"></a>
+### debug_next_id
+
+```ml
+debug_next_id
+```
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L99)
+
 <a id="field-field-mlc-asm-asmbuilder-deferred-patches-chunks-deferred-patches-chunks-mlc-asm-ml-2075829621"></a>
 ### deferred_patches_chunks
 
@@ -291,6 +333,28 @@ Record calls associated with `AsmBuilder`.
 
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L84)
+
+<a id="field-field-mlc-asm-asmbuilder-shared-call-slots-shared-call-slots-mlc-asm-ml-269606753"></a>
+### shared_call_slots
+
+```ml
+shared_call_slots
+```
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L103)
+
+<a id="field-field-mlc-asm-asmbuilder-shared-data-slots-shared-data-slots-mlc-asm-ml-654110589"></a>
+### shared_data_slots
+
+```ml
+shared_data_slots
+```
+
+Optional FastMaps from data/code labels to local address slots (0 = empty). The module binder owns these qword slots; ordinary encodings stay unchanged.
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/asm.ml#L102)
 
 <a id="field-field-mlc-asm-asmbuilder-size-size-mlc-asm-ml-648870399"></a>
 ### size

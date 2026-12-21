@@ -28,6 +28,18 @@ Filename associated with `Call`.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L295)
 
+<a id="field-field-mlc-minilang-parser-call-modern-new-modern-new-false-mlc-minilang-parser-ml-1243866887"></a>
+### _modern_new
+
+```ml
+_modern_new = false
+```
+
+Modern constructor spelling requires a statically resolved constructor.
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L297)
+
 <a id="field-field-mlc-minilang-parser-call-pos-pos-mlc-minilang-parser-ml-76827401"></a>
 ### _pos
 

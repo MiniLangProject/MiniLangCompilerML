@@ -45,11 +45,17 @@ import mlc.darwin_callbacks as darwincb
 import mlc.darwin_abi as darwinabi
 import mlc.macos_output as macosout
 import mlc.darwin_objects as darwinobj
+import mlc.native_module as native_module
+import mlc.native_module_ast as native_module_ast
+import mlc.native_module_metadata as native_metadata
+import mlc.native_link as native_link
+import mlc.shared_runtime as native_shared
+import mlc.native_semantics as native_semantics
 
 /// Track compiler version.
-const COMPILER_VERSION = "1.3.21"
+const COMPILER_VERSION = "1.3.39"
 /// Track compiler version text.
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.21"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.39"
 /// Track direct section label threshold.
 const DIRECT_SECTION_LABEL_THRESHOLD = 262144
 /// Track auto object pipeline score.
@@ -58,6 +64,8 @@ const AUTO_OBJECT_PIPELINE_SCORE = 262144
 const OBJECT_FUNCTION_BATCH_SIZE = 8
 /// Track object compiler batch size.
 const OBJECT_COMPILER_BATCH_SIZE = 4
+/// Internal coordinator signal: native DLL/SO imports need a complete image.
+const NATIVE_OBJECT_FALLBACK = 197
 /// Moderate function streams benefit from shorter allocation waves. Very large streams already peak while their early semantic graph is live, so extra collections only add work; retain the wider stride for those programs.
 const OBJECT_EMISSION_GC_STRIDE = 32
 /// Track object large emission gc stride.
@@ -287,7 +295,43 @@ struct LoadProgramResult
   visited,
   /// Parsed modules associated with `LoadProgramResult`.
   parsed_modules,
+  /// Validated native dependencies in dependency-first initialization order.
+  native_imports = void,
+  /// Original source interfaces captured before language/ABI lowering.
+  native_records = void,
+  native_aliases = void,
+  native_file_map = void,
+  native_entry_id = "",
 end struct
+
+/// A library read as data; no loader execution occurs during compilation.
+struct NativeImportRecord
+  path,
+  get_symbol,
+  api_crc32,
+  api_crc32c,
+  modules,
+  metadata,
+end struct
+
+/// Raw source references retained only until native identities are captured.
+struct NativeSourceModule
+  path,
+  id,
+  package_name,
+  program,
+  record = void,
+  included = true,
+end struct
+
+_front_native_imports = []
+_front_native_metadata = void
+_front_native_contents = void
+_front_native_owners = void
+_front_source_modules = []
+_front_native_entry = ""
+_front_has_native = false
+_front_native_include_dirs = []
 
 /// Represents str int pair.
 struct StrIntPair
@@ -473,6 +517,7 @@ _compile_codegen_keepalive = 0
 _link_patch_keepalive = 0
 /// Track object pipeline enabled compiler state.
 _object_pipeline_enabled = false
+_object_native_fallback = false
 /// Emit source backed symbols only for requested native debug builds.
 _debug_info_enabled = false
 _pdb_enabled = false
@@ -558,6 +603,7 @@ function _usage()
   print "  --strict-types       reject provable mismatches at direct calls and typed returns"
   print "  --target TARGET      windows-x64 (default), linux-x64, minux-x64 or macos-arm64 (experimental)"
   print "  --emit MODE          program (default) or library"
+  print "                       win-lib/windows-lib and linux-lib select native libraries"
   print "  --syntax MODE        auto (by suffix), classic or modern; entry file only"
   print "  --gc-concurrent     Windows/macOS background SATB collection (no heap shrink)"
   print "  --gc-lock-profile   Instrument concurrent GC heap-monitor waits and holds"
@@ -579,8 +625,11 @@ function _get_flag_value(args, flag)
   return ""
 end function
 
+/// Read the requested program/library output mode, or return empty for invalid flags.
+/// @internal
 function _get_emit_mode(args)
   mode = "program"
+  target_alias = s.toLowerAscii(s.trim(_get_flag_value(args, "--target")))
   i = 2
   while i < len(args)
     arg = args[i]
@@ -597,10 +646,13 @@ function _get_emit_mode(args)
     if mode != "program" and mode != "library" then return "" end if
     i = i + 1
   end while
+  // A library target alias selects the full output mode after flag validation.
+  if target_alias == "win-lib" or target_alias == "windows-lib" or target_alias == "linux-lib" then mode = "library" end if
   return mode
 end function
 
 /// Select an explicit entry grammar; imported modules keep their own suffix.
+/// @internal
 function _get_syntax(args)
   mode = "auto"
   i = 2
@@ -1109,6 +1161,9 @@ function _path_norm_cached(p)
   /// @internal
   global _path_norm_cache
   if typeof(p) != "string" then return _path_norm(p) end if
+  // Canonical module identities are not filesystem paths. In particular a
+  // package-less module's portable ../ segments must retain their identity.
+  if s.startsWith(p, "<native:") then return p end if
   if typeof(_path_norm_cache) != "struct" then _path_norm_cache = t.fastmap_new(4096) end if
   hit = t.fastmap_get(_path_norm_cache, p, 0)
   if typeof(hit) == "string" then return hit end if
@@ -1543,6 +1598,16 @@ function _module_set_package(modules, path, package_name)
   return modules +[ModuleInfo(path, package_name)]
 end function
 
+/// Compose the file-local import-alias key used by the loader and codegen.
+/// Aliases declared by an import belong to the importing file only, so the
+/// storage key is `<file>::<alias>`. File paths cannot contain `::`.
+/// @internal
+function _alias_scope_key(path, alias)
+  if typeof(path) != "string" or path == "" then return "" end if
+  if typeof(alias) != "string" or alias == "" then return "" end if
+  return path + "::" + alias
+end function
+
 /// Perform the inline compiler phase.
 /// @internal
 function inline _alias_get(aliases, key)
@@ -1850,7 +1915,7 @@ function _resolve_import(requested, base_dir, include_dirs, module_name = "")
   // Explicit filenames continue to resolve only their requested suffix.
   if typeof(module_name) == "string" and module_name != "" then
     stem = s.replaceAll(module_name, ".", "/")
-    variants = [stem + ".ml", stem + ".ml2"]
+    variants = [stem + ".ml", stem + ".ml2"] + native_module.import_candidates(module_name, _compile_target)
   end if
   for vi = 0 to len(variants) - 1
     candidate = variants[vi]
@@ -1890,7 +1955,34 @@ function _resolve_import(requested, base_dir, include_dirs, module_name = "")
     resolved_abs = _path_abspath(resolved)
     if resolved_abs != "" then resolved = resolved_abs end if
   end if
-  return ResolveResult(resolved, t.arr_chunk_finish(tried_b), t.arr_chunk_finish(matches_b), resolved_kind, resolved_root)
+  matches = t.arr_chunk_finish(matches_b)
+  native_only = len(matches) > 0
+  for each match in matches
+    if not _native_library_path(match) then native_only = false end if
+  end for
+  if native_only then
+    // Explicit native include roots select the developer's image even when a
+    // previous build deployed a copy beside the entry source. Source/native
+    // ambiguity remains an error; this precedence applies to binary-only sets.
+    preferred_roots = [base_dir] + _front_native_include_dirs + include_dirs
+    if typeof(module_name) == "string" and module_name != "" then preferred_roots = _front_native_include_dirs + [base_dir] + include_dirs end if
+    if _is_abs_path(requested) then preferred_roots = [""] end if
+    for each root in preferred_roots
+      for each variant in variants
+        if not _native_library_path(variant) then continue end if
+        candidate = variant
+        if root != "" then candidate = fs.joinPath(root, variant) end if
+        for each match in matches
+          if _path_eq(candidate, match) then
+            chosen = _path_abspath(match)
+            if chosen == "" then chosen = match end if
+            return ResolveResult(chosen, t.arr_chunk_finish(tried_b), [chosen], "native", root)
+          end if
+        end for
+      end for
+    end for
+  end if
+  return ResolveResult(resolved, t.arr_chunk_finish(tried_b), matches, resolved_kind, resolved_root)
 end function
 
 /// Perform the resolve import cache key compiler phase.
@@ -2010,6 +2102,178 @@ function _parsed_module_set(parsed_modules, path, source, program)
   return t.fastmap_set(parsed_modules, _path_norm_cached(path), rec)
 end function
 
+/// Native import selection never attempts to parse a DLL or ELF image as source.
+/// @internal
+function _native_library_path(path)
+  lower = s.toLowerAscii(path)
+  return s.endsWith(lower, ".dll") or s.endsWith(lower, ".so")
+end function
+
+/// Package names provide stable identities; un-packaged modules use relative paths.
+/// @internal
+function _native_source_id(path, package_name)
+  if package_name != "" then return "p:" + package_name end if
+  parts = s.split(s.replaceAll(path, "\\", "/"), "/")
+  base = s.split(s.replaceAll(_dirname(_front_native_entry), "\\", "/"), "/")
+  common = 0
+  while common < len(parts) and common < len(base)
+    left = parts[common]
+    right = base[common]
+#if TARGET_OS == "windows"
+    left = s.toLowerAscii(left)
+    right = s.toLowerAscii(right)
+#endif
+    if left != right then break end if
+    common = common + 1
+  end while
+  relative = []
+  if common < len(base) then
+    for i = common to len(base) - 1
+      if base[i] != "" then relative = relative + [".."] end if
+    end for
+  end if
+  if common < len(parts) then
+    for i = common to len(parts) - 1
+      relative = relative + [parts[i]]
+    end for
+  end if
+  return "f:" + s.join(relative, "/")
+end function
+
+/// Lazy projection avoids copying ordinary programs which never import a DLL.
+/// @internal
+function _native_capture_source(module)
+  if typeof(module.record) == "array" then return module.record end if
+  record = try(native_metadata.source_record(module.id, module.package_name, module.program))
+  if typeof(record) == "error" then return record end if
+  module.record = record
+  return record
+end function
+
+/// Reject conflicting embedded copies of one canonical source module.
+/// @internal
+function _native_register_sources()
+  global _front_native_contents, _front_native_owners
+  for each module in _front_source_modules
+    record = try(_native_capture_source(module))
+    if typeof(record) == "error" then return record end if
+    old = t.fastmap_get(_front_native_contents, module.id, void)
+    if typeof(old) != "void" and not native_metadata.same_identity(old, record[3]) then
+      return error(1661, "Conflicting MiniLang module content: " + module.id)
+    end if
+    if typeof(old) == "void" then
+      _front_native_contents = t.fastmap_set(_front_native_contents, module.id, record[3])
+      _front_native_owners = t.fastmap_set(_front_native_owners, module.id, module.path)
+    else
+      owner = t.fastmap_get(_front_native_owners, module.id, "")
+      if owner != module.path then module.included = false end if
+    end if
+  end for
+  return true
+end function
+
+/// Read, validate and merge a native module's interface/dependency closure.
+/// @internal
+function _module_visit_native(path, entry_path, include_dirs, stack, visited, modules, aliases, parsed_modules, diags, keep_going, max_errors, entry_syntax)
+  global _front_native_imports, _front_native_metadata, _front_native_contents, _front_native_owners, _front_has_native
+  _front_has_native = true
+  metadata = try(native_module.read_module(path, _compile_target))
+  if typeof(metadata) == "error" then
+    diags = _add_diag(diags, "CompileError", path, 0, metadata.message)
+    return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+  end if
+  valid = try(native_metadata.validate(metadata, _compile_target))
+  if typeof(valid) == "error" then
+    diags = _add_diag(diags, "CompileError", path, 0, valid.message)
+    return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+  end if
+  registered = try(_native_register_sources())
+  if typeof(registered) == "error" then
+    diags = _add_diag(diags, "CompileError", path, 0, registered.message)
+    return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+  end if
+  entry_id = metadata[3]
+  records = metadata[4]
+  abi = metadata[6]
+  _front_native_metadata = t.fastmap_set(_front_native_metadata, _path_norm_cached(path), metadata)
+  for each record in records
+    if record[0] == entry_id then
+      package_name = record[1]
+      if typeof(package_name) == "void" then package_name = "" end if
+      modules = _module_set_package(modules, path, package_name)
+    end if
+  end for
+  stack2 = PathStackNode(path, stack)
+  for each dependency in abi[4]
+    rr = _resolve_import_cached(dependency[0], _dirname(path), include_dirs)
+    if rr.resolved == "" or len(rr.matches) != 1 then
+      message = "Native MiniLang dependency not found: " + dependency[0]
+      if len(rr.matches) > 1 then message = "Ambiguous native MiniLang dependency: " + dependency[0] end if
+      diags = _add_diag(diags, "CompileError", path, 0, message)
+      return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+    end if
+    sub = _module_visit(rr.resolved, entry_path, include_dirs, stack2, visited, modules, aliases, parsed_modules, diags, keep_going, max_errors, entry_syntax)
+    diags = sub.diagnostics
+    visited = sub.visited
+    modules = sub.modules
+    aliases = sub.aliases
+    parsed_modules = sub.parsed_modules
+    if len(diags) > 0 then return FrontCheckResult(diags, visited, modules, aliases, parsed_modules) end if
+    actual = t.fastmap_get(_front_native_metadata, _path_norm_cached(rr.resolved), void)
+    if typeof(actual) != "array" or actual[3] != dependency[1] or actual[6][1] != dependency[2] or actual[6][2] != dependency[3] then
+      diags = _add_diag(diags, "CompileError", path, 0, "MiniLang dependency ABI mismatch: " + dependency[0])
+      return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+    end if
+  end for
+  for each alias in metadata[5]
+    previous = _alias_get(aliases, _alias_scope_key(path, alias[0]))
+    if previous != "" and previous != alias[1] then
+      diags = _add_diag(diags, "CompileError", path, 0, "Native import alias " + alias[0] + " refers to multiple packages in this file")
+      return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+    end if
+    aliases = _alias_set(aliases, _alias_scope_key(path, alias[0]), alias[1])
+  end for
+  module_ids = []
+  for each record in records
+    id = record[0]
+    old = t.fastmap_get(_front_native_contents, id, void)
+    if typeof(old) != "void" then
+      if not native_metadata.same_identity(old, record[3]) then
+        diags = _add_diag(diags, "CompileError", path, 0, "Conflicting MiniLang module content: " + id)
+        return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+      end if
+      module_ids = module_ids + [id]
+      continue
+    end if
+    program = try(native_module_ast.restore(record[2]))
+    if typeof(program) == "error" then
+      diags = _add_diag(diags, "CompileError", path, 0, program.message)
+      return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+    end if
+    valid = try(native_metadata.validate_interface(program, id, record[1]))
+    if typeof(valid) == "error" then
+      diags = _add_diag(diags, "CompileError", path, 0, valid.message)
+      return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+    end if
+    prefix = ""
+    if typeof(record[1]) == "string" and record[1] != "" then prefix = record[1] + "." end if
+    program = native_metadata.mark_functions(program, prefix, abi[0])
+    filename = native_metadata.canonical_filename(id)
+    parsed_modules = _parsed_module_set(parsed_modules, filename, "", program)
+    package_name = record[1]
+    if typeof(package_name) == "void" then package_name = "" end if
+    modules = _module_set_package(modules, filename, package_name)
+    visited = _visited_add(visited, filename)
+    _front_native_contents = t.fastmap_set(_front_native_contents, id, record[3])
+    _front_native_owners = t.fastmap_set(_front_native_owners, id, path)
+    module_ids = module_ids + [id]
+  end for
+  _front_native_imports = _front_native_imports + [NativeImportRecord(path, abi[0], abi[1], abi[2], module_ids, metadata)]
+  parsed_modules = _parsed_module_set(parsed_modules, path, "", [])
+  visited = _visited_add(visited, path)
+  return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+end function
+
 /// Perform the module visit compiler phase.
 /// @internal
 function _module_visit(path, entry_path, include_dirs, stack, visited, modules, aliases, parsed_modules, diags, keep_going, max_errors, entry_syntax = "auto")
@@ -2029,6 +2293,10 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
   if fs.exists(path) == false then
     diags = _add_diag(diags, "CompileError", path, 0, "Import file not found: " + path)
     return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+  end if
+
+  if _native_library_path(path) then
+    return _module_visit_native(path, entry_path, include_dirs, stack, visited, modules, aliases, parsed_modules, diags, keep_going, max_errors, entry_syntax)
   end if
 
   parsed = 0
@@ -2103,6 +2371,17 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
   splitp = _split_imports_nonimports(program)
   imports = splitp[0]
   part_for_codegen = splitp[1]
+  source_module = NativeSourceModule(path, _native_source_id(path, pkg), pkg, part_for_codegen)
+  global _front_source_modules
+  _front_source_modules = _front_source_modules + [source_module]
+  if _front_has_native then
+    registered = try(_native_register_sources())
+    if typeof(registered) == "error" then
+      diags = _add_diag(diags, "CompileError", path, 0, registered.message)
+      return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
+    end if
+    if not source_module.included then part_for_codegen = [] end if
+  end if
   source_text = ""
   if typeof(parsed.source) == "string" then source_text = parsed.source end if
   parsed_modules = _parsed_module_set(parsed_modules, path, source_text, part_for_codegen)
@@ -2152,6 +2431,7 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
 
       declared_pkg = _module_get_package(modules, rr.resolved)
       expected_pkg = _expected_package_for_file(rr.resolved, rr.resolved_kind, rr.resolved_root)
+      if _native_library_path(rr.resolved) then expected_pkg = "" end if
       // An aliased explicit file import is a code-behind import: the alias is
       // the compile-time package name, so the file need not live in a
       // package-shaped directory tree. Module imports still enforce it.
@@ -2208,28 +2488,28 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
           end if
           continue
         end if
-        prev = _alias_get(aliases, alias)
+        prev = _alias_get(aliases, _alias_scope_key(path, alias))
         if prev != "" and prev != declared_pkg then
           diags = _add_diag_from_stmt(
           diags,
           "CompileError",
           st,
           path,
-          "import alias " + alias + " refers to multiple packages: " + prev + " and " + declared_pkg
+          "import alias " + alias + " refers to multiple packages in this file: " + prev + " and " + declared_pkg
         )
           if keep_going == false then
             return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
           end if
           continue
         end if
-        aliases = _alias_set(aliases, alias, declared_pkg)
+        aliases = _alias_set(aliases, _alias_scope_key(path, alias), declared_pkg)
       else
         if declared_pkg != "" and _containsDot(declared_pkg) then
           implicit = _last_segment_after_dot(declared_pkg)
           if implicit != "try" and implicit != "error" then
-            prev2 = _alias_get(aliases, implicit)
+            prev2 = _alias_get(aliases, _alias_scope_key(path, implicit))
             if prev2 == "" then
-              aliases = _alias_set(aliases, implicit, declared_pkg)
+              aliases = _alias_set(aliases, _alias_scope_key(path, implicit), declared_pkg)
             else
               if prev2 != declared_pkg then
                 diags = _add_diag_from_stmt(
@@ -2237,7 +2517,7 @@ function _module_visit(path, entry_path, include_dirs, stack, visited, modules, 
                 "CompileError",
                 st,
                 path,
-                "Implicit import alias '" + implicit + "' is ambiguous between packages " + prev2 + " and " + declared_pkg + ". Use 'import ... as <alias>' to disambiguate."
+                "Implicit import alias '" + implicit + "' is ambiguous between packages " + prev2 + " and " + declared_pkg + " in this file. Use 'import ... as <alias>' to disambiguate."
               )
                 if keep_going == false then
                   return FrontCheckResult(diags, visited, modules, aliases, parsed_modules)
@@ -2313,12 +2593,26 @@ function _run_frontcheck(entry, include_dirs, keep_going, max_errors, syntax = "
   /// Current path norm cache used by this routine.
   /// @internal
   global _path_norm_cache, _front_visited_set, _front_resolve_cache
+  global _front_native_imports, _front_native_metadata, _front_native_contents, _front_native_owners, _front_source_modules, _front_native_entry, _front_has_native, _front_native_include_dirs
   _path_norm_cache = t.fastmap_new(4096)
   _front_visited_set = t.fastmap_new(4096)
   _front_resolve_cache = t.fastmap_new(2048)
+  _front_native_imports = []
+  _front_native_metadata = t.fastmap_new(32)
+  _front_native_contents = t.fastmap_new(128)
+  _front_native_owners = t.fastmap_new(128)
+  _front_source_modules = []
+  _front_has_native = false
+  _front_native_include_dirs = []
+  for each include_root in include_dirs
+    absolute_root = _path_abspath(include_root)
+    if absolute_root == "" then absolute_root = include_root end if
+    _front_native_include_dirs = _front_native_include_dirs + [absolute_root]
+  end for
 
   entry_abs = _path_abspath(entry)
   if entry_abs == "" then entry_abs = entry end if
+  _front_native_entry = entry_abs
 
   dirs_seen = t.fastmap_new(128)
   dirs_chunks = []
@@ -2378,7 +2672,35 @@ function _run_frontcheck(entry, include_dirs, keep_going, max_errors, syntax = "
       res = _module_visit(pool_resolve.resolved, entry_abs, dirs, 0, res.visited, res.modules, res.aliases, res.parsed_modules, res.diagnostics, keep_going, max_errors, syntax)
     end if
   end if
-  return FrontCheckResult(res.diagnostics, _visited_finish(res.visited, entry_abs), res.modules, _alias_to_array(res.aliases), res.parsed_modules)
+  // Aliases are stored per importing file (`<file>::<alias>`). The entry
+  // file's aliases are additionally exposed under their bare names so
+  // synthesized nodes that carry no origin file still resolve them.
+  alias_pairs = _alias_to_array(res.aliases)
+  entry_key = _path_norm_cached(entry_abs)
+  alias_out_chunks = []
+  alias_out_tail = []
+  if len(alias_pairs) > 0 then
+    for ai = 0 to len(alias_pairs) - 1
+      ap0 = alias_pairs[ai]
+      appa = t.arr_chunked_push(alias_out_chunks, alias_out_tail, ap0, 32)
+      alias_out_chunks = appa[0]
+      alias_out_tail = appa[1]
+      if typeof(ap0) == "struct" and typeof(ap0.key) == "string" and typeof(ap0.value) == "string" then
+        sep = s.lastIndexOf(ap0.key, "::")
+        if sep > 0 then
+          scope_path = s.substr(ap0.key, 0, sep)
+          bare = s.substr(ap0.key, sep + 2, len(ap0.key) - sep - 2)
+          if bare != "" and _path_norm_cached(scope_path) == entry_key then
+            appb = t.arr_chunked_push(alias_out_chunks, alias_out_tail, StrPair(bare, ap0.value), 32)
+            alias_out_chunks = appb[0]
+            alias_out_tail = appb[1]
+          end if
+        end if
+      end if
+    end for
+  end if
+  alias_pairs_final = t.arr_chunked_finish(alias_out_chunks, alias_out_tail)
+  return FrontCheckResult(res.diagnostics, _visited_finish(res.visited, entry_abs), res.modules, alias_pairs_final, res.parsed_modules)
 end function
 
 /// Perform the print diag compiler phase.
@@ -2398,7 +2720,7 @@ function _print_diag(d, entry_path = "", syntax = "auto")
   kind = d.kind
   if typeof(kind) != "string" then kind = "CompileError" end if
 
-  if fs.exists(fn) then
+  if fs.exists(fn) and not _native_library_path(fn) then
     module_syntax = "auto"
     if entry_path != "" and _path_eq(fn, entry_path) then module_syntax = syntax end if
     src = frontend.read_source(fn, module_syntax)
@@ -2584,6 +2906,19 @@ function _cfg_get_int(cfg, key, defaultv)
     end if
     if typeof(it) == "struct" and typeof(it.key) == "string" and it.key == key then
       if typeof(it.value) == "int" then return it.value end if
+      return defaultv
+    end if
+  end for
+  return defaultv
+end function
+
+/// Read a boolean compiler/runtime option without treating integer values as flags.
+/// @internal
+function _cfg_get_bool(cfg, key, defaultv)
+  if typeof(cfg) != "array" then return defaultv end if
+  for each item in cfg
+    if typeof(item) == "array" and len(item) >= 2 and item[0] == key then
+      if typeof(item[1]) == "bool" then return item[1] end if
       return defaultv
     end if
   end for
@@ -3603,6 +3938,8 @@ function _get_target(args)
       matched = true
     end if
     if matched then
+      if value == "win-lib" or value == "windows-lib" then value = "windows-x64" end if
+      if value == "linux-lib" then value = "linux-x64" end if
       if value != "windows-x64" and value != "linux-x64" and value != "minux-x64" and value != "macos-arm64" then return [false, value] end if
       selected = value
       if args[i] == "--target" then i = i + 1 end if
@@ -5443,7 +5780,7 @@ end function
 
 /// Stream one object's relocations into final section buffers. Private labels stay object-relative; public/section/IAT targets resolve through shared maps.
 /// @internal
-function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, obj_data_off, obj_bss_off, label_map, obj_index_map, obj_index_lists, labels, link_patch_recs, text_rva, rdata_rva, data_rva, bss_rva, image_base, buf, rdata_buf, data_buf, patch_index)
+function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, obj_data_off, obj_bss_off, label_map, obj_index_map, obj_index_lists, labels, link_patch_recs, text_rva, rdata_rva, data_rva, bss_rva, image_base, buf, rdata_buf, data_buf, patch_index, pe_fixups = 0)
   raw = fs.readAllBytes(src_patch)
   if typeof(raw) == "error" then
     msg = "failed to read MiniLang object file during patching"
@@ -5663,6 +6000,9 @@ function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, ob
         print "CompileError: invalid data patch position for: " + pt_target
         return [2, label_map, patch_index]
       end if
+      if typeof(pe_fixups) == "struct" then
+        pe_fixups = t.arr_chunk_push(pe_fixups, rdata_rva + abs_off)
+      end if
       target_va = image_base + trg
       b8 = t.u64(target_va)
       for bi = 0 to 7
@@ -5744,6 +6084,9 @@ function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, ob
         print "CompileError: invalid data patch position for: " + pt_target
         return [2, label_map, patch_index]
       end if
+      if typeof(pe_fixups) == "struct" then
+        pe_fixups = t.arr_chunk_push(pe_fixups, data_rva + abs_off)
+      end if
       target_va = image_base + trg
       b8 = t.u64(target_va)
       for bi = 0 to 7
@@ -5752,7 +6095,7 @@ function _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, ob
     end for
   end if
 
-  return [0, label_map, patch_index]
+  return [0, label_map, patch_index, pe_fixups]
 end function
 
 /// Perform the concat bytes parts compiler phase.
@@ -6234,7 +6577,7 @@ end function
 
 /// Perform the collect extern sigs walk compiler phase.
 /// @internal
-function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, acc)
+function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, acc, names)
   if typeof(acc) != "struct" then acc = t.arr_chunk_new(64) end if
   if typeof(stmts) != "array" or len(stmts) <= 0 then return acc end if
 
@@ -6273,7 +6616,17 @@ function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, a
       ns = _coerce_name(st.name)
       sub_pref = pref
       if ns != "" then sub_pref = pref + ns + "." end if
-      acc = _collect_extern_sigs_walk(st.body, sub_pref, cur_file, file_prefixes, acc)
+      acc = _collect_extern_sigs_walk(st.body, sub_pref, cur_file, file_prefixes, acc, names)
+      if typeof(acc) == "error" then return acc end if
+      continue
+    end if
+
+    if k == "FunctionDef" then
+      user_name = _coerce_name(st.name)
+      if user_name != "" then
+        if _containsDot(user_name) == false then user_name = pref + user_name end if
+        names[1] = t.fastmap_set(names[1], user_name, true)
+      end if
       continue
     end if
 
@@ -6285,6 +6638,10 @@ function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, a
       if _containsDot(nm) == false and pref != "" then
         qn = pref + nm
       end if
+      if t.fastmap_has(names[0], qn) then
+        return error(1, "Duplicate extern function declaration: " + qn)
+      end if
+      names[0] = t.fastmap_set(names[0], qn, true)
 
       dll = ""
       if typeof(st.dll) == "string" then dll = st.dll end if
@@ -6307,7 +6664,11 @@ function _collect_extern_sigs_walk(stmts, prefix, current_file, file_prefixes, a
           pn = _coerce_name(p.name)
           pt = ""
           if typeof(p.ty) == "string" then pt = p.ty end if
-          if pt != "" and _abi_param_type_supported(pt) == false and _containsDot(pt) == false then pt = pref + pt end if
+          // Struct ABI references belong to the declaration's package and
+          // namespace, including declarations restored from native metadata.
+          if pt != "" and _abi_param_type_supported(pt) == false and _containsDot(pt) == false then
+            pt = pref + pt
+          end if
           pout = false
           if typeof(p.is_out) == "bool" and p.is_out then pout = true end if
           appp = t.arr_chunked_push(ps_chunks, ps_tail, ExternSigParam(pn, pt, pout), 8)
@@ -6329,8 +6690,16 @@ end function
 /// @param program Value supplied for `program`.
 function collect_extern_sigs(program)
   file_prefixes = _collect_file_package_prefixes(program)
-  b = _collect_extern_sigs_walk(program, "", "", file_prefixes, t.arr_chunk_new(64))
-  return t.arr_chunk_finish(b)
+  names = [t.fastmap_new(64), t.fastmap_new(64)]
+  b = _collect_extern_sigs_walk(program, "", "", file_prefixes, t.arr_chunk_new(64), names)
+  if typeof(b) == "error" then return b end if
+  signatures = t.arr_chunk_finish(b)
+  for each signature in signatures
+    if t.fastmap_has(names[1], signature.qname) then
+      return error(1, "Name conflict: " + signature.qname + " is declared as both a function and an extern function")
+    end if
+  end for
+  return signatures
 end function
 
 /// Perform the heap probe compiler phase.
@@ -6359,7 +6728,8 @@ end function
 
 /// Returns load program for codegen.
 /// @internal
-function _load_program_for_codegen(entry, include_dirs, keep_going, max_errors, syntax = "auto")
+function _load_program_for_codegen(entry, include_dirs, keep_going, max_errors, syntax = "auto", capture_native_metadata = false)
+  global _front_source_modules
   entry_abs = _path_abspath(entry)
   if entry_abs == "" then entry_abs = entry end if
   // Each compilation owns one compact AST arena. Reset before parsing so a
@@ -6372,6 +6742,28 @@ function _load_program_for_codegen(entry, include_dirs, keep_going, max_errors, 
   if len(diags) > 0 then
     return LoadProgramResult(diags, "", [], check.aliases, [], check.visited, check.parsed_modules)
   end if
+
+  native_records = []
+  native_file_map = t.fastmap_new(128)
+  native_entry_id = ""
+  for each source_module in _front_source_modules
+    native_file_map = t.fastmap_set(native_file_map, source_module.path, native_metadata.canonical_filename(source_module.id))
+    if _path_eq(source_module.path, entry_abs) then native_entry_id = source_module.id end if
+    if source_module.included and (capture_native_metadata or _front_has_native) then
+      record = try(_native_capture_source(source_module))
+      if typeof(record) == "error" then
+        diags = _add_diag(diags, "CompileError", source_module.path, 0, record.message)
+        return LoadProgramResult(diags, "", [], check.aliases, [], check.visited, check.parsed_modules)
+      end if
+      native_records = native_records + [record]
+    end if
+  end for
+  native_records = native_metadata.sorted_records(native_records)
+  native_aliases = []
+  for each alias in check.aliases
+    native_aliases = native_aliases + [[alias.key, alias.value]]
+  end for
+  native_aliases = native_metadata.sorted_records(native_aliases)
 
   merged_b = t.arr_chunk_new(2048)
   entry_source = ""
@@ -6427,7 +6819,14 @@ function _load_program_for_codegen(entry, include_dirs, keep_going, max_errors, 
   // Import order and parsed-module caches are frontend-only. Inline dependency
   // closure is derived from the merged AST, so neither container is needed by
   // code generation and both can become collectible at this ownership boundary.
-  return LoadProgramResult(diags, entry_source, merged, aliases, source_pairs, [], [])
+  result = LoadProgramResult(diags, entry_source, merged, aliases, source_pairs, [], [])
+  result.native_imports = _front_native_imports
+  result.native_records = native_records
+  result.native_aliases = native_aliases
+  result.native_file_map = native_file_map
+  result.native_entry_id = native_entry_id
+  _front_source_modules = []
+  return result
 end function
 
 /// Link canonical MLO fragments into the same fixed-address ELF image as the monolithic backend. Section offsets, rather than PE RVAs, form the common label space; this makes rel32/rip32 and abs64 patching deterministic.
@@ -6628,7 +7027,7 @@ end function
 
 /// Link canonical MLO fragments in input order while retaining only compact label/patch metadata; this ordering is part of byte-for-byte parity.
 /// @internal
-function _link_mlo_files(obj_paths, output_exe, subsystem)
+function _link_mlo_files(obj_paths, output_exe, subsystem, version_metadata = [])
   if _compile_target == "macos-arm64" then
     linked = try(darwinobj.link_state(obj_paths, _read_mlo_file))
     if typeof(linked) == "error" then
@@ -6848,6 +7247,7 @@ function _link_mlo_files(obj_paths, output_exe, subsystem)
   // Streamed patching periodically collects a large heap. Keep every mutable
   // section and lookup graph rooted independently of native stack-slot liveness;
   // diagnostic heap probes must not be required to make these references live.
+  pe_fixups = t.arr_chunk_new(512)
   _link_patch_keepalive = [p, buf, rdata_buf, data_buf, label_map, obj_index_map, obj_index_lists, labels, obj_label_recs, patch_file_recs]
   if typeof(patch_file_recs) == "array" and len(patch_file_recs) > 0 then
     _compiler_profile_phase("link: applying patches")
@@ -6863,7 +7263,7 @@ function _link_mlo_files(obj_paths, output_exe, subsystem)
       obj_bss_off = 0
       if len(rec) >= 5 and typeof(rec[4]) == "int" then obj_bss_off = rec[4] end if
 
-      apr = _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, obj_data_off, obj_bss_off, label_map, obj_index_map, obj_index_lists, labels, obj_label_recs, text_rva, rdata_rva, data_rva, bss_rva, p.image_base, buf, rdata_buf, data_buf, patch_index)
+      apr = _apply_mlo_patches_from_file(src_patch, obj_text_off, obj_rdata_off, obj_data_off, obj_bss_off, label_map, obj_index_map, obj_index_lists, labels, obj_label_recs, text_rva, rdata_rva, data_rva, bss_rva, p.image_base, buf, rdata_buf, data_buf, patch_index, pe_fixups)
       if typeof(apr) != "array" or len(apr) < 3 then
         print "CompileError: internal streamed patch application failed"
         return 2
@@ -6871,6 +7271,7 @@ function _link_mlo_files(obj_paths, output_exe, subsystem)
       if apr[0] != 0 then return apr[0] end if
       label_map = apr[1]
       patch_index = apr[2]
+      pe_fixups = apr[3]
       // Streamed patching drops the current raw object on return. Avoid a full
       // collection inside this loop: the large live label/section graph makes
       // the scan expensive, and allocation-limit collection after the patch
@@ -6892,6 +7293,10 @@ function _link_mlo_files(obj_paths, output_exe, subsystem)
   dt.data = data_buf
   p.sections[2] = dt
 
+  p = try(pe.add_base_relocations(p, t.arr_chunk_finish(pe_fixups)))
+  if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
+  p = try(pe.add_version_resource(p, version_metadata))
+  if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
   exe = pe.build(p)
   _heap_probe("link:pe_built")
   listing_result = try(_write_asm_listing_if_enabled(output_exe, p, buf, rdata_buf, data_buf, idsec.data))
@@ -7021,10 +7426,41 @@ function _finish_module_mlo(tmp_dir, obj_index, module_file, entry_label, mod_cg
   return [0, "", helper_union, module_obj_paths_b, label_id]
 end function
 
-/// Compile and link one complete program in memory.
+/// Resolve the library's public symbol records to text-relative offsets.
+/// @internal
+function _library_image_exports(state)
+  exports = []
+  if typeof(state.library_exports) != "array" then return exports end if
+  for each record in state.library_exports
+    if typeof(record) != "array" or len(record) < 2 then return error(1, "invalid native library export record") end if
+    offset = t.fastmap_get(state.asm.label_pos_map, record[1], -1)
+    if typeof(offset) != "int" or offset < 0 then return error(1, "missing native library export label: " + record[1]) end if
+    code_size = 0
+    if len(record) >= 3 then code_size = record[2] end if
+    exports = exports + [[record[0], offset, code_size]]
+  end for
+  return exports
+end function
+
+/// Compile and link one complete program or runtime library in memory.
 /// @internal
 function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf, output_exe, dynamic_imports)
-  layout = elf.plan_for_target(len(text_buf), len(rdata_buf), len(data_buf), elf.dynamic_size_for_target(dynamic_imports, _compile_target), _compile_target)
+  library_mode = st.library_mode
+  native_runpath = ""
+  if len(st.native_imports) > 0 then native_runpath = "$ORIGIN" end if
+  library_name = _basename(output_exe)
+  exports = []
+  relative_relocations = []
+  layout = 0
+  if library_mode then
+    exports = try(_library_image_exports(st))
+    if typeof(exports) == "error" then print "CompileError: " + exports.message; return 2 end if
+    relocation_count = len(d.rdata_get_patches(st.rdata)) + len(d.data_get_patches(st.data))
+    dynamic_size = elf.shared_dynamic_size(library_name, exports, dynamic_imports, relocation_count, -1, native_runpath)
+    layout = elf.plan_shared_elf64(len(text_buf), len(rdata_buf), len(data_buf), dynamic_size)
+  else
+    layout = elf.plan_for_target(len(text_buf), len(rdata_buf), len(data_buf), elf.dynamic_size_for_target(dynamic_imports, _compile_target, native_runpath), _compile_target)
+  end if
   use_combined_label_map = typeof(asm_labels) == "array" and len(asm_labels) > 0
   rdlabels = d.rdata_get_labels(st.rdata)
   dtlabels = d.data_get_labels(st.data)
@@ -7070,6 +7506,30 @@ function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf
         direct_relocation_map = t.fastmap_set(direct_relocation_map, lb4.name, layout.bss_off + lb4.offset)
       end if
     end for
+  end if
+
+  if typeof(_dump_labels_path) == "string" and _dump_labels_path != "" then
+    dump_builder = sb.StringBuilder.withCapacity(1048576)
+    dump_builder.appendLine("[section] .text raw=" + len(text_buf))
+    dump_builder.appendLine("[section] .rdata raw=" + len(rdata_buf))
+    dump_builder.appendLine("[section] .data raw=" + len(data_buf))
+    for each text_label in asm_labels
+      dump_builder.appendLine("[label] " + text_label.name + " " + (layout.text_off + text_label.pos))
+    end for
+    section_labels = [[rdlabels, layout.rdata_off], [dtlabels, layout.data_off]]
+    if typeof(st.bss) == "struct" and typeof(st.bss.labels) == "array" then
+      section_labels = section_labels + [[st.bss.labels, layout.bss_off]]
+    end if
+    for each section_record in section_labels
+      for each data_label in section_record[0]
+        dump_builder.appendLine("[label] " + data_label.name + " " + (section_record[1] + data_label.offset))
+      end for
+    end for
+    wrdump = fs.writeAllText(_dump_labels_path, dump_builder.toString())
+    if typeof(wrdump) == "error" then
+      print "CompileError: writeAllText failed for ELF label dump: " + _dump_labels_path
+      return 2
+    end if
   end if
 
   if typeof(patches) == "array" and len(patches) > 0 then
@@ -7125,6 +7585,11 @@ function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf
         end if
         b8 = t.u64(layout.base + trg)
         for bi = 0 to 7 blob[pt.offset + bi] = b8[bi] end for
+        if library_mode then
+          relocation_rva = layout.rdata_off + pt.offset
+          if psi == 1 then relocation_rva = layout.data_off + pt.offset end if
+          relative_relocations = relative_relocations + [[relocation_rva, trg]]
+        end if
       end for
     end if
     if psi == 0 then rdata_buf = blob else data_buf = blob end if
@@ -7140,31 +7605,47 @@ function _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf
     if typeof(entry_text_off) == "int" and entry_text_off >= 0 then entry_rva = layout.text_off + entry_text_off end if
   end if
   entry = entry_rva - layout.text_off
-  image = elf.build_for_target(text_buf, rdata_buf, data_buf, bss_size, entry, dynamic_imports, _compile_target)
+  image = []
+  if library_mode then
+    image = elf.build_runtime_shared_elf64(text_buf, rdata_buf, data_buf, bss_size, library_name, exports, dynamic_imports, relative_relocations, -1, native_runpath)
+  else
+    debug_sections = []
+    debug_functions = []
+    if _debug_info_enabled then
+      debug_records = debug_info.collect_records(st.asm)
+      debug_sections = debug_info.build(st.asm, layout.base + layout.text_off, debug_records)
+      debug_functions = debug_records[1]
+    end if
+    image = elf.build_for_target(text_buf, rdata_buf, data_buf, bss_size, entry, dynamic_imports, _compile_target, native_runpath, debug_sections, debug_functions)
+  end if
   if typeof(image) == "error" then
     print "CompileError: failed to build ELF image: " + image.message
     return 2
-  end if
-  if _debug_info_enabled then
-    debug_sections = debug_info.build(st.asm, layout.base + layout.text_off)
-    image = elf.attach_debug(image, debug_sections, len(text_buf), len(rdata_buf), len(data_buf), _compile_target)
   end if
   wr = fs.writeAllBytes(output_exe, image)
   if typeof(wr) == "error" then
     print "CompileError: writeAllBytes failed"
     return 2
   end if
-  executable_result = _make_linux_output_executable(output_exe)
-  if typeof(executable_result) == "error" then
-    print "CompileError: " + executable_result.message
-    return 2
+  if not library_mode then
+    executable_result = _make_linux_output_executable(output_exe)
+    if typeof(executable_result) == "error" then
+      print "CompileError: " + executable_result.message
+      return 2
+    end if
   end if
   listing_result = try(_write_elf_asm_listing_if_enabled(output_exe, layout, text_buf, rdata_buf, data_buf))
   if typeof(listing_result) == "error" then
     print "CompileError: failed to write assembly listing"
     return 2
   end if
-  print "OK: wrote " + output_exe + " (native x64 ELF, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+  image_kind = "native x64 ELF"
+  if library_mode then
+    header_result = try(library.write_header(st.library_specs, output_exe))
+    if typeof(header_result) == "error" then print "CompileError: " + header_result.message; return 2 end if
+    image_kind = "native x64 ELF shared library"
+  end if
+  print "OK: wrote " + output_exe + " (" + image_kind + ", MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
   return 0
 end function
 
@@ -7173,10 +7654,15 @@ end function
 function _emit_obj_dir_in_fresh_process(args)
   self_exe = _self_exe_path()
   if self_exe == "" then return 2 end if
-  child_args = ["--object-pipeline", "--object-emit-only"]
+  child_args = ["--object-pipeline", "--object-emit-only", "--native-import-monolithic-fallback"]
   if typeof(args) == "array" then child_args = args + child_args end if
   _progress_phase("emitting objects in fresh compiler process")
   rc = _run_child_process(self_exe, child_args)
+  if rc == NATIVE_OBJECT_FALLBACK then return rc end if
+#if TARGET_OS == "linux" or TARGET_OS == "minux"
+  // system() returns the POSIX wait status, unlike Windows' plain exit code.
+  if rc == (NATIVE_OBJECT_FALLBACK << 8) then return NATIVE_OBJECT_FALLBACK end if
+#endif
   if typeof(rc) != "int" or rc != 0 then
     print "CompileError: object-emission subprocess failed"
     return 2
@@ -7184,17 +7670,70 @@ function _emit_obj_dir_in_fresh_process(args)
   return 0
 end function
 
-/// Compile and link one complete program in memory.
-/// @param input_ml Value supplied for `input_ml`.
-/// @param output_exe Value supplied for `output_exe`.
-/// @param include_dirs Value supplied for `include_dirs`.
-/// @param keep_going Value supplied for `keep_going`.
-/// @param max_errors Value supplied for `max_errors`.
-/// @param runtime_config Value supplied for `runtime_config`.
-/// @param call_profile Value supplied for `call_profile`.
-/// @param trace_calls Value supplied for `trace_calls`.
-/// @param subsystem Value supplied for `subsystem`.
-function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
+/// Build the native module config and metadata snapshot for a library-mode program.
+/// @param load Loaded program carrying the native entry id, imports, records, aliases and file map.
+function _native_library_snapshot(load)
+  if load.native_entry_id == "" then return error(1661, "MiniLang library has no entry module declarations") end if
+  dependencies = []
+  for each item in load.native_imports
+    dependencies = dependencies + [[_basename(item.path), item.metadata[3], item.api_crc32, item.api_crc32c]]
+  end for
+  api = try(native_metadata.api_identity(_compile_target, load.native_entry_id, load.native_records, load.native_aliases, dependencies))
+  if typeof(api) == "error" then return api end if
+  config = native_shared.ModuleConfig(native_metadata.getter_symbol(load.native_entry_id), api[0], api[1], load.native_file_map, load.native_entry_id, dependencies)
+  metadata = ["MiniLang-native-module", 1, _compile_target, load.native_entry_id, load.native_records, load.native_aliases, void]
+  return [config, metadata]
+end function
+
+/// Store declaration metadata and deploy the actual replaceable runtime images.
+/// @param output_path Path of the written native image to extend and beside which libraries deploy.
+/// @param snapshot `[config, metadata]` pair from the library snapshot, or void outside library mode.
+/// @param manifest Optional module manifest stored inside the metadata record.
+/// @param imports Native libraries copied next to the output image.
+function _native_finish_output(output_path, snapshot, manifest, imports)
+  if typeof(snapshot) == "array" then
+    metadata = snapshot[1]
+    metadata[6] = manifest
+    appended = try(native_module.append_file(output_path, metadata))
+    if typeof(appended) == "error" then print "CompileError: " + appended.message; return 2 end if
+  end if
+  destination = _dirname(_path_abspath(output_path))
+  names = t.fastmap_new(16)
+  for each item in imports
+    source = _path_abspath(item.path)
+    name = _basename(source)
+    key = name
+    if _compile_target == "windows-x64" then key = s.toLowerAscii(key) end if
+    previous = t.fastmap_get(names, key, "")
+    if previous != "" and not _path_eq(previous, source) then
+      print "CompileError: Native libraries have the same deployment filename: " + previous + " and " + source
+      return 2
+    end if
+    names = t.fastmap_set(names, key, source)
+    target_path = _path_join(destination, name)
+    if not _path_eq(source, target_path) then
+      image = try(fs.readAllBytes(source))
+      if typeof(image) == "error" then print "CompileError: " + image.message; return 2 end if
+      written = try(fs.writeAllBytes(target_path, image))
+      if typeof(written) == "error" then print "CompileError: " + written.message; return 2 end if
+    end if
+  end for
+  return 0
+end function
+
+/// Compile and link one complete program in memory without the object pipeline.
+/// @param input_ml Entry MiniLang source file.
+/// @param output_exe Path of the executable or shared library to write.
+/// @param include_dirs Directories searched for imported modules.
+/// @param keep_going Whether diagnostics keep being reported after the first error.
+/// @param max_errors Diagnostic count at which compilation stops.
+/// @param runtime_config Runtime and code-generation options.
+/// @param call_profile Call-graph optimization profile.
+/// @param trace_calls Whether to emit call tracing.
+/// @param subsystem Requested Windows subsystem of the produced image.
+/// @param syntax Entry-file grammar: auto, classic or modern; imports use their own extensions.
+/// @param version_metadata Optional version metadata embedded as a PE version resource.
+function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto", version_metadata = [])
   /// Current dump labels path used by this routine.
   /// @internal
   global _dump_labels_path
@@ -7213,7 +7752,7 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   input_abs = _path_abspath(input_ml)
   if input_abs == "" then input_abs = input_ml end if
   _compiler_profile_phase("loading modules")
-  load = _load_program_for_codegen(input_abs, include_dirs, keep_going, max_errors, syntax)
+  load = _load_program_for_codegen(input_abs, include_dirs, keep_going, max_errors, syntax, _cfg_get_bool(runtime_config, "library_mode", false))
   // Code generation can allocate enough temporary objects to trigger an
   // automatic collection inside deeply nested emitter calls.  Keep the full
   // parsed program reachable independently of compiler-stack liveness until
@@ -7221,6 +7760,7 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   // stale AST pointer that fails in the native typeof helper.
   _compile_codegen_keepalive = load
   _heap_probe("compile:load_program_done")
+  if typeof(load.native_imports) == "array" and len(load.native_imports) > 0 then incremental.configure("", []) end if
   if len(load.diagnostics) > 0 then
     for i = 0 to len(load.diagnostics) - 1
       _print_diag(load.diagnostics[i], input_abs, syntax)
@@ -7231,45 +7771,125 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
     return 2
   end if
 
-  prepared_program = ml.prepare_language_features(load.program)
-  if typeof(prepared_program) == "error" then
-    print "CompileError: " + prepared_program.message
-    return 2
+  native_imports = load.native_imports
+  native_enabled = (_compile_target == "windows-x64" or _compile_target == "linux-x64") and (_cfg_get_bool(runtime_config, "library_mode", false) or len(native_imports) > 0)
+  native_snapshot = void
+  native_manifest = void
+  if native_enabled and _cfg_get_bool(runtime_config, "library_mode", false) then
+    native_snapshot = try(_native_library_snapshot(load))
+    if typeof(native_snapshot) == "error" then print "CompileError: " + native_snapshot.message; return 2 end if
   end if
-  load.program = prepared_program
-  _compile_codegen_keepalive = load
+  if native_enabled then incremental.configure("", []) end if
+  // The probe plans every runtime/global/function slot. A fresh frontend load
+  // keeps the final lowering independent of mutations made during the probe.
+  probe_state = void
+  pass_count = 1
+  if typeof(native_snapshot) == "array" then pass_count = 2 end if
+  pass_index = 0
+  cg = void
+  extern_sigs = []
+  extern_struct_names = []
+  while pass_index < pass_count
+    if pass_index > 0 then
+      _compile_codegen_keepalive = [probe_state, native_snapshot, native_imports]
+      load = _load_program_for_codegen(input_abs, include_dirs, keep_going, max_errors, syntax)
+      if len(load.diagnostics) > 0 then
+        for each diagnostic in load.diagnostics
+          _print_diag(diagnostic, input_abs, syntax)
+        end for
+        return 2
+      end if
+    end if
+    library_specs = []
+    if _cfg_get_bool(runtime_config, "library_mode", false) then
+      library_program = try(library.prepare_program(load.program, input_abs, _compile_target))
+      if typeof(library_program) == "error" then print "CompileError: " + library_program.message; return 2 end if
+      load.program = library_program.program
+      library_specs = library_program.specs
+    end if
+    prepared_program = parser.prepare_language_features(load.program, load.aliases)
+    if typeof(prepared_program) == "error" then
+      print "CompileError: " + prepared_program.message
+      return 2
+    end if
+    load.program = prepared_program
+    semantic_catalog = []
+    if native_enabled then
+      requested = []
+      for each item in native_imports
+        requested = requested + item.metadata[6][5]
+      end for
+      semantics = try(native_semantics.prepare(load.program, requested))
+      if typeof(semantics) == "error" then print "CompileError: " + semantics.message; return 2 end if
+      load.program = semantics[0]
+      semantic_catalog = semantics[1]
+    end if
+    _compile_codegen_keepalive = [load, probe_state, native_snapshot, native_imports]
 
-  _compiler_profile_phase("collecting extern declarations")
-  extern_sigs = collect_extern_sigs(load.program)
-  _heap_probe("compile:extern_sigs_done")
-  extern_struct_names = collect_extern_structs(load.program)
-  if typeof(extern_struct_names) == "error" then
-    print "CompileError: " + extern_struct_names.message
-    return 2
-  end if
-  extern_validation = validate_extern_sigs(extern_sigs, extern_struct_names)
-  if extern_validation != "" then
-    print "CompileError: " + extern_validation
-    return 2
-  end if
-  _compiler_profile_phase("initializing code generator")
-  cg = codegen.newCodegenForTarget(load.source, input_abs, load.aliases, extern_sigs, extern_struct_names, _compile_target, runtime_config)
-  cg = codegen.set_target(cg, _compile_target)
-  if typeof(cg) == "struct" and typeof(cg.state) == "struct" then
-    cg.state.asm.debug_enabled = _debug_info_enabled
-    cg.state.dbg_line_starts = load.sources
-    cg.state.call_profile = call_profile
-    cg.state.trace_calls = trace_calls
-    cg.state.is_windows_subsystem = (subsystem == 2)
-  end if
-  // The monolithic/default path needs the same synthetic callStat metadata as
-  // the object pipeline before member access is planned.
-  cg = codegen.enable_call_profile_metadata(cg)
-  if _compile_target == "linux-x64" or _compile_target == "minux-x64" or _compile_target == "macos-arm64" then cg.state = _target_emit_startup(cg.state) end if
-  _compile_codegen_keepalive = [load, cg]
-  _compiler_profile_phase("emitting program")
-  cg = codegen.emit_program(cg, load.program)
-  if _compile_target == "linux-x64" or _compile_target == "minux-x64" or _compile_target == "macos-arm64" then cg.state = _target_emit_runtime(cg.state) end if
+    _compiler_profile_phase("collecting extern declarations")
+    extern_sigs = try(collect_extern_sigs(load.program))
+    if typeof(extern_sigs) == "error" then
+      print "CompileError: " + extern_sigs.message
+      return 2
+    end if
+    _heap_probe("compile:extern_sigs_done")
+    extern_struct_names = try(collect_extern_structs(load.program))
+    if typeof(extern_struct_names) == "error" then
+      print "CompileError: " + extern_struct_names.message
+      return 2
+    end if
+    extern_validation = validate_extern_sigs(extern_sigs, extern_struct_names)
+    if extern_validation != "" then
+      print "CompileError: " + extern_validation
+      return 2
+    end if
+    _compiler_profile_phase("initializing code generator")
+    cg = codegen.newCodegenForTarget(load.source, input_abs, load.aliases, extern_sigs, extern_struct_names, _compile_target, runtime_config)
+    cg.state.library_specs = library_specs
+    cg = codegen.set_target(cg, _compile_target)
+    if typeof(cg) == "struct" and typeof(cg.state) == "struct" then
+      cg.state.asm.debug_enabled = _debug_info_enabled
+      cg.state.dbg_line_starts = load.sources
+      cg.state.call_profile = call_profile
+      cg.state.trace_calls = trace_calls
+      cg.state.is_windows_subsystem = (subsystem == 2)
+    end if
+    if typeof(native_snapshot) == "array" then cg.state = native_shared.prepare_module(cg.state, native_snapshot[0], probe_state) end if
+    if native_enabled then
+      cg.state = native_link.prepare(cg.state, native_imports, load.native_file_map)
+      cg.state.native_semantic_host = not cg.state.library_mode
+      cg.state.native_semantic_catalog = semantic_catalog
+      for each item in semantic_catalog
+        native_semantics.request(cg.state, item[0])
+      end for
+    end if
+    // The monolithic path needs the same synthetic callStat metadata as the
+    // object pipeline before member access is planned.
+    cg = codegen.enable_call_profile_metadata(cg)
+    if (_compile_target == "linux-x64" or _compile_target == "minux-x64" or _compile_target == "macos-arm64") and not cg.state.library_mode then cg.state = _target_emit_startup(cg.state) end if
+    _compile_codegen_keepalive = [load, cg, probe_state, native_snapshot, native_imports]
+    _compiler_profile_phase("emitting program")
+    cg = codegen.emit_program(cg, load.program)
+    if (_compile_target == "linux-x64" or _compile_target == "minux-x64" or _compile_target == "macos-arm64") then cg.state = _target_emit_runtime(cg.state) end if
+    if native_enabled then cg.state = native_link.finalize(cg.state) end if
+    if pass_index + 1 < pass_count then
+      if len(cg.state.diagnostics) > 0 then
+        for each diagnostic in cg.state.diagnostics
+          print "CompileError: " + diagnostic
+        end for
+        return 2
+      end if
+      native_snapshot = try(native_metadata.enrich_globals(cg.state, native_snapshot))
+      if typeof(native_snapshot) == "error" then print "CompileError: " + native_snapshot.message; return 2 end if
+      probe_state = cg.state
+    else if typeof(native_snapshot) == "array" then
+      finished = native_shared.finalize_module(cg.state)
+      cg.state = finished[0]
+      native_manifest = finished[1]
+    end if
+    pass_index = pass_index + 1
+  end while
+  probe_state = void
   _heap_probe("compile:codegen_done")
   st = cg.state
   elf_dynamic_imports = []
@@ -7396,17 +8016,32 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   _heap_probe("compile:buffers_compacted")
 
   if (_compile_target == "linux-x64" or _compile_target == "minux-x64") then
-    return _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf, output_exe, elf_dynamic_imports)
+    written_elf = _write_elf_image(st, asm_labels, patches, text_buf, rdata_buf, data_buf, output_exe, elf_dynamic_imports)
+    if written_elf != 0 then return written_elf end if
+    return _native_finish_output(output_exe, native_snapshot, native_manifest, native_imports)
   end if
 
   _compiler_profile_phase("building PE layout")
   p = pe.newPEBuilder()
   p.subsystem = subsystem
+  library_mode = st.library_mode
+  library_exports = []
+  pe_fixups = t.arr_chunk_new(512)
+  library_name = _basename(output_exe)
+  if library_mode then
+    library_exports = try(_library_image_exports(st))
+    if typeof(library_exports) == "error" then print "CompileError: " + library_exports.message; return 2 end if
+    p.is_dll = true
+    p.image_base = 0x180000000
+  end if
   p = pe.add_section(p, ".text", text_buf, 0x60000020)
   p = pe.add_section(p, ".rdata", rdata_buf, 0x40000040)
   p = pe.add_section(p, ".data", data_buf, 0xC0000040)
   p = pe.add_section(p, ".bss", bytes(0), 0xC0000080)
   p = pe.add_section(p, ".idata", bytes(0), 0xC0000040)
+  if library_mode then
+    p = pe.add_section(p, ".edata", pe.build_exports(library_name, library_exports, 0, 0), 0x40000040)
+  end if
 
   if len(p.sections) > 3 then
     bs = p.sections[3]
@@ -7442,6 +8077,16 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   data_rva = p.sections[2].virt_addr
   bss_rva = p.sections[3].virt_addr
   p.entry_rva = text_rva
+  if library_mode then
+    // Runtime initialization is lazy in the exports and never runs under the
+    // Windows loader lock. The DLL therefore has no DllMain entrypoint.
+    p.entry_rva = 0
+    export_section = p.sections[5]
+    export_section.data = pe.build_exports(library_name, library_exports, text_rva, export_section.virt_addr)
+    p.sections[5] = export_section
+    p.export_rva = export_section.virt_addr
+    p.export_size = len(export_section.data)
+  end if
 
   _compiler_profile_phase("resolving labels and patches")
   rdata_label_list = []
@@ -7702,6 +8347,9 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
       for bi = 0 to 7
         blob[pt2.offset + bi] = b8[bi]
       end for
+      relocation_rva = rdata_rva + pt2.offset
+      if psi == 1 then relocation_rva = data_rva + pt2.offset end if
+      pe_fixups = t.arr_chunk_push(pe_fixups, relocation_rva)
     end for
 
     if psi == 0 then
@@ -7749,6 +8397,10 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
   dt = p.sections[2]
   dt.data = st.data.data
   p.sections[2] = dt
+  p = try(pe.add_base_relocations(p, t.arr_chunk_finish(pe_fixups)))
+  if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
+  p = try(pe.add_version_resource(p, version_metadata))
+  if typeof(p) == "error" then print "CompileError: " + p.message; return 2 end if
 
   if _debug_info_enabled then
     debug_sections = debug_info.build(st.asm, p.image_base + text_rva)
@@ -7790,10 +8442,19 @@ function compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep
     return 2
   end if
 
+  native_finished = _native_finish_output(output_exe, native_snapshot, native_manifest, native_imports)
+  if native_finished != 0 then return native_finished end if
+
   _pe_state_keepalive = 0
   _compile_codegen_keepalive = 0
 
-  print "OK: wrote " + output_exe + " (native x64 PE, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+  image_kind = "native x64 PE"
+  if library_mode then
+    header_result = try(library.write_header(st.library_specs, output_exe))
+    if typeof(header_result) == "error" then print "CompileError: " + header_result.message; return 2 end if
+    image_kind = "native x64 DLL"
+  end if
+  print "OK: wrote " + output_exe + " (" + image_kind + ", MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
   return 0
 end function
 
@@ -7932,6 +8593,7 @@ end function
 /// @param call_profile Value supplied for `call_profile`.
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
+/// @param syntax Entry-file grammar override forwarded to object-emission subprocesses.
 function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
   /// Current dump labels path used by this routine.
   /// @internal
@@ -7967,9 +8629,17 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
     end if
     return 2
   end if
-
-
-  prepared_program = ml.prepare_language_features(load.program)
+  if typeof(load.native_imports) == "array" and len(load.native_imports) > 0 then
+    incremental.configure("", [])
+    if _object_emit_only then
+      if _object_native_fallback then return NATIVE_OBJECT_FALLBACK end if
+      print "CompileOptionError: native MiniLang imports require a complete program image; object-only emission is unavailable"
+      return 2
+    end if
+    runtime_config = _cfg_set(runtime_config, "cg_object_pipeline", false)
+    return compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
+  end if
+  prepared_program = parser.prepare_language_features(load.program, load.aliases)
   if typeof(prepared_program) == "error" then
     print "CompileError: " + prepared_program.message
     return 2
@@ -7978,9 +8648,13 @@ function compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_goi
   _compile_codegen_keepalive = load
 
   _progress_phase("collecting extern declarations")
-  extern_sigs = collect_extern_sigs(load.program)
+  extern_sigs = try(collect_extern_sigs(load.program))
+  if typeof(extern_sigs) == "error" then
+    print "CompileError: " + extern_sigs.message
+    return 2
+  end if
   _heap_probe("compile:extern_sigs_done")
-  extern_struct_names = collect_extern_structs(load.program)
+  extern_struct_names = try(collect_extern_structs(load.program))
   if typeof(extern_struct_names) == "error" then
     print "CompileError: " + extern_struct_names.message
     return 2
@@ -8382,11 +9056,13 @@ end function
 /// @param call_profile Value supplied for `call_profile`.
 /// @param trace_calls Value supplied for `trace_calls`.
 /// @param subsystem Value supplied for `subsystem`.
-function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto")
-  if _object_pipeline_enabled then
+/// @param syntax Entry-file grammar: auto, classic or modern; imports select their own grammar.
+/// @param version_metadata Optional version metadata embedded as a PE version resource.
+function compile_to_exe_opts(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax = "auto", version_metadata = [])
+  if _object_pipeline_enabled and not _cfg_get_bool(runtime_config, "library_mode", false) then
     return compile_to_exe_opts_object(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
   end if
-  return compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax)
+  return compile_to_exe_opts_monolithic(input_ml, output_exe, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax, version_metadata)
 end function
 
 /// Build the complete image before publishing the requested output file.
@@ -8438,6 +9114,7 @@ end function
 /// Compile with default include, diagnostic, runtime and subsystem options.
 /// @param input_ml Value supplied for `input_ml`.
 /// @param output_exe Value supplied for `output_exe`.
+/// @param syntax Optional entry-file grammar override; auto follows the source extension.
 function compile_to_exe(input_ml, output_exe, syntax = "auto")
   return compile_to_exe_opts(input_ml, output_exe, [], false, 20, [], false, false, 3, syntax)
 end function
@@ -8446,7 +9123,8 @@ end function
 /// @param obj_dir Value supplied for `obj_dir`.
 /// @param output_exe Value supplied for `output_exe`.
 /// @param subsystem Value supplied for `subsystem`.
-function link_obj_dir_to_exe(obj_dir, output_exe, subsystem)
+/// @param version_metadata Optional version metadata embedded as a PE version resource.
+function link_obj_dir_to_exe(obj_dir, output_exe, subsystem, version_metadata = [])
   _progress_phase("link object directory")
   _progress_link("object dir=" + obj_dir)
   obj_paths = _collect_mlo_paths_from_dir(obj_dir)
@@ -8456,13 +9134,14 @@ function link_obj_dir_to_exe(obj_dir, output_exe, subsystem)
     print "CompileError: " + msg
     return 2
   end if
-  return _link_mlo_files(obj_paths, output_exe, subsystem)
+  return _link_mlo_files(obj_paths, output_exe, subsystem, version_metadata)
 end function
 
 /// Parse command-line arguments and execute project, compile or link mode.
 /// @param args Command-line or call arguments.
 function run_cli(args)
   global _debug_info_enabled, _pdb_enabled, _pdb_reference
+  global _object_native_fallback
   /// Current mem probe enabled used by this routine.
   /// @internal
   global _mem_probe_enabled
@@ -8553,6 +9232,7 @@ function run_cli(args)
     print "CompileOptionError: --object-emit-only and --link-obj-dir are mutually exclusive"
     return 2
   end if
+  _object_native_fallback = _has_flag(args, "--native-import-monolithic-fallback")
   if _has_flag(args, "--asm") and _has_flag(args, "--no-asm") then
     print "CompileError: --asm and --no-asm are mutually exclusive"
     return 2
@@ -8665,30 +9345,51 @@ function run_cli(args)
     print "CompileOptionError: --emit expects program or library"
     return 2
   end if
+  embedded = []
+  version_metadata = []
+  if typeof(project_build) == "struct" then
+    embedded = project_build.resources
+    if emit_mode == "program" then version_metadata = project_build.metadata end if
+  end if
+  packed_windows = _compile_target == "windows-x64" and packing_tool == ""
+  library_builtin = (_compile_target == "windows-x64" or _compile_target == "linux-x64") and packing_tool == ""
+  if len(embedded) > 0 and ((pack_options.mode != "" and not packed_windows) or _object_emit_only or _has_flag(args, "--link-obj-dir") or (_compile_target != "windows-x64" and _compile_target != "linux-x64")) then
+    print "CompileOptionError: embedded resources require Windows x64 with built-in packing or an unpacked Windows/Linux x64 image"
+    return 2
+  end if
   if _debug_info_enabled and (emit_mode != "program" or pack_options.mode != "") then
     print "CompileOptionError: --debug-info requires an unpacked program"
     return 2
   end if
   if emit_mode == "library" then
-    if pack_options.mode != "" or _has_flag(args, "--object-pipeline") or _has_flag(args, "--link-obj-dir") or _object_emit_only then
-      print "CompileOptionError: --emit library cannot be combined with packing or object linking options"
+    if (pack_options.mode != "" and not library_builtin) or _has_flag(args, "--object-pipeline") or _has_flag(args, "--link-obj-dir") or _object_emit_only then
+      print "CompileOptionError: library packing requires the built-in Windows or Linux x64 packer and no object linking options"
       return 2
     end if
     if typeof(project_build) == "struct" and project.ensureOutputDirectory(out_path) == false then
       print "ProjectError: failed to create output directory"
       return 2
     end if
-    lib_rc = library.compile_library(inp, out_path, _compile_target, syntax_mode)
-    if lib_rc == 0 then
-      library_arch = "x64"
-      if _compile_target == "macos-arm64" then library_arch = "ARM64 Mach-O" end if
-      print "OK: wrote " + out_path + " (native " + library_arch + " shared library, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+    // Keep the existing runtime-free MinUX mode until its loader/runtime
+    // boundary has the same host-thread contract as Windows and Linux. macOS
+    // retains its runtime-free native expression library subset for now.
+    if _compile_target == "minux-x64" or _compile_target == "macos-arm64" then
+      lib_rc = library.compile_library(inp, out_path, _compile_target, syntax_mode)
+      if lib_rc == 0 then
+        library_arch = "x64"
+        if _compile_target == "macos-arm64" then library_arch = "ARM64 Mach-O" end if
+        print "OK: wrote " + out_path + " (runtime-free " + library_arch + " shared library, MiniLang self-hosted compiler " + COMPILER_VERSION + ")"
+      end if
+      return lib_rc
     end if
-    return lib_rc
   end if
   include_dirs = _collect_include_dirs(args)
   force_object_pipeline = _has_flag(args, "--object-pipeline") or _object_emit_only
   force_monolithic = _has_flag(args, "--no-object-pipeline")
+  if emit_mode == "library" then
+    force_monolithic = true
+    _object_pipeline_enabled = false
+  end if
   if _debug_info_enabled and (force_object_pipeline or _has_flag(args, "--link-obj-dir")) then
     print "CompileOptionError: --debug-info currently requires the monolithic pipeline"
     return 2
@@ -8747,6 +9448,7 @@ function run_cli(args)
   end if
 
   runtime_config = _collect_runtime_config(args)
+  if emit_mode == "library" then runtime_config = _cfg_set(runtime_config, "library_mode", true) end if
   pgo_path = _get_flag_value(args, "--pgo-profile")
   if _has_flag(args, "--pgo-profile") and pgo_path == "" then
     print "CompileOptionError: --pgo-profile expects a file"
@@ -8789,7 +9491,7 @@ function run_cli(args)
       args = args + ["--no-incremental"]
     end if
   end if
-  if _asm_listing_enabled or _dump_labels_path != "" or self_enabled or _has_flag(args, "--link-obj-dir") or _has_flag(args, "--no-incremental") or _debug_info_enabled then incremental_dir = "" end if
+  if _asm_listing_enabled or _dump_labels_path != "" or self_enabled or _has_flag(args, "--link-obj-dir") or _has_flag(args, "--no-incremental") or _debug_info_enabled or emit_mode == "library" then incremental_dir = "" end if
   // Project artifact caching remains useful; x64 function-fragment caching does not apply.
   if incremental_dir != "" then
     incremental_dir = _path_abspath(incremental_dir)
@@ -8808,7 +9510,7 @@ function run_cli(args)
   incremental.configure(incremental_dir, [_compile_target, runtime_config, call_profile, trace_calls, subsystem, include_dirs, incremental_defines, syntax_mode])
 
   if typeof(project_build) == "struct" and project_build.incremental then
-    project_cache_enabled = _asm_listing_enabled == false and _dump_labels_path == "" and self_enabled == false and _has_flag(args, "--link-obj-dir") == false and pack_options.mode == "" and pgo_path == "" and _debug_info_enabled == false and s.endsWith(s.toLowerAscii(out_path), ".app") == false
+    project_cache_enabled = _asm_listing_enabled == false and _dump_labels_path == "" and self_enabled == false and _has_flag(args, "--link-obj-dir") == false and pack_options.mode == "" and pgo_path == "" and _debug_info_enabled == false and emit_mode == "program" and s.endsWith(s.toLowerAscii(out_path), ".app") == false
     if project_cache_enabled then
       project_digest = project.fingerprint(project_build, inp, include_dirs)
       if typeof(project_digest) == "error" then
@@ -8816,16 +9518,35 @@ function run_cli(args)
         return 2
       end if
       if project.restore(project_build, project_digest, out_path) then
-        print "OK: cache hit; restored " + out_path
-        _compiler_profile_finish()
-        return 0
+        restored_dependencies = true
+        if project_build.native_inputs then
+          // A cache artifact contains the program image, not its deployed
+          // DLLs/SOs. Re-read the current import graph with the already selected
+          // target/defines and entry syntax; do not generate code on this path.
+          // A failed load falls through to the ordinary diagnostic path.
+          cached_load = try(_load_program_for_codegen(inp, include_dirs, keep_going, max_errors, syntax_mode))
+          if typeof(cached_load) != "struct" then
+            restored_dependencies = false
+          else if len(cached_load.diagnostics) > 0 then
+            restored_dependencies = false
+          else
+            deploy_rc = _native_finish_output(out_path, void, void, cached_load.native_imports)
+            if deploy_rc != 0 then return deploy_rc end if
+          end if
+          cached_load = void
+        end if
+        if restored_dependencies then
+          print "OK: cache hit; restored " + out_path
+          _compiler_profile_finish()
+          return 0
+        end if
       end if
     end if
   end if
 
   link_obj_dir = _get_flag_value(args, "--link-obj-dir")
   if link_obj_dir != "" then
-    link_rc = link_obj_dir_to_exe(link_obj_dir, out_path, subsystem)
+    link_rc = link_obj_dir_to_exe(link_obj_dir, out_path, subsystem, version_metadata)
     if link_rc == 0 and pack_options.mode == "compile" then
       packed_result = try(packing.transform(_path_abspath(out_path), _path_abspath(out_path), packing_tool, false, true, _run_child_process))
       if typeof(packed_result) == "error" then print "PackError: " + packed_result.message; return 2 end if
@@ -8843,7 +9564,7 @@ function run_cli(args)
     if project_cache_enabled then project_object_cache_dir = project.restoreObjects(project_build, project_digest) end if
     if project_object_cache_dir != "" then
       print "OK: object cache hit; linking " + project_object_cache_dir
-      compile_rc = link_obj_dir_to_exe(project_object_cache_dir, out_path, subsystem)
+      compile_rc = link_obj_dir_to_exe(project_object_cache_dir, out_path, subsystem, version_metadata)
     else
       // The coordinator no longer needs import-scan source buffers while the
       // emitter owns the large compiler heap. Collect before spawning so those
@@ -8851,25 +9572,38 @@ function run_cli(args)
       gc_collect()
       compile_rc = _emit_obj_dir_in_fresh_process(args)
       emitted_obj_dir = _tmp_obj_dir(out_path)
+      if compile_rc == NATIVE_OBJECT_FALLBACK then
+        _object_pipeline_enabled = false
+        runtime_config = _cfg_set(runtime_config, "cg_object_pipeline", false)
+        emitted_obj_dir = ""
+        compile_rc = compile_to_exe_opts_monolithic(inp, out_path, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax_mode)
+      end if
       if compile_rc == 0 and project_cache_enabled then
         if project.fingerprint(project_build, inp, include_dirs) != project_digest then
           print "[incremental] inputs changed during compilation; artifact cache not published"
           project_cache_enabled = false
         end if
       end if
-      if compile_rc == 0 and project_cache_enabled then
+      if compile_rc == 0 and project_cache_enabled and emitted_obj_dir != "" then
         object_cache_store = project.storeObjects(project_build, project_digest, emitted_obj_dir)
         if typeof(object_cache_store) == "error" then
           print "ProjectError: cannot update incremental object cache"
           return 2
         end if
       end if
-      if compile_rc == 0 then
-        compile_rc = link_obj_dir_to_exe(emitted_obj_dir, out_path, subsystem)
+      if compile_rc == 0 and emitted_obj_dir != "" then
+        compile_rc = link_obj_dir_to_exe(emitted_obj_dir, out_path, subsystem, version_metadata)
       end if
     end if
   else
-    compile_rc = compile_to_exe_opts(inp, out_path, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax_mode)
+    compile_rc = compile_to_exe_opts(inp, out_path, include_dirs, keep_going, max_errors, runtime_config, call_profile, trace_calls, subsystem, syntax_mode, version_metadata)
+  end if
+  if compile_rc == 0 and len(embedded) > 0 then
+    appended = try(project.appendResources(out_path, embedded))
+    if typeof(appended) == "error" then
+      print "ProjectError: cannot write embedded resources: " + appended.message
+      return 2
+    end if
   end if
   if compile_rc == 0 and pack_options.mode == "compile" and _object_emit_only == false then
     packed_result = try(packing.transform(_path_abspath(out_path), _path_abspath(out_path), packing_tool, false, true, _run_child_process))

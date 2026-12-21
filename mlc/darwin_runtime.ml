@@ -380,26 +380,8 @@ end function
 function emit_runtime(state)
   state = darwin_common.emit_runtime(state)
   state = external.emit_extern_thunks(state)
-  // Preserve the private _gcvt shape while libc handles exponents/NaN/Inf.
-  state.rdata = d.rdata_add_bytes(state.rdata, "darwin_float_format", bytes("%.15g") + bytes([0]))
-  for each patch in d.data_get_patches(state.data)
-    if patch.target == "linux__gcvt" then patch.target = "__darwin_gcvt" end if
-  end for
-  state = emit_c_bridge(state, "__darwin_snprintf_float", "snprintf", ["ptr", "u64", "cstr", "double"], "i32", 3)
-  a.mark(state.asm, "__darwin_gcvt")
-  a.push_reg(state.asm, "rdi")
-  a.push_reg(state.asm, "rsi")
-  a.push_reg(state.asm, "r12")
-  a.mov_r64_r64(state.asm, "r12", "r8")
-  a.mov_r64_r64(state.asm, "rdi", "r12")
-  a.mov_r32_imm32(state.asm, "esi", 64)
-  a.lea_r64_rip(state.asm, "rdx", "darwin_float_format")
-  a.call(state.asm, "__darwin_snprintf_float")
-  a.mov_r64_r64(state.asm, "rax", "r12")
-  a.pop_reg(state.asm, "r12")
-  a.pop_reg(state.asm, "rsi")
-  a.pop_reg(state.asm, "rdi")
-  a.ret(state.asm)
+  // The shared formatter preserves MiniLang's float string representation.
+  state = emit_c_bridge(state, "__darwin_snprintf", "snprintf", ["ptr", "u64", "cstr", "i32", "double"], "i32", 3)
   specs = [
     ["read", ["i32", "ptr", "u64"], "i64", true],
     ["write", ["i32", "ptr", "u64"], "i64", true],

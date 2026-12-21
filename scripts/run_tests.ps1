@@ -81,6 +81,10 @@ function Invoke-NativeStep {
   Write-LogLine ("> " + (Format-Command $FilePath $Arguments))
 
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
+  # Fixtures such as process_spawn write to stderr on purpose. PowerShell turns
+  # that into an ErrorRecord, which the script-wide Stop preference would
+  # escalate to a terminating error and abort the whole run.
+  $ErrorActionPreference = "Continue"
   & $FilePath @Arguments 2>&1 | ForEach-Object {
     $line = "" + $_
     Write-LogLine $line
@@ -133,10 +137,11 @@ function Invoke-CompilerVersionCheck {
   Write-LogLine ""
   Write-LogLine "== $Name =="
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
-  $expected = "MiniLang Compiler 1.3.12"
+  $expected = "MiniLang Compiler 1.3.39"
   $exitCode = 0
 
   foreach ($flag in @("-version", "--version")) {
+    $ErrorActionPreference = "Continue"
     $lines = @(& $CompilerPath $flag 2>&1 | ForEach-Object { "" + $_ })
     $currentExit = [int]$LASTEXITCODE
     foreach ($line in $lines) {
@@ -168,6 +173,7 @@ function Invoke-ExpectedCompilerFailure {
   Write-LogLine ""
   Write-LogLine "== $Name =="
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
+  $ErrorActionPreference = "Continue"
   $lines = @(& $CompilerPath @Arguments 2>&1 | ForEach-Object { "" + $_ })
   $nativeExit = [int]$LASTEXITCODE
   foreach ($line in $lines) { Write-Host $line; Write-LogLine $line }
@@ -229,7 +235,7 @@ function Test-LinuxRuntimeBlobLayout {
   foreach ($constantName in @(
       "RUNTIME_LEGACY_THREAD_START", "RUNTIME_LEGACY_THREAD_END",
       "RUNTIME_PTHREAD_CREATE_PATCH", "RUNTIME_PTHREAD_WAIT_PATCH",
-      "RUNTIME_PTHREAD_CLOSE_PATCH")) {
+      "RUNTIME_PTHREAD_CLOSE_PATCH", "RUNTIME_SNPRINTF_PATCH")) {
     $match = [regex]::Match($source, "const $constantName = ([0-9]+)")
     if (-not $match.Success) {
       $passed = $false
@@ -239,7 +245,8 @@ function Test-LinuxRuntimeBlobLayout {
   }
 
   if ($passed) {
-    $rawBytes = $rawMatch.Groups[1].Value.Length / 2
+    $rawHex = $rawMatch.Groups[1].Value
+    $rawBytes = $rawHex.Length / 2
     $pthreadHex = $pthreadMatch.Groups[1].Value
     $pthreadBytes = $pthreadHex.Length / 2
     $start = $constant["RUNTIME_LEGACY_THREAD_START"]
@@ -247,9 +254,10 @@ function Test-LinuxRuntimeBlobLayout {
     $finalBytes = $start + $pthreadBytes + ($rawBytes - $end)
     # Canonical forward-branch relaxation shortens both the syscall prefix and
     # pthread shim. The separate Python blob gate verifies every byte/label;
-    # this dependency-free native gate pins the refreshed layout and imports.
-    $passed = ($rawBytes -eq 1805 -and $pthreadBytes -eq 1074 -and
-               $start -eq 526 -and $end -eq 1390 -and $finalBytes -eq 2015)
+    # this dependency-free native gate pins the refreshed layout and imports,
+    # including the libc snprintf thunk used for exact double formatting.
+    $passed = ($rawBytes -eq 2458 -and $pthreadBytes -eq 1074 -and
+               $start -eq 526 -and $end -eq 1390 -and $finalBytes -eq 2668)
     # The blob emitter consumes labels in source order; a correct inventory
     # with unsorted offsets would duplicate slices and silently change code.
     $previousOffset = -1
@@ -259,15 +267,19 @@ function Test-LinuxRuntimeBlobLayout {
       $previousOffset = $offset
     }
 
+    # Every dynamic-import patch must land on an indirect
+    # `call qword ptr [rip+disp32]` (FF 15) in the spliced blob so the ELF
+    # loader can rewrite the displacement.
+    $finalHex = $rawHex.Substring(0, $start * 2) + $pthreadHex + $rawHex.Substring($end * 2)
     foreach ($patchName in @(
         "RUNTIME_PTHREAD_CREATE_PATCH", "RUNTIME_PTHREAD_WAIT_PATCH",
-        "RUNTIME_PTHREAD_CLOSE_PATCH")) {
-      $relative = $constant[$patchName] - $start
-      if ($relative -lt 2 -or $relative + 3 -ge $pthreadBytes) {
+        "RUNTIME_PTHREAD_CLOSE_PATCH", "RUNTIME_SNPRINTF_PATCH")) {
+      $offset = $constant[$patchName]
+      if ($offset -lt 2 -or $offset + 3 -ge $finalBytes) {
         $passed = $false
         continue
       }
-      $opcode = $pthreadHex.Substring(($relative - 2) * 2, 4)
+      $opcode = $finalHex.Substring(($offset - 2) * 2, 4)
       if ($opcode -cne "ff15") { $passed = $false }
     }
   }
@@ -469,7 +481,7 @@ try {
       [pscustomobject]@{ Name = "Linux exact library spelling"; Source = "linux_ffi_whitespace_library.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux FFI resolution errors"; Source = "linux_ffi_resolution_error.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux concurrent FFI resolution"; Source = "linux_ffi_concurrent_resolution.ml"; RunArgs = @() },
-      [pscustomobject]@{ Name = "Linux float rounding carry"; Source = "linux_float_format.ml"; RunArgs = @() },
+      [pscustomobject]@{ Name = "Linux float formatting matches Windows"; Source = "linux_float_format.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux shared heap and threads"; Source = "thread_features.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux atomic Thread.Start"; Source = "thread_concurrent_start.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux thread lifecycle races"; Source = "thread_lifecycle_races.ml"; RunArgs = @() },
@@ -484,6 +496,7 @@ try {
       [pscustomobject]@{ Name = "Linux auto-seeded random"; Source = "random_auto_seeded.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux compression codecs"; Source = "compression_codecs.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux ECDSA-P256"; Source = "ecdsa_p256.ml"; RunArgs = @() },
+      [pscustomobject]@{ Name = "Linux modern crypto vectors"; Source = "crypto_modern.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux shared-value snapshots"; Source = "shared_value.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux platform services"; Source = "platform_services.ml"; RunArgs = @() },
       [pscustomobject]@{ Name = "Linux standard-library OOP services"; Source = "stdlib_oop_services.ml"; RunArgs = @() },
@@ -543,6 +556,55 @@ try {
       $linuxPath = @(& wsl.exe wslpath -a -u ($linuxImage.Replace('\', '/')) 2>&1)[0]
       & wsl.exe chmod +x $linuxPath
       $results += Invoke-NativeStep ("run " + $linuxCase.Name) "wsl.exe" (@("timeout", "120s", $linuxPath) + $linuxCase.RunArgs)
+    }
+
+    # A packed shared object unpacks itself from DT_INIT, so an ordinary consumer
+    # must link against and load it exactly like the unpacked library.
+    $sharedRoot = Join-Path $script:ResolvedArtifactsDir "shared-pack"
+    $sharedPlainDir = Join-Path $sharedRoot "plain"
+    $sharedPackedDir = Join-Path $sharedRoot "packed"
+    $sharedRestoredDir = Join-Path $sharedRoot "restored"
+    foreach ($sharedDir in @($sharedPlainDir, $sharedPackedDir, $sharedRestoredDir)) {
+      New-Item -ItemType Directory -Force -Path $sharedDir | Out-Null
+    }
+    $sharedName = "native_packing_shared.so"
+    $sharedPlain = Join-Path $sharedPlainDir $sharedName
+    $sharedPacked = Join-Path $sharedPackedDir $sharedName
+    $sharedRestored = Join-Path $sharedRestoredDir $sharedName
+    $sharedSource = Join-Path $Root "tests\native_packing_shared.ml"
+    $sharedArgs = @($sharedSource, $sharedPlain, "-I", $Root, "--target", "linux-x64",
+                    "--emit", "library") + $effectiveCompilerArgs
+    $results += Invoke-NativeStep "compile Linux shared library" $Compiler $sharedArgs
+    if ($results[-1].ExitCode -eq 0) {
+      $results += Invoke-NativeStep "pack Linux shared library" $Compiler @("--pack-exe", $sharedPlain, $sharedPacked)
+    }
+    if ($results[-1].ExitCode -eq 0) {
+      $plainSize = (Get-Item -LiteralPath $sharedPlain).Length
+      $packedSize = (Get-Item -LiteralPath $sharedPacked).Length
+      $shrank = $packedSize -lt $plainSize
+      $results += [pscustomobject]@{ Name = "packed Linux shared library is smaller"; ExitCode = $(if ($shrank) { 0 } else { 1 }); Seconds = 0.0 }
+      $results += Invoke-NativeStep "restore Linux shared library" $Compiler @("--unpack-exe", $sharedPacked, $sharedRestored)
+      if ($results[-1].ExitCode -eq 0) {
+        $restoredExact = (Get-FileHash -Algorithm SHA256 -LiteralPath $sharedPlain).Hash -eq `
+                         (Get-FileHash -Algorithm SHA256 -LiteralPath $sharedRestored).Hash
+        $results += [pscustomobject]@{ Name = "restored Linux shared library matches"; ExitCode = $(if ($restoredExact) { 0 } else { 1 }); Seconds = 0.0 }
+      }
+      $sharedConsumer = Join-Path $sharedRoot "consumer.elf"
+      $sharedConsumerSource = Join-Path (Join-Path $sharedRoot "consumer") "consumer.ml"
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $sharedConsumerSource) | Out-Null
+      Copy-Item -LiteralPath (Join-Path $Root "tests\native_packing_shared_consumer.ml") -Destination $sharedConsumerSource -Force
+      $sharedConsumerArgs = @($sharedConsumerSource, $sharedConsumer,
+                              "-I", $sharedPackedDir, "--target", "linux-x64") + $effectiveCompilerArgs
+      $results += Invoke-NativeStep "compile packed shared library consumer" $Compiler $sharedConsumerArgs
+      if ($results[-1].ExitCode -eq 0) {
+        $consumerPath = @(& wsl.exe wslpath -a -u ($sharedConsumer.Replace('\', '/')) 2>&1)[0]
+        $sharedLibraryPath = @(& wsl.exe wslpath -a -u ($sharedPackedDir.Replace('\', '/')) 2>&1)[0]
+        & wsl.exe chmod +x $consumerPath
+        $sharedOutput = ("" + ((& wsl.exe "env" ("LD_LIBRARY_PATH=" + $sharedLibraryPath) $consumerPath 2>&1) -join "`n"))
+        $sharedRan = $LASTEXITCODE -eq 0 -and $sharedOutput.Contains("native shared total 55 / native shared pack [OK]")
+        Write-LogLine $sharedOutput
+        $results += [pscustomobject]@{ Name = "run packed Linux shared library"; ExitCode = $(if ($sharedRan) { 0 } else { 1 }); Seconds = 0.0 }
+      }
     }
 
     $linuxObjectImage = Join-Path $script:ResolvedArtifactsDir "linux_target_smoke_object.elf"
@@ -608,6 +670,7 @@ try {
     [pscustomobject]@{ Name = "auto-seeded random"; Source = "random_auto_seeded.ml" },
     [pscustomobject]@{ Name = "portable compression codecs"; Source = "compression_codecs.ml" },
     [pscustomobject]@{ Name = "ECDSA-P256 signature verification"; Source = "ecdsa_p256.ml" },
+    [pscustomobject]@{ Name = "modern crypto vectors"; Source = "crypto_modern.ml" },
     [pscustomobject]@{ Name = "portable shared-value snapshots"; Source = "shared_value.ml" },
     [pscustomobject]@{ Name = "portable platform services"; Source = "platform_services.ml" },
     [pscustomobject]@{ Name = "standard-library OOP services"; Source = "stdlib_oop_services.ml" },

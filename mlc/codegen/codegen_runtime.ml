@@ -555,6 +555,22 @@ function _ensure_byte_search_table(state)
   return state
 end function
 
+/// Emit the cache-line-aligned header that starts a byte scan loop.
+/// @param state Code generation state whose assembly stream receives the header.
+/// @param target Label marking the first loop iteration.
+/// @internal
+function _emit_byte_scan_loop_header(state, target)
+  // Skip longer padding with a five-byte forward jump. Shorter padding
+  // falls through, so removing a jump-to-next cannot undo alignment.
+  stream_base = mem._heap_cfg_get_int(state, "cg_object_text_base", 0)
+  if ((64 - ((stream_base + a.pos(state.asm)) % 64)) % 64) > 5 then
+    state.asm = a.jmp(state.asm, target)
+  end if
+  state.asm = a.align_loop(state.asm, stream_base, 64)
+  state.asm = a.mark(state.asm, target)
+  return state
+end function
+
 /// Raw dynamic byte search with AVX2, SSE2, and scalar dispatch.
 /// @param state Value supplied for `state`.
 function emit_find_byte_forward_function(state)
@@ -584,7 +600,7 @@ function emit_find_byte_forward_function(state)
   state.asm = a.cmp_r32_imm(state.asm, "r11d", 32)
   state.asm = a.jcc(state.asm, "b", l_sse)
   state.asm = a.vmovdqu_ymm_membase_disp(state.asm, "ymm1", "r8", 0)
-  state.asm = a.mark(state.asm, l_avx_loop)
+  state = _emit_byte_scan_loop_header(state, l_avx_loop)
   state.asm = a.vmovdqu_ymm_membase_disp(state.asm, "ymm0", "r9", 0)
   state.asm = a.vpcmpeqb_ymm_ymm_ymm(state.asm, "ymm0", "ymm0", "ymm1")
   state.asm = a.vpmovmskb_r32_ymm(state.asm, "eax", "ymm0")
@@ -609,7 +625,7 @@ function emit_find_byte_forward_function(state)
   state.asm = a.cmp_r32_imm(state.asm, "r11d", 16)
   state.asm = a.jcc(state.asm, "b", l_scalar)
   state.asm = a.movdqu_xmm_membase_disp(state.asm, "xmm1", "r8", 0)
-  state.asm = a.mark(state.asm, l_sse_loop)
+  state = _emit_byte_scan_loop_header(state, l_sse_loop)
   state.asm = a.movdqu_xmm_membase_disp(state.asm, "xmm0", "r9", 0)
   state.asm = a.pcmpeqb_xmm_xmm(state.asm, "xmm0", "xmm1")
   state.asm = a.pmovmskb_r32_xmm(state.asm, "eax", "xmm0")
@@ -674,7 +690,7 @@ function emit_find_byte_reverse_function(state)
   state.asm = a.cmp_r32_imm(state.asm, "r11d", 32)
   state.asm = a.jcc(state.asm, "b", l_sse)
   state.asm = a.vmovdqu_ymm_membase_disp(state.asm, "ymm1", "r8", 0)
-  state.asm = a.mark(state.asm, l_avx_loop)
+  state = _emit_byte_scan_loop_header(state, l_avx_loop)
   state.asm = a.sub_r64_imm(state.asm, "r9", 32)
   state.asm = a.sub_r32_imm(state.asm, "r11d", 32)
   state.asm = a.vmovdqu_ymm_membase_disp(state.asm, "ymm0", "r9", 0)
@@ -698,7 +714,7 @@ function emit_find_byte_reverse_function(state)
   state.asm = a.cmp_r32_imm(state.asm, "r11d", 16)
   state.asm = a.jcc(state.asm, "b", l_scalar)
   state.asm = a.movdqu_xmm_membase_disp(state.asm, "xmm1", "r8", 0)
-  state.asm = a.mark(state.asm, l_sse_loop)
+  state = _emit_byte_scan_loop_header(state, l_sse_loop)
   state.asm = a.sub_r64_imm(state.asm, "r9", 16)
   state.asm = a.sub_r32_imm(state.asm, "r11d", 16)
   state.asm = a.movdqu_xmm_membase_disp(state.asm, "xmm0", "r9", 0)
@@ -733,6 +749,259 @@ function emit_find_byte_reverse_function(state)
   return state
 end function
 
+/// Address one needle byte and zero-extend it into the comparison register.
+/// @param state Code generation state whose assembly stream receives the load.
+/// @param reg 64-bit register holding the offset into the needle.
+/// @param byte_reg Destination register receiving the zero-extended byte.
+/// @param base Register holding the needle origin address.
+/// @param reverse Negate the offset for backward searches.
+/// @internal
+function _emit_search_byte(state, reg, byte_reg, base, reverse)
+  if reverse then
+    state.asm = a.neg_r64(state.asm, reg)
+  end if
+  state.asm = a.add_r64_r64(state.asm, reg, base)
+  state.asm = a.movzx_r32_membase_disp(state.asm, byte_reg, reg, 0)
+  return state
+end function
+
+/// Emit the maximal-suffix preprocessing that seeds the two-way search factorization.
+/// @param state Code generation state whose assembly stream receives the loop.
+/// @param reverse Scan the needle from its end instead of its start.
+/// @param opposite_order Invert the candidate comparison for reversed scans.
+/// @internal
+function _emit_maximal_suffix(state, reverse, opposite_order)
+  lid = state.label_id
+  state.label_id = state.label_id + 1
+  l_loop = "max_suffix_loop_" + lid
+  l_same = "max_suffix_same_" + lid
+  l_skip = "max_suffix_skip_" + lid
+  l_advance = "max_suffix_advance_" + lid
+  l_done = "max_suffix_done_" + lid
+  // rdx: needle origin, r8d: cut (suffix position + 1), r9d: candidate,
+  // r10d: matched offset, r11d: tentative period.
+  state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", 0x30)
+  state.asm = a.xor_r32_r32(state.asm, "r8d", "r8d")
+  state.asm = a.xor_r32_r32(state.asm, "r9d", "r9d")
+  state.asm = a.mov_r32_imm32(state.asm, "r10d", 1)
+  state.asm = a.mov_r32_imm32(state.asm, "r11d", 1)
+  state.asm = a.mark(state.asm, l_loop)
+  state.asm = a.mov_r32_r32(state.asm, "eax", "r9d")
+  state.asm = a.add_r32_r32(state.asm, "eax", "r10d")
+  state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rsp", 0x38)
+  state.asm = a.cmp_r32_r32(state.asm, "eax", "ecx")
+  state.asm = a.jcc(state.asm, "ae", l_done)
+  state = _emit_search_byte(state, "rax", "eax", "rdx", reverse)
+  state.asm = a.mov_r32_r32(state.asm, "ecx", "r8d")
+  state.asm = a.add_r32_r32(state.asm, "ecx", "r10d")
+  state.asm = a.dec_r32(state.asm, "ecx")
+  state = _emit_search_byte(state, "rcx", "ecx", "rdx", reverse)
+  state.asm = a.cmp_r32_r32(state.asm, "ecx", "eax")
+  state.asm = a.jcc(state.asm, "e", l_same)
+  if opposite_order then
+    state.asm = a.jcc(state.asm, "b", l_skip)
+  else
+    state.asm = a.jcc(state.asm, "a", l_skip)
+  end if
+  state.asm = a.inc_r32(state.asm, "r9d")
+  state.asm = a.mov_r32_r32(state.asm, "r8d", "r9d")
+  state.asm = a.mov_r32_imm32(state.asm, "r10d", 1)
+  state.asm = a.mov_r32_imm32(state.asm, "r11d", 1)
+  state.asm = a.jmp(state.asm, l_loop)
+  state.asm = a.mark(state.asm, l_same)
+  state.asm = a.cmp_r32_r32(state.asm, "r10d", "r11d")
+  state.asm = a.jcc(state.asm, "e", l_advance)
+  state.asm = a.inc_r32(state.asm, "r10d")
+  state.asm = a.jmp(state.asm, l_loop)
+  state.asm = a.mark(state.asm, l_skip)
+  state.asm = a.mov_r32_r32(state.asm, "r11d", "r9d")
+  state.asm = a.add_r32_r32(state.asm, "r11d", "r10d")
+  state.asm = a.inc_r32(state.asm, "r11d")
+  state.asm = a.sub_r32_r32(state.asm, "r11d", "r8d")
+  state.asm = a.mark(state.asm, l_advance)
+  state.asm = a.add_r32_r32(state.asm, "r9d", "r10d")
+  state.asm = a.mov_r32_imm32(state.asm, "r10d", 1)
+  state.asm = a.jmp(state.asm, l_loop)
+  state.asm = a.mark(state.asm, l_done)
+  return state
+end function
+
+/// Emit the two-way verification loop that confirms candidates of the string search.
+/// @param state Code generation state whose assembly stream receives the loop.
+/// @param reverse Translate the found offset back for reversed searches.
+/// @param l_miss Label jumped to when no occurrence exists.
+/// @param l_return Label jumped to with the match offset in eax.
+/// @internal
+function _emit_two_way_search(state, reverse, l_miss, l_return)
+  lid = state.label_id
+  state.label_id = state.label_id + 1
+  l_factor = "two_way_factor_" + lid
+  l_periodic = "two_way_periodic_" + lid
+  l_aperiodic_shift = "two_way_aperiodic_shift_" + lid
+  l_scan = "two_way_scan_" + lid
+  l_candidate = "two_way_candidate_" + lid
+  l_right = "two_way_right_" + lid
+  l_left_start = "two_way_left_start_" + lid
+  l_left = "two_way_left_" + lid
+  l_shift = "two_way_shift_" + lid
+  l_period_shift = "two_way_period_shift_" + lid
+  l_next = "two_way_next_" + lid
+  l_found = "two_way_found_" + lid
+  // eax is the first unverified physical candidate. Internally use
+  // logical indices so both searches implement the same factorization.
+  if reverse then
+    state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rsp", 0x28)
+    state.asm = a.mov_r32_membase_disp(state.asm, "r9d", "rsp", 0x38)
+    state.asm = a.sub_r32_r32(state.asm, "ecx", "r9d")
+    state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x40, "ecx")
+    state.asm = a.sub_r32_r32(state.asm, "ecx", "eax")
+    state.asm = a.mov_r32_r32(state.asm, "eax", "ecx")
+    state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rsp", 0x28)
+    state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", 0x20)
+    state.asm = a.lea_r64_mem_bis(state.asm, "rdx", "rdx", "rcx", 1, -1)
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x20, "rdx")
+    state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", 0x30)
+    state.asm = a.lea_r64_mem_bis(state.asm, "rdx", "rdx", "r9", 1, -1)
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x30, "rdx")
+  end if
+  state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x44, "eax")
+  // The later of the two maximal suffixes gives the critical cut.
+  state = _emit_maximal_suffix(state, reverse, false)
+  state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x2C, "r8d")
+  state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x3C, "r11d")
+  state = _emit_maximal_suffix(state, reverse, true)
+  state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", 0x2C)
+  state.asm = a.cmp_r32_r32(state.asm, "r8d", "eax")
+  state.asm = a.jcc(state.asm, "be", l_factor)
+  state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x2C, "r8d")
+  state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x3C, "r11d")
+  state.asm = a.mark(state.asm, l_factor)
+  // A periodic needle can remember m - period verified bytes after a
+  // period shift. In the nonperiodic case use the safe larger shift.
+  state.asm = a.mov_r32_membase_disp(state.asm, "r8d", "rsp", 0x2C)
+  state.asm = a.test_r32_r32(state.asm, "r8d", "r8d")
+  state.asm = a.jcc(state.asm, "e", l_periodic)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", 0x30)
+  state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", 0x3C)
+  if reverse then
+    state.asm = a.sub_r64_r64(state.asm, "rcx", "r8")
+    state.asm = a.inc_r64(state.asm, "rcx")
+    state.asm = a.mov_r64_r64(state.asm, "rdx", "rcx")
+    state.asm = a.sub_r64_r64(state.asm, "rdx", "rax")
+  else
+    state.asm = a.lea_r64_mem_bis(state.asm, "rdx", "rcx", "rax", 1, 0)
+  end if
+  state.asm = a.call(state.asm, "fn_mem_eq_bytes")
+  state.asm = a.cmp_r64_imm(state.asm, "rax", t.enc_bool(true))
+  state.asm = a.jcc(state.asm, "e", l_periodic)
+  state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", 0x38)
+  state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rsp", 0x2C)
+  state.asm = a.sub_r32_r32(state.asm, "eax", "ecx")
+  state.asm = a.inc_r32(state.asm, "eax")
+  state.asm = a.cmp_r32_r32(state.asm, "eax", "ecx")
+  state.asm = a.jcc(state.asm, "ae", l_aperiodic_shift)
+  state.asm = a.mov_r32_r32(state.asm, "eax", "ecx")
+  state.asm = a.mark(state.asm, l_aperiodic_shift)
+  state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x3C, "eax")
+  state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+  state.asm = a.jmp(state.asm, l_scan)
+  state.asm = a.mark(state.asm, l_periodic)
+  state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", 0x38)
+  state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rsp", 0x3C)
+  state.asm = a.sub_r32_r32(state.asm, "eax", "ecx")
+  state.asm = a.mark(state.asm, l_scan)
+  state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x4C, "eax")
+  state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+  // At a candidate the right factor is compared first. A mismatch
+  // shifts past the failed prefix; a left-factor mismatch shifts by
+  // the period, retaining overlap only for a periodic needle.
+  state.asm = a.mark(state.asm, l_candidate)
+  state.asm = a.mov_r32_r32(state.asm, "r11d", "eax")
+  state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "rsp", 0x44)
+  state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rsp", 0x40)
+  state.asm = a.cmp_r32_r32(state.asm, "r10d", "ecx")
+  state.asm = a.jcc(state.asm, "a", l_miss)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", 0x20)
+  if reverse then
+    state.asm = a.sub_r64_r64(state.asm, "rdx", "r10")
+  else
+    state.asm = a.add_r64_r64(state.asm, "rdx", "r10")
+  end if
+  state.asm = a.mov_r64_membase_disp(state.asm, "r8", "rsp", 0x30)
+  state.asm = a.mov_r32_membase_disp(state.asm, "r9d", "rsp", 0x38)
+  state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "rsp", 0x2C)
+  state.asm = a.cmp_r32_r32(state.asm, "r10d", "r11d")
+  state.asm = a.jcc(state.asm, "ae", l_right)
+  state.asm = a.mov_r32_r32(state.asm, "r10d", "r11d")
+  state.asm = a.mark(state.asm, l_right)
+  state.asm = a.cmp_r32_r32(state.asm, "r10d", "r9d")
+  state.asm = a.jcc(state.asm, "ae", l_left_start)
+  state.asm = a.mov_r32_r32(state.asm, "eax", "r10d")
+  state.asm = a.mov_r32_r32(state.asm, "ecx", "r10d")
+  state = _emit_search_byte(state, "rax", "eax", "rdx", reverse)
+  state = _emit_search_byte(state, "rcx", "ecx", "r8", reverse)
+  state.asm = a.cmp_r32_r32(state.asm, "eax", "ecx")
+  state.asm = a.jcc(state.asm, "ne", l_shift)
+  state.asm = a.inc_r32(state.asm, "r10d")
+  state.asm = a.jmp(state.asm, l_right)
+  state.asm = a.mark(state.asm, l_left_start)
+  state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "rsp", 0x2C)
+  state.asm = a.mark(state.asm, l_left)
+  state.asm = a.cmp_r32_r32(state.asm, "r10d", "r11d")
+  state.asm = a.jcc(state.asm, "be", l_found)
+  state.asm = a.dec_r32(state.asm, "r10d")
+  state.asm = a.mov_r32_r32(state.asm, "eax", "r10d")
+  state.asm = a.mov_r32_r32(state.asm, "ecx", "r10d")
+  state = _emit_search_byte(state, "rax", "eax", "rdx", reverse)
+  state = _emit_search_byte(state, "rcx", "ecx", "r8", reverse)
+  state.asm = a.cmp_r32_r32(state.asm, "eax", "ecx")
+  state.asm = a.jcc(state.asm, "ne", l_period_shift)
+  state.asm = a.jmp(state.asm, l_left)
+  state.asm = a.mark(state.asm, l_shift)
+  state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rsp", 0x2C)
+  state.asm = a.sub_r32_r32(state.asm, "r10d", "ecx")
+  state.asm = a.inc_r32(state.asm, "r10d")
+  state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+  state.asm = a.jmp(state.asm, l_next)
+  state.asm = a.mark(state.asm, l_period_shift)
+  state.asm = a.mov_r32_membase_disp(state.asm, "r10d", "rsp", 0x3C)
+  state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", 0x4C)
+  state.asm = a.mark(state.asm, l_next)
+  state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rsp", 0x44)
+  state.asm = a.add_r32_r32(state.asm, "ecx", "r10d")
+  state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x44, "ecx")
+  state.asm = a.jmp(state.asm, l_candidate)
+  state.asm = a.mark(state.asm, l_found)
+  state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", 0x44)
+  if reverse then
+    state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rsp", 0x40)
+    state.asm = a.sub_r32_r32(state.asm, "ecx", "eax")
+    state.asm = a.mov_r32_r32(state.asm, "eax", "ecx")
+  end if
+  state.asm = a.jmp(state.asm, l_return)
+  return state
+end function
+
+/// Store the comparison budget that bounds full compares inside the search loop.
+/// @param state Code generation state whose assembly stream receives the computation.
+/// @internal
+function _emit_search_budget(state)
+  lid = state.label_id
+  state.label_id = state.label_id + 1
+  l_store = "search_budget_store_" + lid
+  // Allow 2*n + 8*m bytes of full comparisons. Short needles have a
+  // fixed upper bound on comparison work and always stay on SIMD.
+  state.asm = a.lea_r64_mem_bis(state.asm, "r10", "rdx", "r9", 4, 0)
+  state.asm = a.add_r64_r64(state.asm, "r10", "r10")
+  state.asm = a.cmp_r32_imm(state.asm, "r9d", 32)
+  state.asm = a.jcc(state.asm, "a", l_store)
+  state.asm = a.mov_rax_imm64(state.asm, -1)
+  state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+  state.asm = a.mark(state.asm, l_store)
+  state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x50, "r10")
+  return state
+end function
+
 /// Raw substring search built on SIMD first-byte candidate discovery.
 /// @param state Value supplied for `state`.
 function emit_mem_indexof_function(state)
@@ -744,6 +1013,7 @@ function emit_mem_indexof_function(state)
   l_miss = "memidx_miss_" + lid
   l_found = "memidx_found_" + lid
   l_done = "memidx_done_" + lid
+  l_linear = "memidx_linear_" + lid
   l_return = "memidx_return_" + lid
   state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x20, "rcx")
   state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x28, "edx")
@@ -757,6 +1027,7 @@ function emit_mem_indexof_function(state)
   state.asm = a.sub_r32_r32(state.asm, "eax", "r9d")
   state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x40, "eax")
   state.asm = a.mov_membase_disp_imm32(state.asm, "rsp", 0x44, 0, false)
+  state = _emit_search_budget(state)
   state.asm = a.mark(state.asm, l_loop)
   state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", 0x20)
   state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", 0x44)
@@ -776,6 +1047,10 @@ function emit_mem_indexof_function(state)
   state.asm = a.add_r64_r64(state.asm, "rcx", "rax")
   state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", 0x30)
   state.asm = a.mov_r32_membase_disp(state.asm, "r8d", "rsp", 0x38)
+  state.asm = a.mov_r64_membase_disp(state.asm, "r10", "rsp", 0x50)
+  state.asm = a.sub_r64_r64(state.asm, "r10", "r8")
+  state.asm = a.jcc(state.asm, "b", l_linear)
+  state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x50, "r10")
   state.asm = a.call(state.asm, "fn_mem_eq_bytes")
   state.asm = a.cmp_r64_imm(state.asm, "rax", t.enc_bool(true))
   state.asm = a.jcc(state.asm, "e", l_done)
@@ -798,7 +1073,8 @@ function emit_mem_indexof_function(state)
   state.asm = a.mark(state.asm, l_return)
   state.asm = a.add_rsp_imm8(state.asm, 0x58)
   state.asm = a.ret(state.asm)
-  return state
+  state.asm = a.mark(state.asm, l_linear)
+  return _emit_two_way_search(state, false, l_miss, l_return)
 end function
 
 /// Emit emit mem lastindexof function in the native runtime.
@@ -813,6 +1089,7 @@ function emit_mem_lastindexof_function(state)
   l_empty = "memridx_empty_" + lid
   l_success = "memridx_success_" + lid
   l_done = "memridx_done_" + lid
+  l_linear = "memridx_linear_" + lid
   state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x20, "rcx")
   state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x28, "edx")
   state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x30, "r8")
@@ -825,6 +1102,7 @@ function emit_mem_lastindexof_function(state)
   state.asm = a.sub_r32_r32(state.asm, "eax", "r9d")
   state.asm = a.inc_r32(state.asm, "eax")
   state.asm = a.mov_membase_disp_r32(state.asm, "rsp", 0x40, "eax")
+  state = _emit_search_budget(state)
   state.asm = a.mark(state.asm, l_loop)
   state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", 0x20)
   state.asm = a.mov_r32_membase_disp(state.asm, "edx", "rsp", 0x40)
@@ -838,6 +1116,10 @@ function emit_mem_lastindexof_function(state)
   state.asm = a.add_r64_r64(state.asm, "rcx", "rax")
   state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", 0x30)
   state.asm = a.mov_r32_membase_disp(state.asm, "r8d", "rsp", 0x38)
+  state.asm = a.mov_r64_membase_disp(state.asm, "r10", "rsp", 0x50)
+  state.asm = a.sub_r64_r64(state.asm, "r10", "r8")
+  state.asm = a.jcc(state.asm, "b", l_linear)
+  state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x50, "r10")
   state.asm = a.call(state.asm, "fn_mem_eq_bytes")
   state.asm = a.cmp_r64_imm(state.asm, "rax", t.enc_bool(true))
   state.asm = a.jcc(state.asm, "e", l_success)
@@ -857,7 +1139,8 @@ function emit_mem_lastindexof_function(state)
   state.asm = a.mark(state.asm, l_done)
   state.asm = a.add_rsp_imm8(state.asm, 0x58)
   state.asm = a.ret(state.asm)
-  return state
+  state.asm = a.mark(state.asm, l_linear)
+  return _emit_two_way_search(state, true, l_miss, l_done)
 end function
 
 /// Creates make crc table.

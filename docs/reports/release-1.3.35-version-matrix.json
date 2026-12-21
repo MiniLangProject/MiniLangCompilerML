@@ -1,0 +1,164 @@
+{
+  "release": "1.3.35",
+  "date": "2026-12-18",
+  "compilers": {
+    "python": {
+      "repository": "MiniLangProject/MiniLangCompilerPy",
+      "version": "1.3.35"
+    },
+    "selfHosted": {
+      "repository": "MiniLangProject/MiniLangCompilerML",
+      "version": "1.3.35"
+    }
+  },
+  "versionFlags": {
+    "python": "MiniLang Compiler 1.3.35",
+    "selfHosted": "MiniLang Compiler 1.3.35"
+  },
+  "parity": {
+    "description": "Python reference and self-hosted compiler images built from the same sources and compared by SHA-256",
+    "identical": 13,
+    "images": [
+      {
+        "program": "tests/language_suite.ml",
+        "bytes": 1407488,
+        "sha256": "d0bc42ae3926f3264f626823d6b200bf6add6474ec6ff4d462badc9cd5150547"
+      },
+      {
+        "program": "tests/codegen_optimizations.ml",
+        "bytes": 463360,
+        "sha256": "4c7b4bcadc736ce97baa425b57ec43834f787abb899634d425dac8a222bbe2e5"
+      },
+      {
+        "program": "tests/crypto_modern.ml",
+        "bytes": 2356736,
+        "sha256": "acf65d9cfe1835db8739d58a700e2661d65c99fc613e81a028a8e5867a38023a"
+      },
+      {
+        "program": "tests/binary_memory_space.ml",
+        "bytes": 2237952,
+        "sha256": "95a83b0d3aa796e82641e37e5940fa40a70af2321516308d34221301014eae18"
+      },
+      {
+        "program": "tests/compression_codecs.ml",
+        "bytes": 531968,
+        "sha256": "48e601299fbc8391247a472b748c0472004d1769f0feecd8012e500d85a9a9db"
+      },
+      {
+        "program": "tests/array_equality.ml",
+        "bytes": 246784,
+        "sha256": "be33c9e594654624ad73aa2a55dc7e3fda9b023c692a19737d44bec6d50dd3a2"
+      },
+      {
+        "program": "tests/checksum_runtime.ml",
+        "bytes": 193536,
+        "sha256": "e013a80b0917e4627b4b57370cc343da05dc2184a1bc6f3508e551fd59ef24f4"
+      },
+      {
+        "program": "tests/json_runtime.ml",
+        "bytes": 2682880,
+        "sha256": "94d689efcd5be32ee097088f24eee15e07f9baad5c96a62c7cea227e3f835e16"
+      },
+      {
+        "program": "tests/bytes_64bit.ml",
+        "bytes": 2477056,
+        "sha256": "1bb192ca5409d6c59621090d63bea1f395f090c784a806eac5a20f832a4aeaef"
+      },
+      {
+        "program": "tests/crypto_stream.ml",
+        "bytes": 886272,
+        "sha256": "218002ce009f7b91537387b37fbf367008fabbd40e29031e5b5002e3ac8e66b1"
+      },
+      {
+        "program": "tests/crypto_keys.ml",
+        "bytes": 2133504,
+        "sha256": "456f496b98965e2351d4fc8f54ed7715648017dcd690368f4a6dfa30df8679f8"
+      },
+      {
+        "program": "tests/language_async_variadic.ml",
+        "bytes": 492032,
+        "sha256": "dccb99fd0a7a1fb2a3c926af2376e5ee2c3019af71217f4792771096fcc87d77"
+      },
+      {
+        "program": "tests/linear_algebra.ml2",
+        "bytes": 1939456,
+        "sha256": "08a9637ddefd2c8fabe5ae1cb4cb61649705a366c63c44e0c01fc59bd8d20486"
+      }
+    ]
+  },
+  "tests": {
+    "selfHosted": {
+      "pass": 196,
+      "fail": 3,
+      "failing": [
+        "proven_check_elision",
+        "numeric_typeflow_boxing",
+        "language_packed_array"
+      ],
+      "repaired": [
+        "language_extensions",
+        "language_performance_features",
+        "language_async_variadic"
+      ]
+    },
+    "python": {
+      "pass": 298,
+      "fail": 6,
+      "failing": [
+        "language_packed_array.ml",
+        "struct namespace: imported constructor arity",
+        "struct namespace: same-arity field order",
+        "extern ABI: invalid struct field rejected",
+        "codegen: proven check elision preserves contracts and errors",
+        "codegen: numeric type flow and bounded float boxing"
+      ]
+    }
+  },
+  "fixes": {
+    "linuxFormatter": {
+      "description": "Runtime _gcvt now reproduces the Windows CRT format on linux-x64 (17-digit snprintf probe, half-up rounding to 15 digits, own shortest-form layout, x87 special values)",
+      "windowsCorpusCases": 9103,
+      "mismatches": 0,
+      "elfParity": {
+        "floatProbe": true,
+        "nanProbe": true
+      }
+    },
+    "libraryAbi": {
+      "description": "Windows RtlMoveMemory bindings in std.bytes, std.memory, std._native_memory and std.concurrent.shared_value are declared returns void again, matching the compiler-injected __ml_lib_memmove helper",
+      "gate": "tests/std_library_abi.ml2",
+      "gateTargets": [
+        "windows-x64",
+        "linux-x64"
+      ],
+      "packagesAudited": 81,
+      "abiUniquenessScan": true
+    },
+    "selfHostedAsync": {
+      "description": "Dead-function pruning no longer reads synthetic __ml_generated__ sources from disk; async, iterator and select lowering compile again",
+      "regressions": [
+        "tests/language_async_variadic.ml",
+        "tests/language_extensions.ml",
+        "tests/language_performance_features.ml"
+      ]
+    },
+    "codegenParity": {
+      "callsiteLinesFromPosition": true,
+      "generatedScaffoldingIdentity": "__ml_generated__",
+      "receiverNamedInCallDiagnostic": true,
+      "verifiedBy": [
+        "tests/language_async_variadic.ml",
+        "std.concurrent.thread_pool import probe"
+      ]
+    }
+  },
+  "sharedStdlib": {
+    "filesCompared": 85,
+    "differ": 0,
+    "note": "std/**/*.ml is byte-identical in MiniLangCompilerPy and MiniLangCompilerML; the linear-algebra additions were reviewed before landing"
+  },
+  "documentation": {
+    "apiReferenceRegenerated": false,
+    "note": "docs/api/ stays at the 1.3.34 reference generated with MiniDoc 0.5.0; the local MiniDoc is 0.4.7"
+  }
+}

@@ -102,6 +102,10 @@ struct AsmBuilder
   arch,
   native,
   arm64_serial,
+  /// Optional FastMaps from data/code labels to local address slots (0 = empty).
+  /// The module binder owns these qword slots; ordinary encodings stay unchanged.
+  shared_data_slots,
+  shared_call_slots,
 end struct
 
 /// Encoded general-purpose-register number, width and REX requirement.
@@ -166,7 +170,7 @@ end function
 function newAsmBuilder()
   cs = 65536
   first_chunk = bytes(cs, 0)
-  asm = AsmBuilder(bytes(0), 0, [], [], [], [], [], [], [], [], [], [], [first_chunk], cs, false, [], [], t.fastmap_new(256), [], [], true, t.fastmap_new(256), first_chunk, 0, 0, [], false, t.arr_chunk_new(256), t.arr_chunk_new(64), 0, "x64", 0, 0)
+  asm = AsmBuilder(bytes(0), 0, [], [], [], [], [], [], [], [], [], [], [first_chunk], cs, false, [], [], t.fastmap_new(256), [], [], true, t.fastmap_new(256), first_chunk, 0, 0, [], false, t.arr_chunk_new(256), t.arr_chunk_new(64), 0, "x64", 0, 0, 0, 0)
   return asm
 end function
 
@@ -845,13 +849,14 @@ end function
 /// its local byte offset alone need not be aligned. Padding is entry-only.
 /// @param asm Assembler whose next instruction begins a counted loop.
 /// @param stream_base Canonical byte origin of this fragment in the final code stream.
-function align_loop(asm, stream_base)
+/// @param alignment Loop instruction boundary in bytes.
+function align_loop(asm, stream_base, alignment = 16)
   if asm.arch == "arm64" then
-    ac.align_loop(asm, stream_base)
+    ac.align_loop(asm, stream_base, alignment)
     return ac.sync(asm)
   end if
   asm.forward_branch = []
-  padding = (16 - ((pos(asm) + stream_base) % 16)) % 16
+  padding = (alignment - ((pos(asm) + stream_base) % alignment)) % alignment
   if padding > 0 then asm = _emit(asm, bytes(padding, 144)) end if
   return asm
 end function
@@ -1409,6 +1414,10 @@ function mark(asm, name)
 end function
 
 /// Keep source positions as labels so local branch relaxation updates offsets.
+/// @param asm Assembler state receiving the source-location label.
+/// @param filename Original source filename associated with the current instruction.
+/// @param line Positive, one-based source line number.
+/// @param function_name Source function name recorded with the location.
 function mark_debug_location(asm, filename, line, function_name)
   if asm.debug_enabled == false or typeof(filename) != "string" or filename == "" or line <= 0 then return asm end if
   label = "ml_debug_line_" + asm.debug_next_id
@@ -1419,6 +1428,14 @@ function mark_debug_location(asm, filename, line, function_name)
 end function
 
 /// Store a source-backed function range after its final return instruction.
+/// @param asm Assembler state receiving the function record.
+/// @param first Label at the first instruction of the function.
+/// @param last Label immediately after the function's instruction range.
+/// @param name Function name displayed by debugging tools.
+/// @param filename Original source filename for the function.
+/// @param line Positive, one-based line number of the source declaration.
+/// @param prologue Label at the end of the function prologue.
+/// @param frame_size Stack-frame size in bytes, or a negative value when unavailable.
 function add_debug_function(asm, first, last, name, filename, line, prologue, frame_size)
   if asm.debug_enabled == false or line <= 0 then return asm end if
   asm.debug_functions = t.arr_chunk_push(asm.debug_functions, [first, last, name, filename, line, prologue, frame_size])
@@ -1485,6 +1502,8 @@ function jmp(asm, label)
     return ac.sync(asm)
   end if
   asm.forward_branch = []
+  slot = _shared_slot(asm.shared_call_slots, label)
+  if slot != "" then return _emit_rip_indirect(asm, 0x25, slot) end if
   target = -1
   if typeof(asm.label_pos_map) == "struct" then
     target = t.fastmap_get(asm.label_pos_map, label, -1)
@@ -1567,6 +1586,14 @@ function jcc(asm, cc, label)
   if cc == "o" then op = 0x80 end if
   if cc == "no" then op = 0x81 end if
   if op < 0 then return asm end if
+
+  slot = _shared_slot(asm.shared_call_slots, label)
+  if slot != "" then
+    // The inverse short branch skips one indirect JMP without changing flags.
+    asm = _emit8(asm, 0x70 | ((op & 15) ^ 1))
+    asm = _emit8(asm, 6)
+    return _emit_rip_indirect(asm, 0x25, slot)
+  end if
 
   target = -1
   if typeof(asm.label_pos_map) == "struct" then
@@ -1712,10 +1739,15 @@ function call(asm, label)
     return ac.sync(asm)
   end if
   asm = _spill_before_call(asm)
-  asm = _emit8(asm, 0xE8)
-  p = pos(asm)
-  asm = _emit32(asm, 0)
-  asm = _patch_push(asm, AsmPatch(p, label, "rel32"))
+  slot = _shared_slot(asm.shared_call_slots, label)
+  if slot != "" then
+    asm = _emit_rip_indirect(asm, 0x15, slot)
+  else
+    asm = _emit8(asm, 0xE8)
+    p = pos(asm)
+    asm = _emit32(asm, 0)
+    asm = _patch_push(asm, AsmPatch(p, label, "rel32"))
+  end if
   if typeof(label) == "string" then
     if asm.record_calls then asm = _call_push(asm, label) end if
     asm = _track_helper_label(asm, label)
@@ -1762,6 +1794,7 @@ function call_rip_qword(asm, label)
     ac.call_rip_qword(asm, label)
     return ac.sync(asm)
   end if
+  // An explicit indirect call already names a local slot; do not remap it.
   asm = _spill_before_call(asm)
   asm = _emit8(asm, 0xFF)
   asm = _emit8(asm, 0x15)
@@ -1802,6 +1835,9 @@ function lea_r64_rip(asm, dst, label)
   end if
   rd = _rid_any(dst)
   if rd < 0 then return asm end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot == "" then slot = _shared_slot(asm.shared_call_slots, label) end if
+  if slot != "" then return _emit_rip_pointer(asm, dst, slot) end if
   // LEA r64,[RIP+disp32]: destination is encoded in ModRM.reg => REX.R
   asm = _emit_rex(asm, 1, (rd >> 3) & 1, 0, 0, false)
   asm = _emit8(asm, 0x8D)
@@ -3252,6 +3288,12 @@ function mov_membase_disp_r32(asm, base, disp, src)
   return asm
 end function
 
+/// Emit a 16-bit MOV from base-plus-displacement memory into a general register.
+/// Returns the updated assembler, or the unchanged state for invalid registers.
+/// @param asm Assembler state receiving the instruction bytes.
+/// @param dst Destination general-register identifier.
+/// @param base General register holding the base address.
+/// @param disp Byte displacement added to the base address.
 function mov_r16_membase_disp(asm, dst, base, disp)
   if asm.arch == "arm64" then
     ac.mov_r16_membase_disp(asm, dst, base, disp)
@@ -3266,6 +3308,12 @@ function mov_r16_membase_disp(asm, dst, base, disp)
   return _emit_mem_tail(asm, d & 7, b, disp)
 end function
 
+/// Emit a 16-bit MOV from a general register into base-plus-displacement memory.
+/// Returns the updated assembler, or the unchanged state for invalid registers.
+/// @param asm Assembler state receiving the instruction bytes.
+/// @param base General register holding the destination base address.
+/// @param disp Byte displacement added to the base address.
+/// @param src Source general-register identifier.
 function mov_membase_disp_r16(asm, base, disp, src)
   if asm.arch == "arm64" then
     ac.mov_membase_disp_r16(asm, base, disp, src)
@@ -4000,6 +4048,52 @@ function mov_qword_ptr_rsp20_rax_zero(asm)
   return asm
 end function
 
+/// Look up an optional module-ABI address slot without allocating empty maps.
+/// @internal
+function _shared_slot(slots, label)
+  if typeof(slots) != "struct" then return "" end if
+  return t.fastmap_get(slots, label, "")
+end function
+
+/// Reference a local function-address slot without recursively remapping it.
+/// @internal
+function _emit_rip_indirect(asm, modrm, slot)
+  asm = _emit8(asm, 0xFF)
+  asm = _emit8(asm, modrm)
+  p = pos(asm)
+  asm = _emit32(asm, 0)
+  return _patch_push(asm, AsmPatch(p, slot, "rip32"))
+end function
+
+/// Load an address slot, preserving flags and every other register.
+/// @internal
+function _emit_rip_pointer(asm, dst, slot)
+  rd = _rid_any(dst)
+  if rd < 0 then return asm end if
+  asm = _emit_rex(asm, 1, (rd >> 3) & 1, 0, 0, false)
+  asm = _emit8(asm, 0x8B)
+  asm = _emit_modrm(asm, 0, rd & 7, 5)
+  p = pos(asm)
+  asm = _emit32(asm, 0)
+  return _patch_push(asm, AsmPatch(p, slot, "rip32"))
+end function
+
+/// Store through a data-address slot, preserving flags, registers and RSP.
+/// No call or safepoint occurs while the saved scratch register is on the stack.
+/// @internal
+function _emit_shared_store(asm, src, slot, qword)
+  scratch = "r10"
+  if _rid_any(src) == 10 then scratch = "r11" end if
+  asm = push_reg(asm, scratch)
+  asm = _emit_rip_pointer(asm, scratch, slot)
+  if qword then
+    asm = mov_membase_disp_r64(asm, scratch, 0, src)
+  else
+    asm = mov_membase_disp_r32(asm, scratch, 0, src)
+  end if
+  return pop_reg(asm, scratch)
+end function
+
 /// Encode or manage mov eax rip dword in the native x64 assembler.
 /// @param asm Value supplied for `asm`.
 /// @param label Value supplied for `label`.
@@ -4007,6 +4101,11 @@ function mov_eax_rip_dword(asm, label)
   if asm.arch == "arm64" then
     ac.mov_eax_rip_dword(asm, label)
     return ac.sync(asm)
+  end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot != "" then
+    asm = _emit_rip_pointer(asm, "rax", slot)
+    return mov_r32_membase_disp(asm, "eax", "rax", 0)
   end if
   asm = _emit8(asm, 0x8B)
   asm = _emit8(asm, 0x05)
@@ -4024,6 +4123,8 @@ function mov_rip_dword_eax(asm, label)
     ac.mov_rip_dword_eax(asm, label)
     return ac.sync(asm)
   end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot != "" then return _emit_shared_store(asm, "eax", slot, false) end if
   asm = _emit8(asm, 0x89)
   asm = _emit8(asm, 0x05)
   p = pos(asm)
@@ -4047,6 +4148,11 @@ function mov_rax_rip_qword(asm, label)
     asm = mov_r64_membase_disp(asm, "rax", "r10", tmp_off)
     asm = pop_reg(asm, "r10")
     return asm
+  end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot != "" then
+    asm = _emit_rip_pointer(asm, "rax", slot)
+    return mov_r64_membase_disp(asm, "rax", "rax", 0)
   end if
   asm = _emit_rex(asm, 1, 0, 0, 0, false)
   asm = _emit8(asm, 0x8B)
@@ -4073,6 +4179,11 @@ function mov_rdx_rip_qword(asm, label)
     asm = pop_reg(asm, "r10")
     return asm
   end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot != "" then
+    asm = _emit_rip_pointer(asm, "rdx", slot)
+    return mov_r64_membase_disp(asm, "rdx", "rdx", 0)
+  end if
   asm = _emit_rex(asm, 1, 0, 0, 0, false)
   asm = _emit8(asm, 0x8B)
   asm = _emit8(asm, 0x15)
@@ -4098,6 +4209,8 @@ function mov_rip_qword_rax(asm, label)
     asm = pop_reg(asm, "r10")
     return asm
   end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot != "" then return _emit_shared_store(asm, "rax", slot, true) end if
   asm = _emit_rex(asm, 1, 0, 0, 0, false)
   asm = _emit8(asm, 0x89)
   asm = _emit8(asm, 0x05)
@@ -4123,6 +4236,8 @@ function mov_rip_qword_rdx(asm, label)
     asm = pop_reg(asm, "r10")
     return asm
   end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot != "" then return _emit_shared_store(asm, "rdx", slot, true) end if
   asm = _emit_rex(asm, 1, 0, 0, 0, false)
   asm = _emit8(asm, 0x89)
   asm = _emit8(asm, 0x15)
@@ -4148,6 +4263,8 @@ function mov_rip_qword_r11(asm, label)
     asm = pop_reg(asm, "r10")
     return asm
   end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot != "" then return _emit_shared_store(asm, "r11", slot, true) end if
   asm = _emit_rex(asm, 1, 1, 0, 0, false)
   asm = _emit8(asm, 0x89)
   asm = _emit8(asm, 0x1D)
@@ -4173,6 +4290,8 @@ function mov_rip_qword_r8(asm, label)
     asm = pop_reg(asm, "r10")
     return asm
   end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot != "" then return _emit_shared_store(asm, "r8", slot, true) end if
   asm = _emit_rex(asm, 1, 1, 0, 0, false)
   asm = _emit8(asm, 0x89)
   asm = _emit8(asm, 0x05)
@@ -4198,6 +4317,8 @@ function mov_rip_qword_r9(asm, label)
     asm = pop_reg(asm, "r10")
     return asm
   end if
+  slot = _shared_slot(asm.shared_data_slots, label)
+  if slot != "" then return _emit_shared_store(asm, "r9", slot, true) end if
   asm = _emit_rex(asm, 1, 1, 0, 0, false)
   asm = _emit8(asm, 0x89)
   asm = _emit8(asm, 0x0D)
@@ -4774,6 +4895,12 @@ function movsd_membase_disp_xmm(asm, base, disp, src_xmm)
   return asm
 end function
 
+/// Emit a scalar single-precision MOVSS load from memory into an XMM register.
+/// Returns the updated assembler, or the unchanged state for invalid registers.
+/// @param asm Assembler state receiving the instruction bytes.
+/// @param dst_xmm Destination XMM-register identifier.
+/// @param base General register holding the source base address.
+/// @param disp Byte displacement added to the base address.
 function movss_xmm_membase_disp(asm, dst_xmm, base, disp)
   if asm.arch == "arm64" then
     ac.movss_xmm_membase_disp(asm, dst_xmm, base, disp)
@@ -4789,6 +4916,12 @@ function movss_xmm_membase_disp(asm, dst_xmm, base, disp)
   return _emit_mem_tail(asm, d & 7, b, disp)
 end function
 
+/// Emit a scalar single-precision MOVSS store from an XMM register into memory.
+/// Returns the updated assembler, or the unchanged state for invalid registers.
+/// @param asm Assembler state receiving the instruction bytes.
+/// @param base General register holding the destination base address.
+/// @param disp Byte displacement added to the base address.
+/// @param src_xmm Source XMM-register identifier.
 function movss_membase_disp_xmm(asm, base, disp, src_xmm)
   if asm.arch == "arm64" then
     ac.movss_membase_disp_xmm(asm, base, disp, src_xmm)

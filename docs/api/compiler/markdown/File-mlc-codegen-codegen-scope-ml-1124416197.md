@@ -741,11 +741,11 @@ Manage declare fresh binding in lexical-scope code generation.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_scope.ml#L1299)
 
-<a id="function-function-mlc-codegen-codegen-scope-declare-function-global-function-declare-function-global-state-local-name-qualified-name-mlc-codegen-codegen-scope-ml-1108792341"></a>
+<a id="function-function-mlc-codegen-codegen-scope-declare-function-global-function-declare-function-global-state-local-name-qualified-name-decl-node-void-mlc-codegen-codegen-scope-ml-796022417"></a>
 ### declare_function_global
 
 ```ml
-function declare_function_global(state, local_name, qualified_name)
+function declare_function_global(state, local_name, qualified_name, decl_node = void)
 ```
 
 Manage declare function global in lexical-scope code generation.
@@ -755,9 +755,10 @@ Manage declare function global in lexical-scope code generation.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 | `local_name` | `dynamic` | — | Value supplied for `local_name`. |
 | `qualified_name` | `dynamic` | — | Value supplied for `qualified_name`. |
+| `decl_node` | `dynamic` | <code>void</code> | Optional AST node of the global declaration, used for diagnostics. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_scope.ml#L1850)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_scope.ml#L1851)
 
 <a id="function-function-mlc-codegen-codegen-scope-declare-global-binding-function-declare-global-binding-state-name-decl-node-is-const-const-expr-mlc-codegen-codegen-scope-ml-353176841"></a>
 ### declare_global_binding

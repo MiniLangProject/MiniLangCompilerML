@@ -1,0 +1,251 @@
+{
+  "release": "1.3.38",
+  "date": "2026-12-20",
+  "reviewBaseline": {
+    "latestPriorRelease": "1.3.37",
+    "reviewedChangesSince": "1.3.34"
+  },
+  "versionFlags": {
+    "python": "MiniLang Compiler 1.3.38",
+    "selfHosted": "MiniLang Compiler 1.3.38"
+  },
+  "parity": {
+    "identical": 16,
+    "images": [
+      {
+        "program": "tests/language_suite.ml",
+        "target": "windows-x64",
+        "bytes": 1407488,
+        "sha256": "d0bc42ae3926f3264f626823d6b200bf6add6474ec6ff4d462badc9cd5150547"
+      },
+      {
+        "program": "tests/codegen_optimizations.ml",
+        "target": "windows-x64",
+        "bytes": 463360,
+        "sha256": "4c7b4bcadc736ce97baa425b57ec43834f787abb899634d425dac8a222bbe2e5"
+      },
+      {
+        "program": "tests/crypto_modern.ml",
+        "target": "windows-x64",
+        "bytes": 2356736,
+        "sha256": "acf65d9cfe1835db8739d58a700e2661d65c99fc613e81a028a8e5867a38023a"
+      },
+      {
+        "program": "tests/binary_memory_space.ml",
+        "target": "windows-x64",
+        "bytes": 2237952,
+        "sha256": "95a83b0d3aa796e82641e37e5940fa40a70af2321516308d34221301014eae18"
+      },
+      {
+        "program": "tests/compression_codecs.ml",
+        "target": "windows-x64",
+        "bytes": 531968,
+        "sha256": "48e601299fbc8391247a472b748c0472004d1769f0feecd8012e500d85a9a9db"
+      },
+      {
+        "program": "tests/array_equality.ml",
+        "target": "windows-x64",
+        "bytes": 246784,
+        "sha256": "be33c9e594654624ad73aa2a55dc7e3fda9b023c692a19737d44bec6d50dd3a2"
+      },
+      {
+        "program": "tests/checksum_runtime.ml",
+        "target": "windows-x64",
+        "bytes": 193536,
+        "sha256": "e013a80b0917e4627b4b57370cc343da05dc2184a1bc6f3508e551fd59ef24f4"
+      },
+      {
+        "program": "tests/json_runtime.ml",
+        "target": "windows-x64",
+        "bytes": 2682880,
+        "sha256": "94d689efcd5be32ee097088f24eee15e07f9baad5c96a62c7cea227e3f835e16"
+      },
+      {
+        "program": "tests/bytes_64bit.ml",
+        "target": "windows-x64",
+        "bytes": 2477056,
+        "sha256": "1bb192ca5409d6c59621090d63bea1f395f090c784a806eac5a20f832a4aeaef"
+      },
+      {
+        "program": "tests/crypto_stream.ml",
+        "target": "windows-x64",
+        "bytes": 886272,
+        "sha256": "218002ce009f7b91537387b37fbf367008fabbd40e29031e5b5002e3ac8e66b1"
+      },
+      {
+        "program": "tests/crypto_keys.ml",
+        "target": "windows-x64",
+        "bytes": 2133504,
+        "sha256": "456f496b98965e2351d4fc8f54ed7715648017dcd690368f4a6dfa30df8679f8"
+      },
+      {
+        "program": "tests/language_async_variadic.ml",
+        "target": "windows-x64",
+        "bytes": 492032,
+        "sha256": "dccb99fd0a7a1fb2a3c926af2376e5ee2c3019af71217f4792771096fcc87d77"
+      },
+      {
+        "program": "tests/linear_algebra.ml2",
+        "target": "windows-x64",
+        "bytes": 1939456,
+        "sha256": "08a9637ddefd2c8fabe5ae1cb4cb61649705a366c63c44e0c01fc59bd8d20486"
+      },
+      {
+        "program": "tests/linux_float_format.ml",
+        "target": "linux-x64",
+        "bytes": 112640,
+        "sha256": "604d9de22d5f8ec416e00b90e6916b56a1d7b41ff07e51842fd6cb222b1556fb"
+      },
+      {
+        "program": "tests/language_async_variadic.ml",
+        "target": "linux-x64",
+        "bytes": 1344736,
+        "sha256": "b67445d6e54ce0c3bcc69a8b4d07d7091b8d26ad99aa4fb2181e58db83ed5543"
+      },
+      {
+        "program": "tests/linear_algebra.ml2",
+        "target": "linux-x64",
+        "bytes": 1946704,
+        "sha256": "1769b8e5db56ccaef011d8d78e620b4b0fe6145fc376620d8fb1788ec1f3c532"
+      }
+    ]
+  },
+  "nativePacking": {
+    "images": [
+      {
+        "target": "windows-x64",
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "bytes": 91184,
+        "sha256": "52c946ca3f0863ec689cffcba9902dda96582e1ee6077e4eb83576d74250e435"
+      },
+      {
+        "target": "windows-x64",
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "bytes": 91184,
+        "sha256": "52c946ca3f0863ec689cffcba9902dda96582e1ee6077e4eb83576d74250e435"
+      },
+      {
+        "target": "windows-x64",
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "bytes": 91184,
+        "sha256": "52c946ca3f0863ec689cffcba9902dda96582e1ee6077e4eb83576d74250e435"
+      },
+      {
+        "target": "windows-x64",
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "bytes": 91184,
+        "sha256": "52c946ca3f0863ec689cffcba9902dda96582e1ee6077e4eb83576d74250e435"
+      },
+      {
+        "target": "windows-x64",
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "bytes": 91184,
+        "sha256": "52c946ca3f0863ec689cffcba9902dda96582e1ee6077e4eb83576d74250e435"
+      },
+      {
+        "target": "windows-x64",
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "bytes": 91184,
+        "sha256": "52c946ca3f0863ec689cffcba9902dda96582e1ee6077e4eb83576d74250e435"
+      },
+      {
+        "target": "linux-x64",
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "bytes": 105682,
+        "sha256": "a64cfd027de395b3d4d6edb5fbcba8d1249e9f34b031b4f8bde7f8d04f32074c"
+      },
+      {
+        "target": "linux-x64",
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "bytes": 105682,
+        "sha256": "a64cfd027de395b3d4d6edb5fbcba8d1249e9f34b031b4f8bde7f8d04f32074c"
+      },
+      {
+        "target": "linux-x64",
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "bytes": 105682,
+        "sha256": "a64cfd027de395b3d4d6edb5fbcba8d1249e9f34b031b4f8bde7f8d04f32074c"
+      },
+      {
+        "target": "linux-x64",
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "bytes": 105682,
+        "sha256": "a64cfd027de395b3d4d6edb5fbcba8d1249e9f34b031b4f8bde7f8d04f32074c"
+      },
+      {
+        "target": "linux-x64",
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "bytes": 105682,
+        "sha256": "a64cfd027de395b3d4d6edb5fbcba8d1249e9f34b031b4f8bde7f8d04f32074c"
+      },
+      {
+        "target": "linux-x64",
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "bytes": 105682,
+        "sha256": "a64cfd027de395b3d4d6edb5fbcba8d1249e9f34b031b4f8bde7f8d04f32074c"
+      },
+      {
+        "target": "linux-x64",
+        "kind": "shared-library",
+        "host": "python",
+        "bytes": 289590,
+        "sha256": "17f3df702ebdcccee9888ac10c0b6ca1f7646e7e7f34f932a5e95a6ad24023ff"
+      },
+      {
+        "target": "linux-x64",
+        "kind": "shared-library",
+        "host": "windows-ml",
+        "bytes": 289590,
+        "sha256": "17f3df702ebdcccee9888ac10c0b6ca1f7646e7e7f34f932a5e95a6ad24023ff"
+      },
+      {
+        "target": "linux-x64",
+        "kind": "shared-library",
+        "host": "linux-ml",
+        "bytes": 289590,
+        "sha256": "17f3df702ebdcccee9888ac10c0b6ca1f7646e7e7f34f932a5e95a6ad24023ff"
+      }
+    ],
+    "total": 15
+  },
+  "linuxFloatFormat": {
+    "hosts": [
+      "python",
+      "selfHosted"
+    ],
+    "locales": [
+      "C",
+      "ps_AF.UTF-8"
+    ]
+  },
+  "debugLineLookupBenchmark": {
+    "positions": 10500,
+    "iterations": 3,
+    "medianSeconds": {
+      "1.3.37": 1.9992,
+      "1.3.38": 0.0087
+    },
+    "scope": "Python fallback line lookup and recording on identical positions in a single synthetic source, excluding parsing and assembly."
+  },
+  "sharedStdlib": {
+    "files": 85,
+    "differ": 0
+  },
+  "knownRegressionsFrom1_3_37": [
+    "language_packed_array",
+    "proven_check_elision",
+    "numeric_typeflow_boxing"
+  ]
+}

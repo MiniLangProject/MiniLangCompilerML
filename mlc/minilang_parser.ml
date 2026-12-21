@@ -601,6 +601,11 @@ struct FunctionDef
   _filename,
   /// Cached variadic escape proof; void until analyzed, retained after body release.
   _ml_stack_variadic_safe,
+  /// Canonical native function entry; assigned only after validated import metadata.
+  _ml_native_key = void,
+  /// Descriptor owning the imported implementation; never serialized as AST data.
+  _ml_native_owner = void,
+  attributes = [],
 end struct
 
 /// Represents return.
@@ -839,6 +844,8 @@ struct StructDef
   constructor_min,
   constructor_max,
   is_binary,
+  properties = [],
+  events = [],
 end struct
 
 /// Compile-time structural contract with no runtime representation.
@@ -1436,10 +1443,15 @@ function tokenize(code)
 end function
 
 /// Tokenize modern spelling directly, preserving every original source offset.
+///
+/// Returns a TokenArena, or a ParseError describing a lexical failure.
+/// @param code Modern source text to scan.
 function tokenize_modern(code)
   return _tokenize_surface(code, true)
 end function
 
+/// Build positioned tokens for the selected Classic or Modern source grammar.
+/// @internal
 function _tokenize_surface(code, modern)
   if typeof(code) != "string" then
     return ParseError("tokenize expects source string, got " + _tok_text_part(code), 0, "")
@@ -1569,6 +1581,14 @@ function _tokenize_surface(code, modern)
       app = _token_push(token_chunks, token_tail, TK_STRING, _substr(code, start, i - start), start)
       token_chunks = app[0]
       token_tail = app[1]
+      continue
+    end if
+
+    if ch == "@" and (not modern or (i + 1 < n and code[i + 1] == "[")) then
+      app = _token_push(token_chunks, token_tail, TK_OP, "@", i)
+      token_chunks = app[0]
+      token_tail = app[1]
+      i = i + 1
       continue
     end if
 
@@ -1837,8 +1857,14 @@ end function
 _tokens =[]
 /// Current surface grammar; every parse entry resets this state.
 _modern_mode = false
+/// Whether one virtual closing angle bracket remains from a nested type token.
+/// @internal
 _modern_pending_close = false
+/// Token index whose >> spelling is exposed as the remaining virtual >.
+/// @internal
 _modern_split_index = -1
+/// Whether Modern constructor syntax has been encountered for later validation.
+/// @internal
 _modern_constructor_syntax_seen = false
 /// Per-source hygienic names for three-clause for lowering.
 _modern_for_id = 0
@@ -2519,7 +2545,7 @@ function _parse_asm_expr()
         return
       end if
       if _tok_value(mode) == "scratch" then
-        args = args + [t.ast_leaf_new("Int", 0, _tok_pos(name_tok), _filename)]
+        args = args + [t.ast_leaf_new("Num", 0, _tok_pos(name_tok), _filename)]
       else
         args = args + [t.ast_leaf_new("Var", name, _tok_pos(name_tok), _filename)]
       end if
@@ -3420,6 +3446,140 @@ end function
 
 /// Returns parse stmt.
 /// @internal
+/// Parse an inert attribute value with the same signed61 range as the wire format.
+function _attribute_literal()
+  tok = _advance()
+  if _tok_kind_id(tok) == TK_STRING then return _decode_string_token(tok) end if
+  word = _tok_value(tok)
+  if word == "true" then return true end if
+  if word == "false" then return false end if
+  negative = word == "-"
+  number = tok
+  if negative then number = _advance() end if
+  raw = _tok_value(number)
+  if _tok_kind_id(number) != TK_NUMBER or _match_number_has_dot(raw) then
+    _set_error("Function attribute arguments must be string, integer or boolean literals", _tok_pos(tok))
+    return
+  end if
+  radix = 10
+  start = 0
+  prefix = s.toLowerAscii(_substr(raw, 0, 2))
+  if prefix == "0x" then radix = 16; start = 2 end if
+  if prefix == "0b" then radix = 2; start = 2 end if
+  limit = -1152921504606846975
+  if negative then limit = limit - 1 end if
+  result = 0
+  for index = start to len(raw) - 1
+    digit = _hex_value(raw[index])
+    if result < (limit + digit) / radix then
+      _set_error("Function attribute integer is out of range", _tok_pos(tok))
+      return
+    end if
+    result = result * radix - digit
+  end for
+  if negative then return result end if
+  return -result
+end function
+
+/// Parse a run of consecutive `@name[literal, ...]` attribute clauses.
+/// @internal
+function _function_attributes()
+  attributes = []
+  while _match_value(TK_OP, "@")
+    _expect_kind(TK_LBRACK)
+    if _has_error() then return end if
+    name = _parse_dotted_name()
+    if _has_error() then return end if
+    values = []
+    if _match_kind(TK_LPAREN) then
+      _skip_newlines()
+      while not _match_kind(TK_RPAREN)
+        values = values + [_attribute_literal()]
+        if _has_error() then return end if
+        _skip_newlines()
+        if not _match_kind(TK_COMMA) then
+          _expect_kind(TK_RPAREN)
+          break
+        end if
+        _skip_newlines()
+      end while
+    end if
+    _expect_kind(TK_RBRACK)
+    if _has_error() then return end if
+    attributes = attributes + [[name, values]]
+    _skip_newlines()
+  end while
+  return attributes
+end function
+
+/// Parse attribute clauses followed by the function declaration they annotate.
+/// @param start Token position of the leading `@`, used for error reporting.
+/// @internal
+function _attributed_function(start)
+  attributes = _function_attributes()
+  if _has_error() then return end if
+  node = _parse_stmt()
+  if _has_error() then return end if
+  if t.ast_kind(node) != "FunctionDef" then
+    _set_error("Attributes require a function declaration", start)
+    return
+  end if
+  node.attributes = attributes
+  return node
+end function
+
+/// Back an event with copy-on-write subscriptions and a private emitter.
+/// @param name Event name used to derive the private slot and helper names.
+/// @param parsed Parsed signature of the event declaration.
+/// @param pos Token position reported for invalid event signatures.
+function _event_members(name, parsed, pos)
+  if parsed.variadic_index >= 0 then
+    _set_error("Event parameters cannot be variadic or have defaults", pos)
+    return
+  end if
+  for each default_value in parsed.defaults
+    if default_value is not void then
+      _set_error("Event parameters cannot be variadic or have defaults", pos)
+      return
+    end if
+  end for
+  slot = "__ml_event_" + name
+  item = "_ml_subscriber"
+  while _contains(parsed.names, item)
+    item = item + "_"
+  end while
+  receiver = Var("Var", "this", 0, "")
+  handlers = Member("Member", receiver, slot, 0, "")
+  handler = Var("Var", "handler", 0, "")
+  subscriber = Var("Var", item, 0, "")
+  kept = Var("Var", "kept", 0, "")
+  equal = Bin("Bin", subscriber, "==", handler, 0, "")
+  not_equal = Bin("Bin", subscriber, "!=", handler, 0, "")
+  same = If("If", equal, [Return("Return", void, 0, "")], [], [], 0, "")
+  add = Bin("Bin", handlers, "+", ArrayLit("ArrayLit", [handler], false, 0, ""), 0, "")
+  keep = Bin("Bin", kept, "+", ArrayLit("ArrayLit", [subscriber], false, 0, ""), 0, "")
+  append = Assign("Assign", "kept", keep, void, false, 0, "")
+  add_body = [ForEach("ForEach", item, handlers, [same], 0, ""), SetMember("SetMember", receiver, slot, add, 0, "")]
+  remove_body = [Assign("Assign", "kept", ArrayLit("ArrayLit", [], false, 0, ""), void, false, 0, ""),
+    ForEach("ForEach", item, handlers, [If("If", not_equal, [append], [], [], 0, "")], 0, ""),
+    SetMember("SetMember", receiver, slot, kept, 0, "")]
+  args = []
+  for each param in parsed.names
+    args = args + [Var("Var", param, 0, "")]
+  end for
+  fire = ExprStmt("ExprStmt", Call("Call", subscriber, args, [], 0, ""), 0, "")
+  emit_body = [ForEach("ForEach", item, handlers, [fire], 0, "")]
+  subscribe = _new_function_node("subscribe_" + name, ["handler"], add_body, false, false, true,
+    ["function"], [false], [void], -1, void, false, false, false, pos, _filename)
+  unsubscribe = _new_function_node("unsubscribe_" + name, ["handler"], remove_body, false, false, true,
+    ["function"], [false], [void], -1, void, false, false, false, pos, _filename)
+  emit = _new_function_node("emit_" + name, parsed.names, emit_body, false, false, false,
+    parsed.types, parsed.optionals, parsed.defaults, -1, void, false, false, false, pos, _filename)
+  return [slot, [subscribe, unsubscribe, emit]]
+end function
+
+/// Parse one statement, delegating to the modern parser when modern mode is active.
+/// @internal
 function _parse_stmt()
   if _modern_mode then return _modern_statement() end if
   /// Current func depth used by this routine.
@@ -3429,6 +3589,8 @@ function _parse_stmt()
   start_pos = _tok_pos(t)
   kind = _tok_kind_id(t)
   value = _tok_value(t)
+
+  if kind == TK_OP and value == "@" then return _attributed_function(start_pos) end if
 
   if kind == TK_IDENT and value == "asm" and (_tok_value(_peek2()) == "x64" or _tok_value(_peek2()) == "unsafe") then
     expr = _parse_asm_expr()
@@ -3907,6 +4069,8 @@ function _parse_stmt_interface(start_pos, tok)
   while not _is_end_of("interface")
     _skip_stmt_seps()
     if _is_end_of("interface") then break end if
+    attributes = _function_attributes()
+    if _has_error() then return end if
     _expect_value(TK_KW, "function")
     if _has_error() then return end if
     mpos = _tok_pos(_peek())
@@ -3931,6 +4095,7 @@ function _parse_stmt_interface(start_pos, tok)
       return_optional = rt[1]
     end if
     method = _new_function_node(_tok_value(method_name), parsed.names, [], false, false, false, parsed.types, parsed.optionals, [], parsed.variadic_index, return_type, return_optional, false, false, mpos, _filename)
+    method.attributes = attributes
     app = _chunked_push(methods_chunks, methods_tail, method, 16)
     methods_chunks = app[0]
     methods_tail = app[1]
@@ -4010,6 +4175,8 @@ function _parse_stmt_struct(start_pos, t)
   method_visibility = []
   abstract_methods = []
   final_methods = []
+  properties = []
+  events = []
   while not _is_end_of(end_kind)
     _skip_stmt_seps()
     if _is_end_of(end_kind) then break end if
@@ -4018,10 +4185,59 @@ function _parse_stmt_struct(start_pos, t)
       return
     end if
 
+    attributes = _function_attributes()
+    if _has_error() then return end if
     visibility = "public"
     if _tok_kind_id(_peek()) == TK_KW and (_tok_value(_peek()) == "private" or _tok_value(_peek()) == "protected" or _tok_value(_peek()) == "public") then
       visibility = _tok_value(_advance())
       if not is_class then _set_error("Visibility modifiers require a class", _tok_pos(_peek())) return end if
+    end if
+
+    if _tok_value(_peek()) == "event" and _tok_kind_id(_peek2()) == TK_IDENT then
+      event_pos = _tok_pos(_advance())
+      if not is_class or is_binary or len(attributes) > 0 or visibility != "public" then
+        _set_error("Events require an ordinary class and public declaration", event_pos)
+        return
+      end if
+      event = _tok_value(_expect_kind(TK_IDENT))
+      _expect_kind(TK_LPAREN)
+      if _has_error() then return end if
+      parameters = _parse_parameter_list()
+      if _has_error() then return end if
+      generated = _event_members(event, parameters, event_pos)
+      if _has_error() then return end if
+      _expect_block_nl()
+      if _has_error() then return end if
+      app = _chunked_push(fields_chunks, fields_tail, generated[0], 16)
+      fields_chunks = app[0]
+      fields_tail = app[1]
+      app = _chunked_push(field_types_chunks, field_types_tail, void, 16)
+      field_types_chunks = app[0]
+      field_types_tail = app[1]
+      app = _chunked_push(field_optional_chunks, field_optional_tail, false, 16)
+      field_optional_chunks = app[0]
+      field_optional_tail = app[1]
+      app = _chunked_push(field_defaults_chunks, field_defaults_tail, ArrayLit("ArrayLit", [], false, 0, ""), 16)
+      field_defaults_chunks = app[0]
+      field_defaults_tail = app[1]
+      field_visibility = field_visibility + ["private"]
+      for each generated_method in generated[1]
+        app = _chunked_push(methods_chunks, methods_tail, generated_method, 16)
+        methods_chunks = app[0]
+        methods_tail = app[1]
+      end for
+      method_visibility = method_visibility + [["subscribe_" + event, "public"], ["unsubscribe_" + event, "public"], ["emit_" + event, "private"]]
+      events = events + [event]
+      continue
+    end if
+    property_member = _tok_value(_peek()) == "property" and _tok_kind_id(_peek2()) == TK_IDENT
+    if property_member then
+      if not is_class or is_binary then
+        _set_error("Properties require an ordinary class", _tok_pos(_peek()))
+        return
+      end if
+      _advance()
+      properties = properties + [_tok_value(_peek())]
     end if
 
     if _tok_kind_id(_peek()) == TK_KW and _tok_value(_peek()) == "operator" then
@@ -4119,6 +4335,7 @@ function _parse_stmt_struct(start_pos, t)
       _expect_end_of("operator")
       if _has_error() then return end if
       operator_node = _new_function_node(operator_name, operator_params.names, operator_body, true, operator_inline, false, operator_params.types, operator_params.optionals, operator_params.defaults, -1, operator_return[0], false, false, false, operator_pos, _filename)
+      operator_node.attributes = attributes
       app_operator = _chunked_push(methods_chunks, methods_tail, operator_node, 16)
       methods_chunks = app_operator[0]
       methods_tail = app_operator[1]
@@ -4197,12 +4414,18 @@ function _parse_stmt_struct(start_pos, t)
       if is_abstract_method then abstract_methods = abstract_methods + [_tok_value(mn)] end if
       if is_final_method then final_methods = final_methods + [_tok_value(mn)] end if
       method_visibility = method_visibility + [[_tok_value(mn), visibility]]
-      appm = _chunked_push(methods_chunks, methods_tail, _new_function_node(_tok_value(mn), parsed.names, mb, is_static, is_inline, is_synchronized, parsed.types, parsed.optionals, parsed.defaults, parsed.variadic_index, method_return_type, method_return_optional, false, false, mpos, _filename), 16)
+      method = _new_function_node(_tok_value(mn), parsed.names, mb, is_static, is_inline, is_synchronized, parsed.types, parsed.optionals, parsed.defaults, parsed.variadic_index, method_return_type, method_return_optional, false, false, mpos, _filename)
+      method.attributes = attributes
+      appm = _chunked_push(methods_chunks, methods_tail, method, 16)
       methods_chunks = appm[0]
       methods_tail = appm[1]
       continue
     end if
 
+    if len(attributes) > 0 then
+      _set_error("Attributes require a function declaration", _tok_pos(_peek()))
+      return
+    end if
     f = _expect_kind(TK_IDENT)
     if _has_error() then return end if
     appf0 = _chunked_push(fields_chunks, fields_tail, _tok_value(f), 16)
@@ -4233,7 +4456,7 @@ function _parse_stmt_struct(start_pos, t)
     appfd0 = _chunked_push(field_defaults_chunks, field_defaults_tail, fdefault, 16)
     field_defaults_chunks = appfd0[0]
     field_defaults_tail = appfd0[1]
-    while _match_kind(TK_COMMA)
+    while not property_member and _match_kind(TK_COMMA)
       if _tok_kind_id(_peek()) == TK_NL then
         nxt = _peek_non_nl()
         if _tok_kind_id(nxt) != TK_IDENT then break end if
@@ -4303,7 +4526,9 @@ function _parse_stmt_struct(start_pos, t)
     "",
     -1,
     -1,
-    is_binary
+    is_binary,
+    properties,
+    events
   )
 end function
 
@@ -4798,8 +5023,11 @@ function _replaceDotsWithSlash(name)
 end function
 
 /// Returns parse expression.
+///
+/// Returns one expression AST node, or a ParseError for invalid or trailing tokens.
 /// @param source Source value to process.
 /// @param filename Value supplied for `filename`.
+/// @param modern Select Modern spelling when true; otherwise use Classic grammar.
 function parse_expression(source, filename, modern = false)
   global _modern_mode
   toks = _tokenize_surface(source, modern)
@@ -4897,7 +5125,7 @@ function _compile_predefined_values()
     CompileValue("TARGET_ABI", _compile_target_abi),
     CompileValue("TARGET_FORMAT", _compile_target_format),
     CompileValue("POINTER_SIZE", 8),
-    CompileValue("MINILANG_VERSION", "1.3.21")
+    CompileValue("MINILANG_VERSION", "1.3.39")
   ]
 end function
 
@@ -5282,8 +5510,11 @@ function _compile_maybe_has_directive(code)
 end function
 
 /// Evaluate line-oriented directives and retain every original byte offset.
+///
+/// Returns source with directives and inactive lines blanked to preserve offsets, or a ParseError.
 /// @param code Source code to process.
 /// @param filename Value supplied for `filename`.
+/// @param modern Select Modern directive expression and option syntax when true.
 function preprocess_compile_directives(code, filename, modern = false)
   if typeof(code) != "string" then return "" end if
   if _compile_maybe_has_directive(code) == false then return code end if
@@ -6365,6 +6596,14 @@ function has_typed_binding_declarations()
   return _typed_binding_declarations_seen
 end function
 
+/// Metadata imports replace parser visits, so retain their runtime contracts.
+function enable_native_import_contracts()
+  global _typed_binding_declarations_seen, _typed_array_syntax_seen
+  _typed_binding_declarations_seen = true
+  _typed_array_syntax_seen = true
+  return
+end function
+
 /// Apply contracts to variables scoped to a module initializer block.
 /// @internal
 function apply_module_binding_contracts(program)
@@ -6414,7 +6653,9 @@ function _lang_await_helper()
   /// Current language await pos used by this routine.
   /// @internal
   global _language_await_pos, _language_await_file
-  node = _new_function_node("__ml_await", ["value"], [], false, false, false, [], [], [], -1, 0, false, false, false, _language_await_pos, _language_await_file)
+  // This global helper precedes the merged modules. It must not belong to an
+  // importing user's file, whose package directive still has to come first.
+  node = _new_function_node("__ml_await", ["value"], [], false, false, false, [], [], [], -1, 0, false, false, false, 0, "__ml_generated__")
   value = _lang_var("value", node)
   cond = t.ast_bin_new(_lang_call("typeof", [value], node), "==", t.ast_leaf_new("Str", "thread", 0, "__ml_generated__"), 0, "__ml_generated__")
   is_job = IsType("IsType", value, "std.concurrent.thread_pool.ThreadPoolJob", false, 0, "__ml_generated__")
@@ -6432,7 +6673,7 @@ function _lang_select_helper()
   /// Current language select pos used by this routine.
   /// @internal
   global _language_select_pos, _language_select_file
-  node = _new_function_node("__ml_select", ["handles"], [], false, false, false, [], [], [], -1, 0, false, false, false, _language_select_pos, _language_select_file)
+  node = _new_function_node("__ml_select", ["handles"], [], false, false, false, [], [], [], -1, 0, false, false, false, 0, "__ml_generated__")
   handles = _lang_var("handles", node)
   idx = _lang_var("__ml_select_i", node)
   handle = _lang_var("__ml_select_handle", node)
@@ -6641,6 +6882,8 @@ _language_expanded_classes = []
 _language_current_base = void
 _language_current_class = void
 _language_current_receiver_types = []
+/// Import aliases used while resolving class and interface declarations.
+_language_import_aliases = []
 
 /// Membership helper for declaration names.
 /// @internal
@@ -6654,34 +6897,70 @@ end function
 
 /// Parse or represent lang collect contracts in the MiniLang front end.
 /// @internal
-function _lang_collect_contracts(body, prefix)
+function _lang_collect_contracts(body, prefix, packages = void, nested = false)
   /// Current language interfaces used by this routine.
   /// @internal
   global _language_interfaces, _language_structs
   if typeof(body) != "array" or len(body) <= 0 then return end if
+  if typeof(packages) == "void" then
+    packages = t.fastmap_new(32)
+    for pi = 0 to len(body) - 1
+      declaration = body[pi]
+      if t.ast_kind(declaration) == "NamespaceDecl" then
+        packages = t.fastmap_set(packages, t.ast_filename(declaration), declaration.name + ".")
+      end if
+    end for
+  end if
   for i = 0 to len(body) - 1
     st = body[i]
     kind = t.ast_kind(st)
+    scope = prefix
+    if not nested then scope = t.fastmap_get(packages, t.ast_filename(st), "") end if
     if kind == "NamespaceDef" then
-      _lang_collect_contracts(st.body, prefix + st.name + ".")
+      _lang_collect_contracts(st.body, scope + st.name + ".", packages, true)
     else if kind == "InterfaceDef" then
-      _language_interfaces = _language_interfaces + [[prefix + st.name, st]]
+      _language_interfaces = _language_interfaces + [[scope + st.name, st]]
     else if kind == "StructDef" then
-      st.qualified_name = prefix + st.name
-      _language_structs = _language_structs + [[prefix + st.name, prefix, st]]
+      st.qualified_name = scope + st.name
+      _language_structs = _language_structs + [[scope + st.name, scope, st]]
     end if
   end for
+end function
+
+/// Resolve declaration aliases with the same bounded expansion as codegen.
+/// @internal
+function _lang_resolve_import_alias(name)
+  if typeof(name) != "string" or len(_language_import_aliases) <= 0 then return name end if
+  for step = 0 to 7
+    dot = s.indexOf(name, ".", 0)
+    if typeof(dot) != "int" or dot < 0 then break end if
+    first = s.substr(name, 0, dot)
+    target = ""
+    for ai = 0 to len(_language_import_aliases) - 1
+      alias = _language_import_aliases[ai]
+      if alias.key == first then target = alias.value break end if
+    end for
+    if target == "" then break end if
+    name = target + s.substr(name, dot, len(name) - dot)
+  end for
+  return name
 end function
 
 /// Find a class or struct declaration using the same namespace preference as interfaces.
 /// @internal
 function _lang_find_struct_item(raw_name, prefix)
+  raw_name = _lang_resolve_import_alias(raw_name)
   local_name = prefix + raw_name
   unique = void
   if len(_language_structs) <= 0 then return void end if
   for i = 0 to len(_language_structs) - 1
+    if _language_structs[i][0] == local_name then return _language_structs[i] end if
+  end for
+  for i = 0 to len(_language_structs) - 1
+    if _language_structs[i][0] == raw_name then return _language_structs[i] end if
+  end for
+  for i = 0 to len(_language_structs) - 1
     item = _language_structs[i]
-    if item[0] == local_name or item[0] == raw_name then return item end if
     full = item[0]
     last_dot = s.lastIndexOf(full, ".")
     simple = full
@@ -7154,11 +7433,17 @@ end function
 /// @internal
 function _lang_find_interface(raw_name, prefix)
   if len(_language_interfaces) <= 0 then return void end if
+  raw_name = _lang_resolve_import_alias(raw_name)
   local_name = prefix + raw_name
   unique = void
   for i = 0 to len(_language_interfaces) - 1
+    if _language_interfaces[i][0] == local_name then return _language_interfaces[i][1] end if
+  end for
+  for i = 0 to len(_language_interfaces) - 1
+    if _language_interfaces[i][0] == raw_name then return _language_interfaces[i][1] end if
+  end for
+  for i = 0 to len(_language_interfaces) - 1
     item = _language_interfaces[i]
-    if item[0] == local_name or item[0] == raw_name then return item[1] end if
     full = item[0]
     simple = full
     last_dot = s.lastIndexOf(full, ".")
@@ -7174,12 +7459,18 @@ end function
 /// Resolve an interface reference to its qualified declaration name.
 /// @internal
 function _lang_interface_qname(raw_name, prefix)
+  raw_name = _lang_resolve_import_alias(raw_name)
   local_name = prefix + raw_name
   unique = ""
   if len(_language_interfaces) <= 0 then return "" end if
   for i = 0 to len(_language_interfaces) - 1
+    if _language_interfaces[i][0] == local_name then return local_name end if
+  end for
+  for i = 0 to len(_language_interfaces) - 1
+    if _language_interfaces[i][0] == raw_name then return raw_name end if
+  end for
+  for i = 0 to len(_language_interfaces) - 1
     full = _language_interfaces[i][0]
-    if full == local_name or full == raw_name then return full end if
     simple = full
     last_dot = s.lastIndexOf(full, ".")
     if typeof(last_dot) == "int" and last_dot >= 0 then simple = s.substr(full, last_dot + 1, len(full) - last_dot - 1) end if
@@ -7200,6 +7491,18 @@ function language_interface_names()
     end for
   end if
   return names
+end function
+
+/// Check whether a late plugin can supply an interface method missing in the host.
+/// @param name Method name to look for.
+/// @param arity Number of declared parameters the candidate method must accept.
+function is_interface_method(name, arity)
+  for each entry in _language_interfaces
+    for each method in entry[1].methods
+      if method.name == name and len(method.params) == arity then return true end if
+    end for
+  end for
+  return false
 end function
 
 /// Parse or represent lang interface signature matches in the MiniLang front end.
@@ -7500,10 +7803,11 @@ end function
 
 /// Parse or represent prepare language features in the MiniLang front end.
 /// @param program Value supplied for `program`.
-function prepare_language_features(program)
+/// @param import_aliases Alias entries mapping import prefixes to their real targets.
+function prepare_language_features(program, import_aliases = void)
   /// Current language serial used by this routine.
   /// @internal
-  global _language_serial, _language_needs_await, _language_needs_select, _language_needs_async_pool, _language_async_pool_name, _language_await_pos, _language_await_file, _language_select_pos, _language_select_file, _language_failure, _language_current_base, _language_current_class, _language_current_receiver_types
+  global _language_serial, _language_needs_await, _language_needs_select, _language_needs_async_pool, _language_async_pool_name, _language_await_pos, _language_await_file, _language_select_pos, _language_select_file, _language_failure, _language_current_base, _language_current_class, _language_current_receiver_types, _language_import_aliases
   _language_serial = 0
   _language_needs_await = false
   _language_needs_select = false
@@ -7516,6 +7820,8 @@ function prepare_language_features(program)
   _language_current_base = void
   _language_current_class = void
   _language_current_receiver_types = []
+  _language_import_aliases = import_aliases
+  if typeof(_language_import_aliases) != "array" then _language_import_aliases = [] end if
   validation = _lang_expand_classes(program)
   if validation != "" then return error(1600, validation) end if
   validation = _lang_validate_interfaces(program)
@@ -7629,6 +7935,8 @@ end function
 
 // Modern surface grammar. These routines create the same AST nodes as the
 // Classic parser; all binding, type, lowering and runtime passes stay shared.
+/// Recognize a contextual word while excluding escaped identifiers.
+/// @internal
 function _modern_word(word)
   tok = _peek()
   if _tok_value(tok) != word then return false end if
@@ -7636,6 +7944,8 @@ function _modern_word(word)
   return pos >= len(_source) or _source[pos] != "@"
 end function
 
+/// Consume a type-closing angle bracket, virtually splitting a nested >> token.
+/// @internal
 function _modern_type_close()
   global _modern_pending_close, _modern_split_index
   if _match_value(TK_OP, ">") then return true end if
@@ -7650,10 +7960,14 @@ function _modern_type_close()
   return false
 end function
 
+/// Require a closing angle bracket and report its source position when missing.
+/// @internal
 function _modern_require_type_close()
   if _modern_type_close() == false then _set_error("Expected '>' after type", _tok_pos(_peek())) end if
 end function
 
+/// Recognize identifier and keyword tokens accepted as Modern type names.
+/// @internal
 function _modern_type_token(tok)
   if _tok_kind_id(tok) == TK_IDENT then return true end if
   if _tok_kind_id(tok) != TK_KW then return false end if
@@ -7661,6 +7975,8 @@ function _modern_type_token(tok)
   return word == "void" or word == "function" or word == "struct" or word == "enum"
 end function
 
+/// Parse a type contract or map dynamic to an unconstrained binding.
+/// @internal
 function _modern_contract()
   if _tok_kind_id(_peek()) == TK_KW and _tok_value(_peek()) == "dynamic" then
     _advance()
@@ -7670,6 +7986,8 @@ function _modern_contract()
 end function
 
 // Pure, non-mutating lookahead. No op_symbol table or speculative AST is needed.
+/// Look ahead to the token after a type without advancing the parser cursor.
+/// @internal
 function _modern_type_end(index)
   kind = _tok_kind_id(index)
   word = _tok_value(index)
@@ -7691,6 +8009,8 @@ function _modern_type_end(index)
   return j
 end function
 
+/// Distinguish typed lambda headers from ordinary parenthesized expressions.
+/// @internal
 function _modern_lambda_ahead()
   j = _peek()
   if _tok_kind_id(j) != TK_LPAREN then
@@ -7710,6 +8030,8 @@ function _modern_lambda_ahead()
   end while
 end function
 
+/// Collect type-first parameters and enforce default and variadic ordering.
+/// @internal
 function _modern_parameters()
   names = []
   types = []
@@ -7753,6 +8075,8 @@ function _modern_parameters()
   return ParameterList(names, types, optionals, defaults, variadic_index)
 end function
 
+/// Build a shared Lambda node from a Modern expression-bodied declaration.
+/// @internal
 function _modern_parse_lambda()
   start = _tok_pos(_peek())
   result = [void, false]
@@ -7773,6 +8097,8 @@ function _modern_parse_lambda()
   return Lambda("Lambda", parsed.names, [Return("Return", value, start, _filename)], parsed.types, parsed.optionals, parsed.defaults, parsed.variadic_index, result[0], result[1], start, _filename)
 end function
 
+/// Mark a qualified constructor call for later static constructor validation.
+/// @internal
 function _modern_parse_new()
   global _modern_constructor_syntax_seen
   _modern_constructor_syntax_seen = true
@@ -7794,10 +8120,14 @@ function _modern_parse_new()
   return call
 end function
 
+/// Require the statement terminator used by the Modern grammar.
+/// @internal
 function _modern_semicolon()
   _expect_kind(TK_SEMI)
 end function
 
+/// Parse an expression enclosed by the required condition parentheses.
+/// @internal
 function _modern_condition()
   _expect_kind(TK_LPAREN)
   if _has_error() then return end if
@@ -7807,6 +8137,8 @@ function _modern_condition()
   return value
 end function
 
+/// Skip an invalid statement to a semicolon or enclosing brace boundary.
+/// @internal
 function _modern_sync()
   depth = 0
   while _tok_kind_id(_peek()) != TK_EOF
@@ -7817,6 +8149,8 @@ function _modern_sync()
   end while
 end function
 
+/// Collect brace-delimited statements, enforcing namespace restrictions and recovery.
+/// @internal
 function _modern_body(namespace_body = false)
   _expect_value(TK_OP, "{")
   if _has_error() then return end if
@@ -7848,6 +8182,8 @@ function _modern_body(namespace_body = false)
   return _chunked_finish(chunks, tail)
 end function
 
+/// Check whether following modifiers establish a lazy iterator declaration.
+/// @internal
 function _modern_lazy_modifier_ahead()
   j = _peek() + 1
   while _tok_kind_id(j) != TK_EOF
@@ -7859,6 +8195,8 @@ function _modern_lazy_modifier_ahead()
   return false
 end function
 
+/// Collect unescaped declaration modifiers and reject duplicate spellings.
+/// @internal
 function _modern_modifiers()
   result = []
   while true
@@ -7872,6 +8210,8 @@ function _modern_modifiers()
   return result
 end function
 
+/// Build function or method declarations with parameter contracts and modifier checks.
+/// @internal
 function _modern_function(start, modifiers, result, name, method = false, signature = false)
   global _func_depth
   is_async = _contains(modifiers, "async")
@@ -7910,6 +8250,8 @@ function _modern_function(start, modifiers, result, name, method = false, signat
   return _new_function_node(name, parsed.names, body, _contains(modifiers, "static"), _contains(modifiers, "inline"), _contains(modifiers, "synchronized"), parsed.types, parsed.optionals, defaults, parsed.variadic_index, result[0], result[1], is_async, is_iterator, start, _filename)
 end function
 
+/// Build an assignment carrying its one-write or persistent type-contract marker.
+/// @internal
 function _modern_binding(start, result, marker, require_semicolon = true)
   global _typed_binding_declarations_seen
   name = _expect_kind(TK_IDENT)
@@ -7927,6 +8269,8 @@ function _modern_binding(start, result, marker, require_semicolon = true)
   return Assign("Assign", _tok_value(name), value, result[0], result[1], start, _filename)
 end function
 
+/// Lower variable-only increment and decrement statements to ordinary assignments.
+/// @internal
 function _modern_increment(start, target, op_symbol)
   if t.ast_kind(target) != "Var" then
     _set_error("Increment and decrement require a variable target", start)
@@ -7939,6 +8283,8 @@ function _modern_increment(start, target, op_symbol)
   return Assign("Assign", t.ast_name(target), value, void, false, start, _filename)
 end function
 
+/// Parse assignments, calls and increments with an optional statement terminator.
+/// @internal
 function _modern_assignment(start, require_semicolon = true)
   if _tok_value(_peek()) == "++" or _tok_value(_peek()) == "--" then
     prefix = _tok_value(_advance())
@@ -7989,6 +8335,8 @@ end function
 
 // Header clauses share ordinary MiniLang assignments/calls; a comma sequences
 // complete statements here, never a new value-producing comma expression.
+/// Read ordered comma-separated assignment, call or increment statements in a loop header.
+/// @internal
 function _modern_for_statements(terminator)
   statements = []
   if _tok_kind_id(_peek()) == terminator then return statements end if
@@ -8006,6 +8354,8 @@ function _modern_for_statements(terminator)
   return statements
 end function
 
+/// Read a loop initializer as shared-contract declarations or ordinary header statements.
+/// @internal
 function _modern_for_initializers()
   statements = []
   if _tok_kind_id(_peek()) == TK_SEMI then return statements end if
@@ -8050,6 +8400,8 @@ end function
 // reaches them once, while break/return/error propagation leave without them.
 // If(cond) preserves MiniLang truthiness (including overloaded ! being inert)
 // and gives the user body its own scope, separate from initializer/update names.
+/// Lower a three-clause loop to scoped If and While nodes with continue-safe updates.
+/// @internal
 function _modern_cfor(start)
   global _modern_for_id
   _modern_for_id = _modern_for_id + 1
@@ -8081,11 +8433,14 @@ function _modern_cfor(start)
   return If("If", t.ast_leaf_new("Bool", true, start, _filename), initializers + [first_init, loop_node], [], [], start, _filename)
 end function
 
+/// Dispatch Modern declarations and control flow into the shared statement AST.
+/// @internal
 function _modern_statement()
   global _func_depth, _ns_depth
   tok = _peek()
   start = _tok_pos(tok)
   word = _tok_value(tok)
+  if _tok_kind_id(tok) == TK_OP and word == "@" then return _attributed_function(start) end if
   if _modern_word("if") then
     _advance()
     cond = _modern_condition()
@@ -8267,6 +8622,8 @@ function _modern_statement()
   _set_error("Unknown Modern statement: " + _tok_desc(tok), start)
 end function
 
+/// Distinguish a match statement from a call by its following brace-delimited body.
+/// @internal
 function _modern_match_ahead()
   j = _peek() + 1
   depth = 0
@@ -8281,6 +8638,8 @@ function _modern_match_ahead()
   return false
 end function
 
+/// Collect value or inclusive-range cases and a default block into a Switch node.
+/// @internal
 function _modern_switch(start)
   _advance()
   value = _modern_condition()
@@ -8330,6 +8689,8 @@ function _modern_switch(start)
   return Switch("Switch", value, cases, default_body, start, _filename)
 end function
 
+/// Parse inherited interfaces and type-first method signatures at declaration scope.
+/// @internal
 function _modern_interface(start)
   if _func_depth > 0 then _set_error("'interface' is only allowed at declaration scope", start) return end if
   _advance()
@@ -8351,17 +8712,22 @@ function _modern_interface(start)
   while _match_value(TK_OP, "}") == false
     if _match_kind(TK_SEMI) then continue end if
     mpos = _tok_pos(_peek())
+    attributes = _function_attributes()
+    if _has_error() then return end if
     result = _modern_contract()
     if _has_error() then return end if
     method_name = _expect_kind(TK_IDENT)
     if _has_error() then return end if
     method = _modern_function(mpos, [], result, _tok_value(method_name), true, true)
     if _has_error() then return end if
+    method.attributes = attributes
     methods = methods + [method]
   end while
   return InterfaceDef("InterfaceDef", _tok_value(name), methods, start, _filename, bases)
 end function
 
+/// Collect struct or class members, inheritance, layout and visibility metadata.
+/// @internal
 function _modern_struct(start)
   is_binary = _match_value(TK_KW, "binary")
   class_modifier = ""
@@ -8405,10 +8771,14 @@ function _modern_struct(start)
   overrides = []
   abstract_methods = []
   final_methods = []
+  properties = []
+  events = []
   while _match_value(TK_OP, "}") == false
     if _match_kind(TK_SEMI) then continue end if
     if _tok_kind_id(_peek()) == TK_EOF then _set_error("Type body is missing '}'", _tok_pos(_peek())) return end if
     member_pos = _tok_pos(_peek())
+    attributes = _function_attributes()
+    if _has_error() then return end if
     modifiers = _modern_modifiers()
     if _has_error() then return end if
     visibility = "public"
@@ -8422,6 +8792,43 @@ function _modern_struct(start)
       end if
       if is_class == false and (modifier == "override" or modifier == "abstract" or modifier == "final") then _set_error("'" + modifier + "' is only valid in a class", member_pos) return end if
     end for
+    if _modern_word("event") and _tok_kind_id(_peek2()) == TK_IDENT then
+      _advance()
+      if not is_class or is_binary or len(attributes) > 0 or len(modifiers) > 0 then
+        _set_error("Events require an ordinary class and public declaration", member_pos)
+        return
+      end if
+      event = _tok_value(_expect_kind(TK_IDENT))
+      _expect_kind(TK_LPAREN)
+      if _has_error() then return end if
+      parameters = _modern_parameters()
+      if _has_error() then return end if
+      generated = _event_members(event, parameters, member_pos)
+      if _has_error() then return end if
+      _modern_semicolon()
+      if _has_error() then return end if
+      fields = fields + [generated[0]]
+      field_types = field_types + [void]
+      field_optionals = field_optionals + [false]
+      field_defaults = field_defaults + [ArrayLit("ArrayLit", [], false, 0, "")]
+      field_visibility = field_visibility + ["private"]
+      methods = methods + generated[1]
+      method_visibility = method_visibility + [["subscribe_" + event, "public"], ["unsubscribe_" + event, "public"], ["emit_" + event, "private"]]
+      events = events + [event]
+      continue
+    end if
+    property_member = false
+    if _modern_word("property") then
+      type_end = _modern_type_end(_peek2())
+      property_member = type_end >= 0 and _tok_kind_id(type_end) == TK_IDENT
+    end if
+    if property_member then
+      if not is_class or is_binary then
+        _set_error("Properties require an ordinary class", member_pos)
+        return
+      end if
+      _advance()
+    end if
     result = _modern_contract()
     if _has_error() then return end if
     if _match_value(TK_KW, "operator") then
@@ -8431,6 +8838,7 @@ function _modern_struct(start)
       end for
       node = _modern_operator(member_pos, name, result, modifiers, methods)
       if _has_error() then return end if
+      node.attributes = attributes
       methods = methods + [node]
       continue
     end if
@@ -8438,6 +8846,10 @@ function _modern_struct(start)
     if _has_error() then return end if
     member_name = _tok_value(member_tok)
     if _tok_kind_id(_peek()) == TK_LPAREN then
+      if property_member then
+        _set_error("Expected a property initializer or ';'", member_pos)
+        return
+      end if
       if s.startsWith(member_name, "__operator_") then _set_error("Method names beginning with '__operator_' are reserved", member_pos) return end if
       is_override = _contains(modifiers, "override")
       is_abstract = _contains(modifiers, "abstract")
@@ -8446,12 +8858,18 @@ function _modern_struct(start)
       if _contains(modifiers, "static") and (is_override or is_abstract) then _set_error("A static method cannot be abstract or override an instance method", member_pos) return end if
       node = _modern_function(member_pos, modifiers, result, member_name, true)
       if _has_error() then return end if
+      node.attributes = attributes
       methods = methods + [node]
       method_visibility = method_visibility + [[member_name, visibility]]
       if is_override then overrides = overrides + [member_name] end if
       if is_abstract then abstract_methods = abstract_methods + [member_name] end if
       if is_final then final_methods = final_methods + [member_name] end if
     else
+      if len(attributes) > 0 then
+        _set_error("Attributes require a function declaration", member_pos)
+        return
+      end if
+      if property_member then properties = properties + [member_name] end if
       for each modifier in modifiers
         if modifier != "public" and modifier != "private" and modifier != "protected" then _set_error("Invalid field modifier '" + modifier + "'", member_pos) return end if
       end for
@@ -8469,9 +8887,11 @@ function _modern_struct(start)
       field_visibility = field_visibility + [visibility]
     end if
   end while
-  return StructDef("StructDef", name, fields, methods, field_types, field_optionals, field_defaults, interfaces, [], start, _filename, base, is_class, overrides, [], class_modifier == "abstract", class_modifier == "final", field_visibility, method_visibility, abstract_methods, final_methods, [], [], "", -1, -1, is_binary)
+  return StructDef("StructDef", name, fields, methods, field_types, field_optionals, field_defaults, interfaces, [], start, _filename, base, is_class, overrides, [], class_modifier == "abstract", class_modifier == "final", field_visibility, method_visibility, abstract_methods, final_methods, [], [], "", -1, -1, is_binary, properties, events)
 end function
 
+/// Validate typed operator signatures and create uniquely named static method nodes.
+/// @internal
 function _modern_operator(start, owner, result, modifiers, methods)
   global _func_depth
   op_tok = _advance()
@@ -8517,6 +8937,8 @@ function _modern_operator(start, owner, result, modifiers, methods)
   return _new_function_node(base_name + "__overload_" + count, parsed.names, body, true, _contains(modifiers, "inline"), false, parsed.types, parsed.optionals, parsed.defaults, -1, result[0], false, false, false, start, _filename)
 end function
 
+/// Preserve enum variant names and explicit value expressions in an EnumDef node.
+/// @internal
 function _modern_enum(start)
   _advance()
   name = _expect_kind(TK_IDENT)
@@ -8551,12 +8973,16 @@ function _modern_enum(start)
   return EnumDef("EnumDef", _tok_value(name), variants, values, start, _filename)
 end function
 
+/// Read an identifier or keyword spelling for a foreign-function ABI type.
+/// @internal
 function _modern_abi_type()
   tok = _advance()
   if _tok_kind_id(tok) != TK_IDENT and _tok_kind_id(tok) != TK_KW then _set_error("Expected ABI type name", _tok_pos(tok)) return end if
   return _tok_value(tok)
 end function
 
+/// Parse foreign function signatures or native struct field layouts.
+/// @internal
 function _modern_extern(start)
   if _func_depth > 0 then _set_error("'extern' is only allowed at top-level / inside namespace", start) return end if
   _advance()
@@ -8637,6 +9063,8 @@ function _modern_extern(start)
   return ExternFunctionDef("ExternFunctionDef", _tok_value(name), params, dll, op_symbol, result, variadic_fixed, start, _filename)
 end function
 
+/// Collect Modern x64 assembly operands, result contracts and instruction records.
+/// @internal
 function _modern_parse_asm()
   start = _tok_pos(_advance())
   unsafe = false
@@ -8671,7 +9099,7 @@ function _modern_parse_asm()
       if name == "result" or _contains(names, name) then _set_error("duplicate or reserved asm operand name", _tok_pos(name_tok)) return end if
       if mode_name == "scratch" and ((tref[0] != "int" and tref[0] != "bool" and tref[0] != "float") or tref[1]) then _set_error("asm scratch operands require int, bool or float", _tok_pos(name_tok)) return end if
       if mode_name == "scratch" then
-        args = args + [t.ast_leaf_new("Int", 0, _tok_pos(name_tok), _filename)]
+        args = args + [t.ast_leaf_new("Num", 0, _tok_pos(name_tok), _filename)]
       else
         args = args + [t.ast_leaf_new("Var", name, _tok_pos(name_tok), _filename)]
       end if
@@ -8711,6 +9139,8 @@ function _modern_parse_asm()
   return AsmExpr("AsmExpr", args, names, types, optionals, modes, result[0], result[1], instructions, unsafe, start, _filename)
 end function
 
+/// Split a type-first compile option into its name, declared type and default expression.
+/// @internal
 function _modern_option_parts(argument, filename, pos)
   eq = s.indexOf(argument, "=", 0)
   if typeof(eq) != "int" or eq <= 0 or eq + 1 >= len(argument) then return ParseError("#option expects bool|int|string NAME = expression", pos, filename) end if
@@ -8726,6 +9156,14 @@ function _modern_option_parts(argument, filename, pos)
   return [name, ty, value]
 end function
 
+/// Parse positioned Modern tokens into shared program statements with optional recovery.
+///
+/// Returns a statement array or first ParseError, or a ParseKeepResult in recovery mode.
+/// @param source Original source text corresponding to the supplied tokens.
+/// @param filename Source filename attached to AST nodes and diagnostics.
+/// @param tokens TokenArena from the Modern lexer, or its ParseError result.
+/// @param collect_errors Recover after syntax errors and return a ParseKeepResult when true.
+/// @param max_errors Diagnostic limit in recovery mode; invalid or non-positive values use 50.
 function parse_modern_program_tokens(source, filename, tokens, collect_errors = false, max_errors = 50)
   global _modern_mode, _seen_nonpackage_toplevel_stmt, _i
   if typeof(tokens) == "struct" and typeof(try(tokens.message)) == "string" then
@@ -8767,6 +9205,8 @@ function parse_modern_program_tokens(source, filename, tokens, collect_errors = 
 end function
 
 /// Report constructor syntax requiring validation before optimization.
+///
+/// Returns whether Modern new syntax has been encountered by the parser.
 function has_modern_constructors()
   return _modern_constructor_syntax_seen
 end function

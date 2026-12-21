@@ -29,6 +29,7 @@ import mlc.codegen.codegen_memory as mem
 import mlc.codegen.codegen_builtins_alloc as bal
 import mlc.codegen.codegen_threads as th
 import mlc.codegen.codegen_concurrent_gc as cgc
+import mlc.shared_runtime as shared_runtime_abi
 
 /// Complete mutable state threaded through every backend emission function. Collection fields use indexed/capacity-backed representations on hot paths.
 struct CgState
@@ -307,6 +308,31 @@ struct CgState
   /// Validated field stores keyed by member name, and constructors by arity.
   field_write_contracts,
   indirect_struct_contracts,
+  /// Whether this image is a loadable library with a returning initialization entry.
+  library_mode,
+  /// Native export records: public symbol, generated text label, code size.
+  library_exports,
+  /// Source and ABI metadata retained for native wrappers and the C header.
+  library_specs,
+  /// Native module binding metadata; ordinary programs retain empty values.
+  native_module_config,
+  native_data_symbols,
+  native_call_symbols,
+  native_type_slots,
+  native_semantic_requests,
+  native_module_mode,
+  native_semantic_host,
+  native_host_mode,
+  native_host_helpers_emitted,
+  native_imports,
+  native_function_bindings,
+  native_descriptor_imports,
+  native_dynamic_imports,
+  native_semantic_catalog,
+  /// Active emitted function; semantic bridges must use their local lowering.
+  _debug_current_function = "",
+  /// Source file whose import-alias scope is active while naming is resolved.
+  current_alias_file = "",
 end struct
 
 /// Compatibility lookup records used where older compiler images pass arrays.
@@ -772,8 +798,27 @@ function cg_core_new(source, filename, import_aliases, extern_sigs, extern_struc
   false,
   void,
   void,
-  void
+  void,
+  false,
+  [],
+  [],
+  void,
+  [],
+  [],
+  t.fastmap_new(16),
+  t.fastmap_new(16),
+  false,
+  false,
+  false,
+  false,
+  [],
+  t.fastmap_new(64),
+  t.fastmap_new(16),
+  [],
+  [],
+  ""
   )
+  cg.library_mode = mem._heap_cfg_get_bool(cg, "library_mode", false)
   cg = _seed_rdata(cg)
   cg = _seed_data(cg)
   cg = _add_extern_imports(cg)
@@ -797,6 +842,8 @@ end function
 function _pretty_script(state, p)
   if typeof(p) != "string" or p == "" then return "<script>" end if
   rp = s.replaceAll(p, "\\", "/")
+  // Generated source names are identities, independent of the build directory.
+  if rp == "<native-library-support>" or rp == "__ml_native_semantics__" then return rp end if
   std_marker = "/std/"
   std_at = s.lastIndexOf(rp, std_marker)
   if std_at >= 0 then
@@ -1036,6 +1083,35 @@ function _flatten_member_chain_as_qualname(expr)
   return 0
 end function
 
+/// Compose the file-local import-alias lookup key (`<file>::<alias>`).
+/// @internal
+function _alias_scoped_key(filename, alias)
+  if typeof(filename) != "string" or filename == "" then return "" end if
+  if typeof(alias) != "string" or alias == "" then return "" end if
+  return filename + "::" + alias
+end function
+
+/// Resolve one import alias inside the origin file currently being emitted.
+/// @internal
+function _alias_scope_lookup(state, alias)
+  key = _alias_scoped_key(try(state.current_alias_file), alias)
+  if key == "" then return "" end if
+  ia = try(state.import_aliases)
+  if typeof(ia) == "array" and len(ia) > 0 then
+    for i = 0 to len(ia) - 1
+      it = ia[i]
+      if typeof(it) == "struct" and it.key == key and typeof(it.value) == "string" then return it.value end if
+    end for
+    return ""
+  end if
+  idx = try(state.import_alias_index)
+  if typeof(idx) == "struct" then
+    v = t.fastmap_get(idx, key, "")
+    if typeof(v) == "string" then return v end if
+  end if
+  return ""
+end function
+
 /// Emit apply import alias as shared native-codegen support.
 /// @internal
 function _apply_import_alias(state, qname)
@@ -1064,6 +1140,14 @@ function _apply_import_alias(state, qname)
     end if
   end if
 
+  // File-local scope first: the alias must have been declared by the file the
+  // current declaration/expression came from.
+  scoped = _alias_scope_lookup(state, head)
+  if scoped != "" then
+    if tail == "" then return scoped end if
+    return scoped + "." + tail
+  end if
+
   ia = state.import_aliases
   if typeof(ia) == "array" and len(ia) > 0 then
     for i = 0 to len(ia) - 1
@@ -1088,6 +1172,9 @@ end function
 /// @internal
 function _current_function_prefix(state)
   if typeof(state.current_qname_prefix) == "string" and state.current_qname_prefix != "" then
+    if s.startsWith(state.current_qname_prefix, "__ml_ctor$") then
+      return s.substr(state.current_qname_prefix, 10, len(state.current_qname_prefix) - 10)
+    end if
     return state.current_qname_prefix
   end if
   return _current_file_package_prefix(state)
@@ -1471,6 +1558,9 @@ end function
 /// @param node Value supplied for `node`.
 function emit_dbg_line(state, node)
   if t.ast_is_node(node) and t.ast_filename(node) == "__ml_generated__" then return state end if
+  // Library support and native semantic helpers are compiler-generated.
+  // Python gives these nodes no source-line metadata or callsite line to emit.
+  if t.ast_is_node(node) and (t.ast_filename(node) == "<native-library-support>" or t.ast_filename(node) == "__ml_native_semantics__") then return state end if
   if t.ast_is_node(node) and t.ast_filename(node) == "" and t.ast_pos(node) == 0 then return state end if
   ln = 0
   if t.ast_is_node(node) and typeof(node) != "struct" then
@@ -2288,6 +2378,11 @@ end function
 /// Emit emit used helpers as shared native-codegen support.
 /// @param state Value supplied for `state`.
 function emit_used_helpers(state)
+  if state.native_host_mode then
+    for each helper in shared_runtime_abi.supported_runtime_helpers(state)
+      state.used_helpers = _append_unique(state.used_helpers, helper)
+    end for
+  end if
   if typeof(state.emitted_helpers) != "array" then state.emitted_helpers = [] end if
 
   // First-class callable objects reference helper entry points through data,

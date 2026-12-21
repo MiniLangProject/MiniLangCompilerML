@@ -1,0 +1,142 @@
+{
+  "release": "1.3.34",
+  "date": "2026-12-18",
+  "compilers": {
+    "python": {
+      "repository": "MiniLangProject/MiniLangCompilerPy",
+      "version": "1.3.34"
+    },
+    "selfHosted": {
+      "repository": "MiniLangProject/MiniLangCompilerML",
+      "version": "1.3.34"
+    }
+  },
+  "parity": {
+    "description": "Python reference and self-hosted compiler images built from the same sources and compared by SHA-256",
+    "identical": 11,
+    "images": [
+      {
+        "program": "tests/language_suite.ml",
+        "bytes": 1407488,
+        "sha256": "f82b32aeb8cc82bc65d2c02c4bc83df700695c6a7ccfc158edef2892d7273d26"
+      },
+      {
+        "program": "tests/codegen_optimizations.ml",
+        "bytes": 463360,
+        "sha256": "4c7b4bcadc736ce97baa425b57ec43834f787abb899634d425dac8a222bbe2e5"
+      },
+      {
+        "program": "tests/crypto_modern.ml",
+        "bytes": 2356736,
+        "sha256": "2c467d19b5b3b2d42a9cdd4bfc679bbd261025a23ad5c12e46d796e1a1cb238a"
+      },
+      {
+        "program": "tests/binary_memory_space.ml",
+        "bytes": 2237952,
+        "sha256": "274aeee5b85dd522165b2635eda9d82458f0f59c57a066351f48a41ee0d3d775"
+      },
+      {
+        "program": "tests/compression_codecs.ml",
+        "bytes": 531968,
+        "sha256": "48e601299fbc8391247a472b748c0472004d1769f0feecd8012e500d85a9a9db"
+      },
+      {
+        "program": "tests/array_equality.ml",
+        "bytes": 246784,
+        "sha256": "be33c9e594654624ad73aa2a55dc7e3fda9b023c692a19737d44bec6d50dd3a2"
+      },
+      {
+        "program": "tests/checksum_runtime.ml",
+        "bytes": 193536,
+        "sha256": "e013a80b0917e4627b4b57370cc343da05dc2184a1bc6f3508e551fd59ef24f4"
+      },
+      {
+        "program": "tests/json_runtime.ml",
+        "bytes": 2682880,
+        "sha256": "2f70f9f81edd856d4a4f89491c935e24294da64ec8e0a02220ec2d6932e02410"
+      },
+      {
+        "program": "tests/bytes_64bit.ml",
+        "bytes": 2474496,
+        "sha256": "b6c556e64c6861ecf68516236be4812a628009d8b8a67754cb8a055a70db68ea"
+      },
+      {
+        "program": "tests/crypto_stream.ml",
+        "bytes": 886272,
+        "sha256": "218002ce009f7b91537387b37fbf367008fabd40e29031e5b5002e3ac8e66b1"
+      },
+      {
+        "program": "tests/crypto_keys.ml",
+        "bytes": 2133504,
+        "sha256": "7267b624b855d97faa4b1b2f9157cde2632e371ca4aab41b394f523d6f8fcccc"
+      }
+    ]
+  },
+  "tests": {
+    "selfHosted": {
+      "pass": 193,
+      "fail": 6,
+      "baseline1333": {
+        "pass": 187,
+        "fail": 6
+      },
+      "failing": [
+        "proven_check_elision",
+        "numeric_typeflow_boxing",
+        "language_packed_array",
+        "language_extensions",
+        "language_performance_features",
+        "language_async_variadic"
+      ]
+    },
+    "python": {
+      "pass": 297,
+      "fail": 6,
+      "baseline1333": {
+        "pass": 291,
+        "fail": 6
+      },
+      "failing": [
+        "language_packed_array.ml",
+        "struct namespace: imported constructor arity",
+        "struct namespace: same-arity field order",
+        "extern ABI: invalid struct field rejected",
+        "codegen: proven check elision preserves contracts and errors",
+        "codegen: numeric type flow and bounded float boxing"
+      ]
+    }
+  },
+  "newFixtures": [
+    "tests/bytes_64bit.ml",
+    "tests/json_runtime.ml",
+    "tests/process_spawn.ml",
+    "tests/net_ipv6.ml",
+    "tests/crypto_stream.ml",
+    "tests/crypto_keys.ml"
+  ],
+  "documentation": {
+    "miniDocVersion": "0.5.0",
+    "compilerProfile": {
+      "files": 67,
+      "symbols": 4260,
+      "warnings": 0
+    },
+    "stdlibProfile": {
+      "files": 82,
+      "symbols": 2891,
+      "warnings": 16,
+      "knownLimitation": "MiniDoc 0.5.0 cannot associate comment blocks with class methods that carry a visibility modifier (private/synchronized); all 16 findings are such methods in std/reflect/_native_image.ml and std/reflect/shared.ml."
+    },
+    "sharedStdlib": {
+      "filesCompared": 82,
+      "differ": 0,
+      "note": "std/**/*.ml is byte-identical in MiniLangCompilerPy and MiniLangCompilerML"
+    }
+  },
+  "importAliasScoping": {
+    "fileLocal": true,
+    "duplicateAliasInOneFileRejected": true,
+    "aliasVisibleToImporters": false,
+    "diagnostic": "import alias <alias> refers to multiple packages in this file: <pkg> and <pkg>"
+  }
+}

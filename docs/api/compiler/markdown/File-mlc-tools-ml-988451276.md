@@ -681,11 +681,11 @@ Provide the chunks push chunk compiler utility operation.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1457)
 
-<a id="extern_function-extern-function-mlc-tools-copy-native-bytes-extern-function-copy-native-bytes-destination-as-ptr-source-as-ptr-count-as-u64-from-kernel32-dll-symbol-rtlmovememory-returns-ptr-mlc-tools-ml-458524297"></a>
+<a id="extern_function-extern-function-mlc-tools-copy-native-bytes-extern-function-copy-native-bytes-destination-as-ptr-source-as-ptr-count-as-u64-from-kernel32-dll-symbol-rtlmovememory-returns-void-mlc-tools-ml-106431329"></a>
 ### _copy_native_bytes
 
 ```ml
-extern function _copy_native_bytes(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function _copy_native_bytes(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
 ```
 
 Provide the copy native bytes compiler utility operation.

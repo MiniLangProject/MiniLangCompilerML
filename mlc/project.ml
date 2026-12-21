@@ -36,6 +36,8 @@ import std.io.file as fileio
 import std.checksum.crc32 as crc32
 import std.checksum.crc32c as crc32c
 import mlc.tools as t
+import mlc.native_module as native_module
+import std.reflect.resources as resources
 
 #if TARGET_OS == "windows"
 /// Returns get full path name w.
@@ -118,6 +120,10 @@ struct ProjectBuild
   incremental,
   /// Expanded args associated with `ProjectBuild`.
   expanded_args,
+  /// Fingerprinting records whether a restored program may need DLL/SO deployment.
+  native_inputs = false,
+  resources = [],
+  metadata = [],
 end struct
 
 /// Success/error envelope for command-line manifest expansion.
@@ -148,6 +154,8 @@ struct ProjectFileCollector
   seen_files,
   /// Seen dirs associated with `ProjectFileCollector`.
   seen_dirs,
+  /// The current build artifact must not invalidate its own cache entry.
+  output_path = "",
 end struct
 
 /// Resolve dirname during project and module loading.
@@ -352,6 +360,114 @@ function _valid_define_value(value)
   return c >= 48 and c <= 57
 end function
 
+// Metadata uses single-line, double-quoted strings. Keep UTF-8 bytes intact.
+/// Decode one single-line double-quoted metadata string with byte-exact UTF-8.
+/// @param value Raw quoted text including the surrounding double quotes.
+function _metadata_string(value)
+  raw = bytes(value)
+  if len(raw) < 2 or raw[0] != 34 then return error(1, "expected a double-quoted string") end if
+  result = bytes(len(raw), 0)
+  size = 0
+  i = 1
+  while i < len(raw)
+    code = raw[i]
+    if code == 34 then
+      tail = s.trim(s.substr(value, i + 1, len(raw) - i - 1))
+      if tail != "" and tail[0] != "#" then return error(1, "unexpected text after quoted string") end if
+      decoded = decodeZ(result)
+      if typeof(decoded) != "string" then return error(1, "invalid UTF-8 in metadata string") end if
+      return decoded
+    end if
+    if code == 0 then return error(1, "unexpected NUL in metadata string") end if
+    if code == 92 then
+      i = i + 1
+      if i >= len(raw) then break end if
+      code = raw[i]
+      if code == 98 then
+        code = 8
+      else if code == 116 then
+        code = 9
+      else if code == 110 then
+        code = 10
+      else if code == 102 then
+        code = 12
+      else if code == 114 then
+        code = 13
+      else if code != 34 and code != 92 then
+        return error(1, "unsupported escape in metadata string")
+      end if
+    end if
+    result[size] = code
+    size = size + 1
+    i = i + 1
+  end while
+  return error(1, "missing closing quote")
+end function
+
+/// Strip a TOML comment outside the quoted path, then unquote one resource value.
+/// @param line Raw TOML value line declaring one embedded resource path.
+function _resourceValue(line)
+  // Strip a TOML comment only outside the quoted path.
+  quoted = false
+  escaped = false
+  for i = 0 to len(line) - 1
+    char = line[i]
+    if escaped then
+      escaped = false
+    else if quoted and char == "\\" then
+      escaped = true
+    else if char == "\"" then
+      quoted = not quoted
+    else if char == "#" and not quoted then
+      return _unquote(s.substr(line, 0, i))
+    end if
+  end for
+  return _unquote(line)
+end function
+
+/// Order resource entries by raw bytes of their names for deterministic embedding.
+/// @param left First `[name, path]` resource entry.
+/// @param right Second `[name, path]` resource entry.
+function _resourceEntryLess(left, right)
+  return bytesCompare(bytes(left[0]), bytes(right[0])) < 0
+end function
+
+/// Read one resource file completely while enforcing the remaining size budget.
+/// @param file Open read handle of the resource file.
+/// @param remaining Bytes still allowed for all embedded resources.
+function _readResource(file, remaining)
+  size = fileio.size(file)
+  if size > remaining then return error(1, "embedded resources exceed 256 MiB") end if
+  data = bytes(size, 0)
+  fileio.readExactAt(file, 0, data, 0, size)
+  if size != fileio.size(file) then return error(1, "resource changed while reading") end if
+  return data
+end function
+
+/// Load every resource entry in sorted order and validate names against duplicates.
+/// @param entries `[name, path]` pairs declared in the project file.
+/// @param base Directory the relative resource paths resolve against.
+/// @param output Path of the output image that resource inputs must not shadow.
+function _loadResources(entries, base, output)
+  result = []
+  remaining = resources.MAX_BYTES
+  previous = ""
+  for each entry in sort.sortBy(entries, _resourceEntryLess)
+    if entry[0] == previous then return error(1, "duplicate resource name: " + entry[0]) end if
+    path = _relative_path(base, entry[1])
+    if path == output or not fs.isFile(path) then return error(1, "invalid resource input: " + path) end if
+    file = fileio.openRead(path)
+    data = try(_readResource(file, remaining))
+    closed = try(fileio.close(file))
+    if typeof(data) == "error" then return data end if
+    if typeof(closed) == "error" then return closed end if
+    remaining = remaining - len(data)
+    result = result + [[entry[0], data]]
+    previous = entry[0]
+  end for
+  return result
+end function
+
 /// Replace --project arguments with validated ordinary compiler arguments.
 /// @param args Command-line or call arguments.
 function expandArgs(args)
@@ -377,6 +493,12 @@ function expandArgs(args)
   define_args = []
   in_project = false
   in_defines = false
+  in_resources = false
+  in_metadata = false
+  metadata_keys = ["name", "description", "version", "copyright"]
+  version_keys = ["ProductName", "FileDescription", "FileVersion", "LegalCopyright"]
+  metadata_values = [void, void, void, void]
+  resource_entries = []
   lines = s.split(text, "\n")
   for li = 0 to len(lines) - 1
     line = s.trim(lines[li])
@@ -384,13 +506,41 @@ function expandArgs(args)
     if line[0] == "[" then
       in_project = line == "[project]"
       in_defines = line == "[defines]"
+      in_resources = line == "[resources]"
+      in_metadata = line == "[metadata]"
       continue
     end if
     eq = s.indexOf(line, "=", 0)
-    if in_project == false and in_defines == false then continue end if
+    if not in_project and not in_defines and not in_resources and not in_metadata then continue end if
     if typeof(eq) != "int" or eq <= 0 then return ProjectExpansion(false, [], void, "invalid project line " + (li + 1)) end if
     key = s.trim(s.substr(line, 0, eq))
     value = s.trim(s.substr(line, eq + 1, len(line) - eq - 1))
+    if in_metadata then
+      index = 0
+      while index < len(metadata_keys) and metadata_keys[index] != key
+        index = index + 1
+      end while
+      if index == len(metadata_keys) then return ProjectExpansion(false, [], void, "unknown metadata field: " + key) end if
+      if typeof(metadata_values[index]) != "void" then return ProjectExpansion(false, [], void, "duplicate metadata field: " + key) end if
+      item = try(_metadata_string(value))
+      if typeof(item) != "string" then return ProjectExpansion(false, [], void, "invalid metadata field '" + key + "': " + item.message) end if
+      metadata_values[index] = item
+      continue
+    end if
+    if in_resources then
+      if key[0] == "\"" then
+        key = try(_unquote(key))
+      else if s.contains(key, ".") or s.contains(key, "/") then
+        return ProjectExpansion(false, [], void, "quote the resource name on project line " + (li + 1))
+      end if
+      value = try(_resourceValue(value))
+      if not resources.validName(key) or typeof(value) != "string" or s.trim(value) == "" then
+        return ProjectExpansion(false, [], void, "invalid embedded resource on project line " + (li + 1))
+      end if
+      if len(resource_entries) >= resources.MAX_COUNT then return ProjectExpansion(false, [], void, "too many embedded resources") end if
+      resource_entries = resource_entries + [[key, value]]
+      continue
+    end if
     if in_defines then
       if _valid_define_name(key) == false then return ProjectExpansion(false, [], void, "invalid compile definition name: " + key) end if
       if _valid_define_value(value) == false then return ProjectExpansion(false, [], void, "compile definition " + key + " must be bool, int, or string") end if
@@ -459,7 +609,15 @@ function expandArgs(args)
     end for
   end if
   cache_dir = _relative_path(base, cache_dir_value)
-  pb = ProjectBuild(manifest, cache_dir, incremental, expanded)
+  embedded = try(_loadResources(resource_entries, base, expanded[1]))
+  if typeof(embedded) == "error" then return ProjectExpansion(false, [], void, embedded.message) end if
+  metadata = []
+  for i = 0 to len(version_keys) - 1
+    if typeof(metadata_values[i]) == "string" and metadata_values[i] != "" then
+      metadata = metadata + [[version_keys[i], metadata_values[i]]]
+    end if
+  end for
+  pb = ProjectBuild(manifest, cache_dir, incremental, expanded, false, embedded, metadata)
   return ProjectExpansion(true, expanded, pb, "")
 end function
 
@@ -527,9 +685,10 @@ function _collect_ml_files_inner(path, excluded, collector, follow_directory_lin
   // directory entry adds syscall overhead without changing the key.
   absolute = path
   path_key = _path_key(absolute)
-  if path_key == _path_key(excluded) then return collector end if
+  if path_key == _path_key(excluded) or path_key == collector.output_path then return collector end if
   if fs.isFile(absolute) then
-    if (s.endsWith(s.toLowerAscii(absolute), ".ml") or s.endsWith(s.toLowerAscii(absolute), ".ml2")) and t.fastmap_has(collector.seen_files, path_key) == false then
+    suffix = s.toLowerAscii(absolute)
+    if (s.endsWith(suffix, ".ml") or s.endsWith(suffix, ".ml2") or s.endsWith(suffix, ".dll") or s.endsWith(suffix, ".so")) and t.fastmap_has(collector.seen_files, path_key) == false then
       collector.seen_files = t.fastmap_set(collector.seen_files, path_key, 1)
       collector.files = t.arr_vec_push(collector.files, absolute)
     end if
@@ -676,7 +835,7 @@ function _collector_add_import_file(collector, path, excluded)
 #else
   separator = "\\"
 #endif
-  if key == excluded_key or s.startsWith(key, excluded_key + separator) then return collector end if
+  if key == excluded_key or key == collector.output_path or s.startsWith(key, excluded_key + separator) then return collector end if
   if fs.isFile(absolute) and t.fastmap_has(collector.seen_files, key) == false then
     collector.seen_files = t.fastmap_set(collector.seen_files, key, 1)
     collector.files = t.arr_vec_push(collector.files, absolute)
@@ -691,9 +850,24 @@ function _collect_import_dependencies(collector, include_dirs, excluded)
   while scan_index < t.arr_vec_count(collector.files)
     importer = t.arr_vec_get(collector.files, scan_index, "")
     scan_index = scan_index + 1
-    source = fs.readAllText(importer)
-    if typeof(source) != "string" then continue end if
-    requests = _quoted_import_paths(source)
+    suffix = s.toLowerAscii(importer)
+    requests = []
+    if s.endsWith(suffix, ".dll") or s.endsWith(suffix, ".so") then
+      // Quoted libraries can live outside every broad root. Hash each sibling
+      // dependency as well; ordinary foreign images have no module footer.
+      metadata = try(native_module.read_module(importer))
+      if typeof(metadata) == "array" and len(metadata) == 7 and metadata[0] == "MiniLang-native-module" and metadata[1] == 1 and typeof(metadata[6]) == "array" and len(metadata[6]) == 6 and typeof(metadata[6][4]) == "array" then
+        for each dependency in metadata[6][4]
+          if typeof(dependency) == "array" and len(dependency) == 4 and typeof(dependency[0]) == "string" and dependency[0] != "" and not s.contains(dependency[0], "/") and not s.contains(dependency[0], "\\") and not s.contains(dependency[0], "\0") then
+            requests = requests + [dependency[0]]
+          end if
+        end for
+      end if
+    else
+      source = fs.readAllText(importer)
+      if typeof(source) != "string" then continue end if
+      requests = _quoted_import_paths(source)
+    end if
     if len(requests) <= 0 then continue end if
     for request_index = 0 to len(requests) - 1
       requested = requests[request_index]
@@ -826,6 +1000,7 @@ end function
 /// @param input_path Value supplied for `input_path`.
 /// @param include_dirs Value supplied for `include_dirs`.
 function fingerprint(pb, input_path, include_dirs)
+  pb.native_inputs = false
   h = ProjectHash(2166136261, 3266489917)
   h = _hash_text(h, "MiniLang-project-cache-v2")
   for ai = 0 to len(pb.expanded_args) - 1
@@ -838,6 +1013,22 @@ function fingerprint(pb, input_path, include_dirs)
     h = _hash_bytes(h, manifest_bytes)
   end if
 
+  for each field in pb.metadata
+    h = _hash_byte(h, 0)
+    h = _hash_text(h, field[0])
+    h = _hash_byte(h, 0)
+    h = _hash_text(h, field[1])
+  end for
+  for each entry in pb.resources
+    h = _hash_byte(h, 0)
+    h = _hash_text(h, "resource")
+    h = _hash_byte(h, 0)
+    h = _hash_text(h, entry[0])
+    h = _hash_byte(h, 0)
+    h = _hash_bytes(h, _resourceU32(len(entry[1])))
+    h = _hash_bytes(h, entry[1])
+  end for
+
   roots = [_dirname(input_path)]
   if typeof(include_dirs) == "array" and len(include_dirs) > 0 then
     for ri = 0 to len(include_dirs) - 1
@@ -845,6 +1036,7 @@ function fingerprint(pb, input_path, include_dirs)
     end for
   end if
   collector = ProjectFileCollector(t.arr_vec_new(256), t.fastmap_new(512), t.fastmap_new(256))
+  if len(pb.expanded_args) > 1 then collector.output_path = _path_key(_abspath(pb.expanded_args[1])) end if
   // An explicit entry may use --syntax with a nonstandard suffix. Always
   // fingerprint it and its quoted imports, independently of broad discovery.
   collector = _collector_add_import_file(collector, input_path, pb.cache_dir)
@@ -856,6 +1048,8 @@ function fingerprint(pb, input_path, include_dirs)
   unique_files = sort.sortBy(unique_files, _string_less)
   if len(unique_files) > 0 then
     for fi = 0 to len(unique_files) - 1
+      suffix = s.toLowerAscii(unique_files[fi])
+      if s.endsWith(suffix, ".dll") or s.endsWith(suffix, ".so") then pb.native_inputs = true end if
       data = fs.readAllBytes(unique_files[fi])
       if typeof(data) == "error" then return data end if
       h = _hash_byte(h, 0)
@@ -880,6 +1074,85 @@ function fingerprint(pb, input_path, include_dirs)
     h = _hash_text(h, compiler_id)
   end if
   return _hex32(h.a) + _hex32(h.b)
+end function
+
+/// Encode one value as four little-endian bytes for the resource directory and footer.
+/// @param value Non-negative integer to encode.
+function _resourceU32(value)
+  raw = bytes(4, 0)
+  for i = 0 to 3
+    raw[i] = (value >> (i * 8)) & 255
+  end for
+  return raw
+end function
+
+/// Write resource blobs followed by directory, footer and the preserved tail sequentially into the image.
+/// @param file Open read/write handle of the target image.
+/// @param start Offset where the resource area begins.
+/// @param entries `[name, bytes]` pairs to write in order.
+/// @param directory Serialized resource directory.
+/// @param footer Resource footer with magic, counts and directory CRC.
+/// @param tail Bytes preserved from the previous content end.
+function _writeResources(file, start, entries, directory, footer, tail)
+  offset = start
+  for each entry in entries
+    data = entry[1]
+    fileio.writeAt(file, offset, data, 0, len(data))
+    offset = offset + len(data)
+  end for
+  for each data in [directory, footer, tail]
+    fileio.writeAt(file, offset, data, 0, len(data))
+    offset = offset + len(data)
+  end for
+  return true
+end function
+
+/// Append the resource area after existing content, restoring the old tail when a write fails.
+/// @param file Open read/write handle of the target image.
+/// @param entries `[name, bytes]` pairs to append.
+/// @param directory Serialized resource directory.
+/// @param footer Resource footer with magic, counts and directory CRC.
+function _appendResources(file, entries, directory, footer)
+  length = fileio.size(file)
+  start = resources._contentEnd(file, length)
+  tail = bytes(length - start, 0)
+  fileio.readExactAt(file, start, tail, 0, len(tail))
+  result = try(_writeResources(file, start, entries, directory, footer, tail))
+  if typeof(result) == "error" then
+    restored = try(fileio.writeAt(file, start, tail, 0, len(tail)))
+    truncated = try(fileio.truncate(file, length))
+    return result
+  end if
+  return true
+end function
+
+/// Store resources ahead of any native module metadata, preserving its footer.
+/// @param path Image file to extend with the resource area.
+/// @param entries `[name, bytes]` resource pairs to embed.
+function appendResources(path, entries)
+  if len(entries) == 0 then return true end if
+  directorySize = 0
+  for each entry in entries
+    directorySize = directorySize + 12 + len(entry[0])
+  end for
+  directory = bytes(directorySize, 0)
+  offset = 0
+  position = 0
+  for each entry in entries
+    name = bytes(entry[0])
+    size = len(entry[1])
+    record = _resourceU32(position) + _resourceU32(size) + _resourceU32(len(name)) + name
+    copyBytes(directory, offset, record, 0, len(record))
+    offset = offset + len(record)
+    position = position + size
+  end for
+  footer = bytes(resources.MAGIC) + _resourceU32(1) + _resourceU32(len(directory)) + _resourceU32(position) + _resourceU32(crc32.compute(directory))
+  file = fileio.openReadWrite(path, false)
+  result = try(_appendResources(file, entries, directory, footer))
+  closed = try(fileio.close(file))
+  if typeof(result) == "error" then return result end if
+  if typeof(closed) == "error" then return closed end if
+  return true
 end function
 
 /// Restore only a checksum-validated artifact from the requested generation.

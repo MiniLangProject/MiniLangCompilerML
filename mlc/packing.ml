@@ -16,6 +16,7 @@ limitations under the License.
 
 //! Built-in packing plus optional legacy UPX with exact restoration.
 package mlc.packing
+import std.reflect.resources as resources
 import std.fs as fs
 import std.string as s
 import std.process as process
@@ -344,6 +345,12 @@ function transform(source, destination, upx, unpack, replace, runner)
   if replace == false and fs.exists(destination) then return error(1, "destination already exists; choose a new output path") end if
   original = try(readImage(source))
   if typeof(original) == "error" then return original end if
+  if not unpack and upx != "" and len(original) >= resources.FOOTER_SIZE and slice(original, len(original) - resources.FOOTER_SIZE, 8) == bytes(resources.MAGIC) then
+    return error(1, "embedded resources and native modules require the built-in packer")
+  end if
+  if not unpack and upx != "" and len(original) >= 24 and slice(original, len(original) - 24, 8) == bytes("MLNMIR01") then
+    return error(1, "embedded resources and native modules require the built-in packer")
+  end if
   if upx != "" and unpack == false and nativepack.isMinuxElf(original) then
     return error(1, "MinUX requires the built-in packer; UPX startup stubs use another OS ABI")
   end if

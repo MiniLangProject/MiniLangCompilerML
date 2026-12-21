@@ -68,7 +68,7 @@ Start a fragment transaction and return its validated record, if any.
 | `code_name` | `dynamic` | — | Unique native symbol, including nested-function ownership. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L271)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L272)
 
 - [mlc.incremental.Cache](Type-mlc-incremental-cache-1516575215.md) — struct
 <a id="function-function-mlc-incremental-codeslice-function-codeslice-asm-start-mlc-incremental-ml-1122641071"></a>
@@ -86,7 +86,7 @@ Read only the new paged instruction bytes; never materialize the whole stream.
 | `start` | `dynamic` | — | First byte or record offset to include. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L388)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L389)
 
 <a id="function-function-mlc-incremental-configure-function-configure-directory-options-mlc-incremental-ml-1520143719"></a>
 ### configure
@@ -136,7 +136,7 @@ Project data relocations without native pointers or class names.
 | `items` | `dynamic` | — | Relocation records to project or validate. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L421)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L422)
 
 <a id="function-function-mlc-incremental-enabled-function-enabled-mlc-incremental-ml-134257110"></a>
 ### enabled
@@ -165,7 +165,7 @@ Complete a successful emission, atomically publish it, and advance the frontier.
 | `transaction` | `dynamic` | — | Cache key, checkpoint and optional saved fragment. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L432)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L433)
 
 <a id="function-function-mlc-incremental-initialize-function-initialize-state-mlc-incremental-ml-742290395"></a>
 ### initialize
@@ -183,11 +183,11 @@ Summarize initial labels, bytes, and pool entries once, not per function.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L204)
 
-<a id="function-function-mlc-incremental-loadtokens-function-loadtokens-source-mlc-incremental-ml-275655037"></a>
+<a id="function-function-mlc-incremental-loadtokens-function-loadtokens-source-dialect-classic-mlc-incremental-ml-2097349848"></a>
 ### loadTokens
 
 ```ml
-function loadTokens(source)
+function loadTokens(source, dialect = "classic")
 ```
 
 Load a source- and compiler-specific packed token arena, if present.
@@ -195,6 +195,7 @@ Load a source- and compiler-specific packed token arena, if present.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `source` | `dynamic` | — |  |
+| `dialect` | `dynamic` | <code>&#34;classic&#34;</code> |  |
 
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L63)
@@ -215,7 +216,7 @@ Project appended relocation records to primitive cache data.
 | `start` | `dynamic` | — | First byte or record offset to include. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L407)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L408)
 
 <a id="function-function-mlc-incremental-peephole-function-peephole-asm-mlc-incremental-ml-1459237629"></a>
 ### peephole
@@ -249,11 +250,11 @@ Capture declarations before the frontend releases or mutates function bodies.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L101)
 
-<a id="function-function-mlc-incremental-recordsource-function-recordsource-filename-source-mlc-incremental-ml-1694551292"></a>
+<a id="function-function-mlc-incremental-recordsource-function-recordsource-filename-source-dialect-classic-mlc-incremental-ml-494725551"></a>
 ### recordSource
 
 ```ml
-function recordSource(filename, source)
+function recordSource(filename, source, dialect = "classic")
 ```
 
 Capture exactly the input parsed by the frontend, including line mappings. Re-reading later could publish old machine code under a newly saved file's key.
@@ -262,9 +263,10 @@ Capture exactly the input parsed by the frontend, including line mappings. Re-re
 | --- | --- | --- | --- |
 | `filename` | `dynamic` | — | Canonical source path recorded by the frontend. |
 | `source` | `dynamic` | — | Exact text read for parsing this module. |
+| `dialect` | `dynamic` | <code>&#34;classic&#34;</code> | Source dialect included in the cache identity: classic or modern. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L263)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L264)
 
 <a id="function-function-mlc-incremental-replay-function-replay-state-transaction-mlc-incremental-ml-624128703"></a>
 ### replay
@@ -281,7 +283,7 @@ Restore code, relocation and accounting effects without rerunning lowering.
 | `transaction` | `dynamic` | — | Cache key, checkpoint and optional saved fragment. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L517)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L518)
 
 <a id="function-function-mlc-incremental-replaysections-function-replaysections-state-sections-mlc-incremental-ml-1099688919"></a>
 ### replaySections
@@ -298,7 +300,7 @@ Replay a previously validated append-only section journal.
 | `sections` | `dynamic` | — | Validated section bytes, labels, pools and relocations. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L483)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L484)
 
 <a id="function-function-mlc-incremental-report-function-report-mlc-incremental-ml-1561375244"></a>
 ### report
@@ -310,7 +312,7 @@ function report()
 Report real codegen reuse separately from the whole-build artifact cache.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L553)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L554)
 
 <a id="function-function-mlc-incremental-restorestate-function-restorestate-state-values-mlc-incremental-ml-1938508197"></a>
 ### restoreState
@@ -378,11 +380,11 @@ Snapshot stream-wide effects, excluding disposable analysis arenas.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L157)
 
-<a id="function-function-mlc-incremental-storetokens-function-storetokens-source-record-mlc-incremental-ml-499940170"></a>
+<a id="function-function-mlc-incremental-storetokens-function-storetokens-source-record-dialect-classic-mlc-incremental-ml-1885199805"></a>
 ### storeTokens
 
 ```ml
-function storeTokens(source, record)
+function storeTokens(source, record, dialect = "classic")
 ```
 
 Publish only primitive token columns; never deserialize executable ASTs.
@@ -391,6 +393,7 @@ Publish only primitive token columns; never deserialize executable ASTs.
 | --- | --- | --- | --- |
 | `source` | `dynamic` | — |  |
 | `record` | `dynamic` | — |  |
+| `dialect` | `dynamic` | <code>&#34;classic&#34;</code> |  |
 
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L81)
@@ -409,7 +412,7 @@ Check primitive relocation tuples before touching live codegen state.
 | `items` | `dynamic` | — | Relocation records to project or validate. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L316)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L317)
 
 <a id="function-function-mlc-incremental-validrecord-function-validrecord-record-start-mlc-incremental-ml-1966938323"></a>
 ### validRecord
@@ -426,4 +429,4 @@ Verify record shape and bounded offsets; a malformed cache is a miss.
 | `start` | `dynamic` | — | First byte or record offset to include. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L329)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/incremental.ml#L330)

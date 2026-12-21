@@ -31,6 +31,11 @@ import mlc.codegen.codegen_core as core
 import mlc.codegen.codegen_memory as mem
 import mlc.codegen.codegen_threads as th
 import mlc.incremental as incremental
+import mlc.library as library
+import mlc.library_boundary as library_boundary
+import mlc.native_link as native_link
+import mlc.native_semantics as native_semantics
+import mlc.shared_runtime as shared_runtime
 
 // Explicit native-GC calls inside the self-hosted compiler need a process root
 // for the large codegen graph.  The generated liveness map is intentionally
@@ -566,7 +571,9 @@ function _clone_function_node_for_emit(fn_node)
     try(fn_node._ml_env_hop),
     try(fn_node._pos),
     _coerce_name(try(fn_node._filename)),
-    try(fn_node._ml_stack_variadic_safe)
+    try(fn_node._ml_stack_variadic_safe),
+    try(fn_node._ml_native_key),
+    try(fn_node._ml_native_owner)
   )
 end function
 
@@ -1070,7 +1077,7 @@ end function
 /// Lower defer capture node statement behavior to native x64.
 /// @internal
 function _defer_capture_node(stmt, off)
-  return ml.DeferredCapture("DeferredCapture", off, try(stmt._pos), try(stmt._filename))
+  return ml.DeferredCapture("DeferredCapture", off, -1, "")
 end function
 
 /// Lower defer replay call statement behavior to native x64.
@@ -1080,7 +1087,7 @@ function _defer_replay_call(stmt)
   offs = stmt.offsets
   callee = call.callee
   if stmt.capture_kind == "member" then
-    callee = ml.Member("Member", _defer_capture_node(stmt, offs[1]), call.callee.name, try(stmt._pos), try(stmt._filename))
+    callee = ml.Member("Member", _defer_capture_node(stmt, offs[1]), call.callee.name, -1, "")
   else if stmt.capture_kind == "dynamic" then
     callee = _defer_capture_node(stmt, offs[1])
   end if
@@ -1539,7 +1546,7 @@ function _emit_struct_field_index_dispatch_local(state, field, struct_id_reg, ou
     fidx2 = pairs[j][1]
     l_hit = tag + "_hit_" + lid + "_" + j
     hits_b = t.arr_chunk_push(hits_b, [l_hit, fidx2])
-    state.asm = a.cmp_r32_imm(state.asm, struct_id_reg, sid)
+    state = native_semantics.type_cmp(state, struct_id_reg, "struct", sid)
     state.asm = a.jcc(state.asm, "e", l_hit)
   end for
   hits = t.arr_chunk_finish(hits_b)
@@ -2229,6 +2236,7 @@ function cg_emit_stmt(state, stmt)
   sf0 = _decl_st_file(stmt)
   if typeof(sf0) == "string" and sf0 != "" then
     state.current_file_prefix = _strpair_get(state.file_prefix_map, sf0)
+    state.current_alias_file = sf0
   else
     state.current_file_prefix = ""
   end if
@@ -2250,7 +2258,7 @@ function cg_emit_stmt(state, stmt)
   if k == "EnumDef" then return state end if
   if k == "ExternFunctionDef" then return state end if
 
-  if state.asm.debug_enabled and state.analysis_mode == false then
+  if state.asm.debug_enabled and state.analysis_mode == false and k != "GlobalDecl" then
     source_file = t.ast_filename(stmt)
     if typeof(source_file) != "string" or source_file == "" then source_file = state.filename end if
     source_line = core._line_from_pos(state, t.ast_pos(stmt), source_file)
@@ -2324,8 +2332,8 @@ function cg_emit_stmt(state, stmt)
     state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
     state.asm = a.mov_rsp_disp32_rax(state.asm, offs[0])
 
-    captured = ml.DeferredCapture("DeferredCapture", offs[1], try(stmt._pos), try(stmt._filename))
-    acquire_member = ml.Member("Member", captured, "acquire", try(stmt._pos), try(stmt._filename))
+    captured = ml.DeferredCapture("DeferredCapture", offs[1], -1, "")
+    acquire_member = ml.Member("Member", captured, "acquire", -1, "")
     acquire_call = ml.Call("Call", acquire_member, [], [], try(stmt._pos), try(stmt._filename))
     state = exprmod.cg_emit_expr(state, acquire_call)
     lid_acquire = state.label_id
@@ -2498,7 +2506,7 @@ function _emit_storage_stmt(state, stmt, k)
         gnm = _coerce_name(stmt.names[gi])
         if gnm == "" then continue end if
         gq = _resolve_global_target(state, gnm)
-        state = scope.declare_function_global(state, gnm, gq)
+        state = scope.declare_function_global(state, gnm, gq, stmt)
       end for
     end if
     return state
@@ -2550,6 +2558,13 @@ function _emit_storage_stmt(state, stmt, k)
     end if
     nm_a = _coerce_name(stmt.name)
     if nm_a == "" then return state end if
+    // Imported declarations describe slots initialized by their native module.
+    // Keep their binding contracts for later writes, but never validate or emit
+    // the metadata placeholder as an initializer in this compilation.
+    if state.in_function == false and s.startsWith(_st_file(stmt), "<native:") then
+      state = scope.declare_global_binding_root(state, nm_a, stmt, false, void)
+      return state
+    end if
     global_name = ""
     if t.fastmap_size(state.global_binding_contracts) > 0 then
       destination = scope.resolve_binding_for_write(state, nm_a)
@@ -2656,6 +2671,10 @@ function _emit_storage_stmt(state, stmt, k)
       return state
     end if
 
+    if exprmod.native_semantics_active(state) then
+      return exprmod.emit_native_semantic_call(state, "set:" + field, [obj_expr, stmt.expr], stmt)
+    end if
+
     known_struct_sm = exprmod._opt_expr_known_type(state, obj_expr)
     if s.startsWith(known_struct_sm, "struct:") then
       struct_qname_sm = s.substr(known_struct_sm, 7, len(known_struct_sm) - 7)
@@ -2729,7 +2748,8 @@ function _emit_storage_stmt(state, stmt, k)
     end if
 
     state.asm = a.mov_r64_membase_disp(state.asm, "r12", "rsp", target_off_sm)
-    if len(contracts) == 0 then state = core.free_expr_temps(state, 8) end if
+    dynamic_dispatch = exprmod.dynamic_dispatch_enabled(state)
+    if len(contracts) == 0 and not dynamic_dispatch then state = core.free_expr_temps(state, 8) end if
 
     lid_sm = state.label_id
     state.label_id = state.label_id + 1
@@ -2745,6 +2765,24 @@ function _emit_storage_stmt(state, stmt, k)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRUCT)
     state.asm = a.jcc(state.asm, "ne", l_fail_sm)
     state.asm = a.mov_r32_membase_disp(state.asm, "edx", "r12", 4)
+
+    if dynamic_dispatch then
+      static_member = "setm_static_" + lid_sm
+      state.asm = a.cmp_r32_imm(state.asm, "edx", shared_runtime.DYNAMIC_TYPE_FIRST)
+      state.asm = a.jcc(state.asm, "b", static_member)
+      state.asm = a.cmp_r32_imm(state.asm, "edx", shared_runtime.DYNAMIC_TYPE_LIMIT)
+      state.asm = a.jcc(state.asm, "ae", static_member)
+      state = shared_runtime.emit_dynamic_lookup(state, "s:set:" + field, "rdx")
+      state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+      state.asm = a.jcc(state.asm, "e", l_fail_sm)
+      state.asm = a.mov_r64_r64(state.asm, "rcx", "r12")
+      state.asm = a.mov_r64_r64(state.asm, "rdx", "r13")
+      state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
+      state.asm = a.call_rax(state.asm)
+      state = exprmod._emit_auto_errprop(state)
+      state.asm = a.jmp(state.asm, l_done_sm)
+      state.asm = a.mark(state.asm, static_member)
+    end if
 
     state = _emit_struct_field_index_dispatch_local(state, field, "edx", "ecx", l_ok_sm, l_fail_sm, "setm_" + lid_sm)
 
@@ -2770,7 +2808,7 @@ function _emit_storage_stmt(state, stmt, k)
     if len(contracts) > 0 then
       store_label = "setm_store_" + lid_sm
       for each entry in contracts
-        state.asm = a.cmp_r32_imm(state.asm, "edx", entry[0])
+        state = native_semantics.type_cmp(state, "edx", "struct", entry[0])
         state.asm = a.jcc(state.asm, "e", "setm_check_" + lid_sm + "_" + entry[0])
       end for
       state.asm = a.jmp(state.asm, store_label)
@@ -2791,7 +2829,11 @@ function _emit_storage_stmt(state, stmt, k)
 
     state.asm = a.mark(state.asm, l_fail_sm)
     state.asm = a.mark(state.asm, l_done_sm)
-    if len(contracts) > 0 then state = core.free_expr_temps(state, 16) end if
+    if len(contracts) > 0 then
+      state = core.free_expr_temps(state, 16)
+    else if dynamic_dispatch then
+      state = core.free_expr_temps(state, 8)
+    end if
     return state
   end if
 
@@ -4581,7 +4623,7 @@ function _typeflow_expr_type(state, ex, known, extended = false)
       if extended and exprmod._opt_builtin_name_is_direct(state, "len") == false then return "" end if
       return "int"
     end if
-    if raw == "typeof" or raw == "typeName" then return "string" end if
+    if (raw == "typeof" or raw == "typeName") and exprmod._opt_builtin_name_is_direct(state, raw) then return "string" end if
     fn_qname = exprmod._opt_static_user_fn(state, cal)
     if fn_qname != "" then
       declared_fn = exprmod._user_function_get(state, fn_qname)
@@ -6756,7 +6798,7 @@ function _analysis_builtin_has(name)
   if nm == "runtimeCpuFeatures" then return true end if
   if nm == "runtimeCpuActiveFeatures" then return true end if
   if nm == "runtimeCpuSetMask" then return true end if
-  if nm == "nativeBytesPtr" then return true end if
+  if nm == "nativeBytesPtr" or nm == "__ml_native_call0" or nm == "__ml_native_shared" then return true end if
   if nm == "nativeIsBinaryStruct" or nm == "nativeBinaryPtr" or nm == "nativeBinarySize" or nm == "nativeBinaryOffset" or nm == "nativeBinaryRefOffset" then return true end if
   if nm == "nativeRawValue" then return true end if
   if nm == "nativeValueFromRaw" then return true end if
@@ -6989,7 +7031,7 @@ function _analysis_scan_stmt(state, st)
         // later implicit read resolve to an uninitialized global instead of
         // the module global written by the explicitly declared writer.
         gq = _resolve_global_target_scan(state, gnm, state.current_qname_prefix, state.current_file_prefix)
-        state = scope.declare_function_global(state, gnm, gq)
+        state = scope.declare_function_global(state, gnm, gq, st)
       end for
     end if
     return state
@@ -7191,6 +7233,7 @@ function _analysis_prepare_function(state, fn_node)
   saved_boxed = state.current_fn_boxed_names
   saved_qpref = state.current_qname_prefix
   saved_file_pref = state.current_file_prefix
+  saved_alias_file = state.current_alias_file
   saved_qualify = state.qualify_cache
   saved_func_globals = state.func_globals
   saved_func_global_map = state.func_global_map
@@ -7250,6 +7293,7 @@ function _analysis_prepare_function(state, fn_node)
   fn_file = _st_file(fn_node)
   if typeof(fn_file) == "string" and fn_file != "" then
     state.current_file_prefix = _strpair_get(state.file_prefix_map, fn_file)
+    state.current_alias_file = fn_file
   else
     state.current_file_prefix = ""
   end if
@@ -7292,6 +7336,7 @@ function _analysis_prepare_function(state, fn_node)
   state.current_fn_boxed_names = saved_boxed
   state.current_qname_prefix = saved_qpref
   state.current_file_prefix = saved_file_pref
+  state.current_alias_file = saved_alias_file
   state.qualify_cache = saved_qualify
   state.func_globals = saved_func_globals
   state.func_global_map = saved_func_global_map
@@ -8878,7 +8923,8 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
         state.diagnostics = state.diagnostics +["function name '" + base_name + "' is reserved"]
       end if
 
-      if base_name == "main" then
+      imported_function = typeof(try(st._ml_native_key)) == "string" and st._ml_native_key != ""
+      if base_name == "main" and not state.library_mode and not imported_function then
         if pref != "" then
           state.diagnostics = state.diagnostics +["main(args) must be declared at top-level"]
         end if
@@ -8890,7 +8936,9 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
       end if
 
       qname = base_name
-      if pref != "" and base_name != "main" then qname = pref + base_name end if
+      // Constructor helper names already encode the full class name. Their
+      // source-file identity still supplies context for default expressions.
+      if pref != "" and (base_name != "main" or state.library_mode or imported_function) and not s.startsWith(base_name, "__ml_ctor$") then qname = pref + base_name end if
       if _user_function_has(state, qname) then
         state.diagnostics = state.diagnostics +["duplicate function: " + qname]
         continue
@@ -9015,6 +9063,7 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
 
           mfn.name = qfn
           mfn.params = params_new
+          if typeof(try(mfn._ml_native_key)) == "string" then mfn._ml_native_key = qfn end if
 
           if _user_function_has(state, qfn) then
             state.diagnostics = state.diagnostics +["method name conflicts with function: " + qfn]
@@ -9694,6 +9743,13 @@ function _declare_top_level_global_bindings(state, program)
     st = program[i]
     if typeof(st) != "struct" then continue end if
     k = _coerce_name(st.node_kind)
+    // Imported declarations describe storage whose initializer executes in
+    // the DLL/SO. Reserve that shared host slot even though its body is skipped.
+    if s.startsWith(_st_file(st), "<native:") and (k == "Assign" or k == "SynchronizedDecl") then
+      qn = _coerce_name(st.name)
+      if qn != "" then state = scope.declare_global_binding_root(state, qn, st, false, void) end if
+      continue
+    end if
     // Only constants need an early root binding for the fixed-point constexpr
     // pass below.  Predeclaring ordinary assignments changes lexical shadowing:
     // a later top-level `x = ...` would otherwise capture an earlier block's
@@ -9745,6 +9801,7 @@ function _precompute_top_level_const_bindings(state, program)
   progress = true
   old_qpref = state.current_qname_prefix
   old_fpref = state.current_file_prefix
+  old_alias_file = state.current_alias_file
 
   while progress and pass < max_passes
     progress = false
@@ -9767,6 +9824,8 @@ function _precompute_top_level_const_bindings(state, program)
       if typeof(raw_pref) == "string" then pref = raw_pref end if
       state.current_qname_prefix = pref
       state.current_file_prefix = pref
+      const_file = t.ast_filename(st)
+      if typeof(const_file) == "string" and const_file != "" then state.current_alias_file = const_file end if
 
       cv = exprmod.cg_expr_try_const_decl_value(state, st.expr)
       if cv.ok then
@@ -9778,6 +9837,7 @@ function _precompute_top_level_const_bindings(state, program)
 
   state.current_qname_prefix = old_qpref
   state.current_file_prefix = old_fpref
+  state.current_alias_file = old_alias_file
   return state
 end function
 
@@ -10048,6 +10108,7 @@ function _program_main_name(state)
     for i = 0 to len(state.user_functions) - 1
       it = state.user_functions[i]
       if typeof(it) == "array" and len(it) == 2 and it[0] == "main" then
+        if typeof(try(it[1]._ml_native_key)) == "string" then continue end if
         return "main"
       end if
     end for
@@ -10122,6 +10183,8 @@ end function
 /// Releases or resets clear program function state.
 /// @internal
 function _clear_program_function_state(state)
+  // Descriptor emission still needs callable ownership and canonical init IDs.
+  if state.native_module_mode or state.native_host_mode then return state end if
   state.user_functions = []
   state.nested_user_functions = []
   state.user_function_index = t.fastmap_new(16)
@@ -10138,6 +10201,9 @@ function _emit_program_via_objects(state, program)
   /// Current phase codegen keepalive used by this routine.
   /// @internal
   global _phase_codegen_keepalive
+  // Allocate persistent library state before program globals, matching the
+  // reference backend's canonical data-slot and relocation order.
+  if state.library_mode then state = library_boundary.prepare(state) end if
   prep = prepare_program_for_objects(state, program)
   if typeof(prep) != "array" or len(prep) < 3 then return state end if
 
@@ -10148,6 +10214,7 @@ function _emit_program_via_objects(state, program)
 
   state = emit_entry_object(state, module_init_recs, max_call_args_main, main_name)
   module_init_recs = []
+  if state.library_mode then state = library.emit_runtime_exports(state) end if
   state = _emit_program_functions_all(state)
   state = _clear_program_function_state(state)
   state = exprmod.emit_extern_stubs(state)
@@ -10432,6 +10499,31 @@ end function
 /// Creates build module init recs.
 /// @internal
 function _build_module_init_recs(state, program)
+  if (state.native_module_mode or state.native_host_mode) and typeof(program) == "array" then
+    // Hoisted constructors can append declarations from an earlier file.
+    // One canonical file must still have one initializer and one shared guard.
+    native_groups = t.fastmap_new(64)
+    native_group_order = []
+    for each native_stmt in program
+      native_file = _st_file(native_stmt)
+      if native_file == "" then native_file = "<module:entry>" end if
+      native_items = t.fastmap_get(native_groups, native_file, void)
+      if typeof(native_items) != "struct" then
+        native_group_order = native_group_order + [native_file]
+        native_items = t.arr_chunk_new(64)
+      end if
+      native_items = t.arr_chunk_push(native_items, native_stmt)
+      native_groups = t.fastmap_set(native_groups, native_file, native_items)
+    end for
+    native_program = t.arr_chunk_new(256)
+    for each native_file in native_group_order
+      native_items = t.arr_chunk_finish(t.fastmap_get(native_groups, native_file, void))
+      for each native_stmt in native_items
+        native_program = t.arr_chunk_push(native_program, native_stmt)
+      end for
+    end for
+    program = t.arr_chunk_finish(native_program)
+  end if
   module_init_recs_b = t.arr_chunk_new(64)
   cur_mod_file = ""
   cur_mod_items_b = t.arr_chunk_new(64)
@@ -10609,9 +10701,9 @@ function prepare_program_for_objects(state, program)
   callbacks_possible = state.target == "macos-arm64" and (_stmts_reference_builtin("nativeCallback", program) or _stmts_reference_builtin("nativeCallbackWithContext", program))
   if typeof(state.heap_config) != "array" then state.heap_config = [] end if
   state.heap_config = state.heap_config + [["darwin_callbacks", callbacks_possible]]
-  state.native_threads_possible = _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false) or callbacks_possible
-  stats_requested = _stmts_use_gc_stats(program)
-  frame_requested = _stmts_reference_builtin("gc_frame_step", program)
+  state.native_threads_possible = state.library_mode or state.native_host_mode or _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false) or callbacks_possible
+  stats_requested = state.native_host_mode or state.native_module_mode or _stmts_use_gc_stats(program)
+  frame_requested = state.native_host_mode or state.native_module_mode or _stmts_reference_builtin("gc_frame_step", program)
   if typeof(state.heap_config) != "array" then state.heap_config = [] end if
   stats_configured = false
   stats_at = 0
@@ -10783,7 +10875,14 @@ function prepare_program_for_objects(state, program)
 
   state.file_prefix_map = decl_file_prefixes
   state = exprmod.validate_modern_constructors(state, program)
-  state.dead_functions = opt.unused_functions(state)
+  // A library's entry file declares externally reachable functions. Their
+  // callers are outside this compilation unit, so closed-program DCE cannot
+  // discard them or their callable metadata.
+  if state.library_mode or state.native_host_mode or state.native_module_mode then
+    state.dead_functions = t.fastmap_new(16)
+  else
+    state.dead_functions = opt.unused_functions(state)
+  end if
   state.nested_user_functions = []
   state = _closure_analyze_program(state, program)
   if typeof(state.user_functions) == "array" and len(state.user_functions) > 0 then
@@ -10813,6 +10912,7 @@ function prepare_program_for_objects(state, program)
     end for
   end if
   state = _closure_assign_env_layout(state, state.nested_user_functions)
+  state = native_link.plan(state)
   state = _mem_probe(state, "closure_done")
   state.typename_struct_by_id = []
   state.typename_struct_by_qname = []
@@ -11044,6 +11144,12 @@ end function
 /// @param max_call_args_main Value supplied for `max_call_args_main`.
 /// @param main_name Value supplied for `main_name`.
 function emit_entry_object(state, module_init_recs, max_call_args_main, main_name)
+  library_mode = state.library_mode
+  previous_return_label = state.func_ret_label
+  if library_mode then
+    main_name = ""
+    state.func_ret_label = "__ml_library_init_return"
+  end if
   out_stack_args = max_call_args_main - 4
   if out_stack_args < 0 then out_stack_args = 0 end if
   out_reserve = out_stack_args * 8
@@ -11058,9 +11164,16 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
   root_rec_off = main_frame - 0x20
 
   state.asm = a.mark(state.asm, "__ml_entry")
+  if library_mode then
+    // Initialization is called by the native boundary. Preserve the same
+    // nonvolatile register set as ordinary generated functions.
+    for each saved_register in ["rbx", "rbp", "rsi", "rdi", "r12", "r13", "r14", "r15"]
+      state.asm = a.push_reg(state.asm, saved_register)
+    end for
+  end if
   state.asm = a.sub_rsp_imm32(state.asm, main_frame)
 
-  if state.is_windows_subsystem then
+  if state.is_windows_subsystem and not library_mode then
     state.asm = a.mov_rax_rip_qword(state.asm, "iat_FreeConsole")
     state.asm = a.call_rax(state.asm)
   end if
@@ -11070,7 +11183,7 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
   state.asm = a.call_rax(state.asm)
   state.asm = a.mov_r64_r64(state.asm, "rbx", "rax")
 
-  if state.is_windows_subsystem == false then
+  if state.is_windows_subsystem == false and not library_mode then
     state.asm = a.mov_rcx_imm32(state.asm, 65001)
     state.asm = a.mov_rax_rip_qword(state.asm, "iat_SetConsoleOutputCP")
     state.asm = a.call_rax(state.asm)
@@ -11078,10 +11191,18 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
 
   // Install the main managed-thread context before heap initialization;
   // GC temporary roots are per-thread and route through gs:[0x28].
+  if library_mode and state.native_module_mode then
+    state.asm = a.mov_rax_rip_qword(state.asm, "ml_native_attached_host")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "ne", "ml_native_entry_runtime_ready")
+  end if
   state = th.emit_sync_init(state)
   // Initialize the one process-wide managed heap and collector metadata.
   state = mem.emit_heap_init(state, 0)
   state.asm = a.call(state.asm, "fn_cpu_init")
+  if library_mode and state.native_module_mode then
+    state.asm = a.mark(state.asm, "ml_native_entry_runtime_ready")
+  end if
 
   // Top-level module initializers execute inline in this entry frame and use
   // its expression-temp arena. Publish that arena before any initializer can
@@ -11097,6 +11218,7 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
   state = _mem_probe(state, "static_globals_done")
 
   state = core.push_cold_block_scope(state)
+  state = native_link.emit_startup(state)
   if typeof(module_init_recs) == "array" and len(module_init_recs) > 0 then
     // .mlo is a spill representation of the canonical monolithic stream.
     // Keep module bodies inline in __ml_entry so partitioning cannot add call
@@ -11105,6 +11227,8 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
       mr = module_init_recs[mri]
       if typeof(mr) != "array" or len(mr) < 5 then continue end if
       mfile = _coerce_name(mr[0])
+      // Native declaration groups still own canonical module-init guards.
+      // Emit their empty initialization blocks just as the Python backend does.
       mstmts = mr[1]
       fn_lbl2 = _coerce_name(mr[2])
       flag_lbl2 = _coerce_name(mr[3])
@@ -11171,9 +11295,22 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
     state.asm = a.call_rax(state.asm)
   end if
 
-  state.asm = a.xor_ecx_ecx(state.asm)
-  state.asm = a.mov_rax_rip_qword(state.asm, "iat_ExitProcess")
-  state.asm = a.call_rax(state.asm)
+  if library_mode then
+    // Return the initializer's value/error to the native boundary. A loaded
+    // image must not call main or terminate the embedding process.
+    state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+    state.asm = a.mark(state.asm, "__ml_library_init_return")
+    state = mem.emit_gc_pop_root_frame(state, root_rec_off)
+    state.asm = a.add_rsp_imm32(state.asm, main_frame)
+    for each saved_register in ["r15", "r14", "r13", "r12", "rdi", "rsi", "rbp", "rbx"]
+      state.asm = a.pop_reg(state.asm, saved_register)
+    end for
+    state.asm = a.ret(state.asm)
+  else
+    state.asm = a.xor_ecx_ecx(state.asm)
+    state.asm = a.mov_rax_rip_qword(state.asm, "iat_ExitProcess")
+    state.asm = a.call_rax(state.asm)
+  end if
   state = core.emit_deferred_cold_blocks(state)
   if state.asm.debug_enabled then
     entry_debug_end = "__ml_entry_debug_end"
@@ -11181,6 +11318,7 @@ function emit_entry_object(state, module_init_recs, max_call_args_main, main_nam
     state.asm = a.add_debug_function(state.asm, "__ml_entry", entry_debug_end, "__ml_entry", state.filename, 1, "__ml_entry", -1)
   end if
   core.pop_cold_block_scope(state)
+  state.func_ret_label = previous_return_label
   return state
 end function
 
@@ -11521,6 +11659,9 @@ function emit_user_function(state, fn_node, analysis_scratch)
   qn = _coerce_name(fn_node.name)
   code_name = _fn_codegen_name(state, fn_node)
   if code_name == "" then return state end if
+  if typeof(try(fn_node._ml_native_key)) == "string" and fn_node._ml_native_key != "" then
+    return native_link.emit_function(state, fn_node, code_name)
+  end if
   // Still lower unused bodies for semantic diagnostics and deterministic
   // metadata/inline budgets; only their instruction fragment is discarded.
   retained_asm = void
@@ -11565,8 +11706,11 @@ function emit_user_function(state, fn_node, analysis_scratch)
   // whichever module initializer or object fragment happened to run before it.
   valueflow_saved_qpref = state.current_qname_prefix
   valueflow_saved_fpref = state.current_file_prefix
+  valueflow_saved_alias_file = state.current_alias_file
   state.current_qname_prefix = _qname_parent_prefix(qn)
-  state.current_file_prefix = _strpair_get(state.file_prefix_map, _st_file(fn_node))
+  valueflow_file = _st_file(fn_node)
+  state.current_file_prefix = _strpair_get(state.file_prefix_map, valueflow_file)
+  if typeof(valueflow_file) == "string" and valueflow_file != "" then state.current_alias_file = valueflow_file end if
   known_value_types_for_fn = _infer_known_value_types(state, fn_node, flow_inputs_for_fn, analysis_scratch)
   // Existing consumers retain the exact legacy facts. Stronger numeric
   // proofs live separately and are requested only by new lowering paths.
@@ -11575,6 +11719,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   state.scalar_structs = _scalar_candidates(state, fn_node)
   state.current_qname_prefix = valueflow_saved_qpref
   state.current_file_prefix = valueflow_saved_fpref
+  state.current_alias_file = valueflow_saved_alias_file
   promoted_result = _select_promoted_local_registers(state, fn_node, known_value_types_for_fn, flow_inputs_for_fn[9], analysis_scratch)
   state = promoted_result[0]
   promoted_local_regs = promoted_result[1]
@@ -11670,6 +11815,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   old_in = state.in_function
   old_pref = state.current_qname_prefix
   old_file_pref = state.current_file_prefix
+  old_alias_file = state.current_alias_file
   old_var_slots = state.var_slots
   old_ret = state.func_ret_label
   old_frame = state.func_frame_size
@@ -11727,6 +11873,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   // context used by body emission and the value-flow pass above.
   intflow_saved_qpref = state.current_qname_prefix
   intflow_saved_fpref = state.current_file_prefix
+  intflow_saved_alias_file = state.current_alias_file
   intflow_qpref = ""
   if s.contains(qn, ".") then
     intflow_parts = s.split(qn, ".")
@@ -11744,12 +11891,14 @@ function emit_user_function(state, fn_node, analysis_scratch)
   intflow_file = _st_file(fn_node)
   if typeof(intflow_file) == "string" and intflow_file != "" then
     state.current_file_prefix = _strpair_get(state.file_prefix_map, intflow_file)
+    state.current_alias_file = intflow_file
   else
     state.current_file_prefix = ""
   end if
   state.known_int_names = _infer_known_int_names(state, fn_node, flow_inputs_for_fn, analysis_scratch)
   state.current_qname_prefix = intflow_saved_qpref
   state.current_file_prefix = intflow_saved_fpref
+  state.current_alias_file = intflow_saved_alias_file
   state.known_value_types = known_value_types_for_fn
   state.known_numeric_value_types = known_numeric_types_for_fn
   state.loop_index_fast_stack = []
@@ -12081,6 +12230,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   fn_file = _st_file(fn_node)
   if typeof(fn_file) == "string" and fn_file != "" then
     state.current_file_prefix = _strpair_get(state.file_prefix_map, fn_file)
+    state.current_alias_file = fn_file
   else
     state.current_file_prefix = ""
   end if
@@ -12177,6 +12327,7 @@ function emit_user_function(state, fn_node, analysis_scratch)
   state.in_function = old_in
   state.current_qname_prefix = old_pref
   state.current_file_prefix = old_file_pref
+  state.current_alias_file = old_alias_file
   state.var_slots = old_var_slots
   state.func_ret_label = old_ret
   state.func_frame_size = old_frame
@@ -12358,6 +12509,10 @@ end function
 /// Reserve outgoing slots for signatures and calls hidden inside defaults.
 /// The declaration context is explicit: caller locals and a previous emission
 /// namespace must not affect frame planning before argument expansion.
+/// @param state Backend state containing callable signatures and lookup caches.
+/// @param ex Expression whose nested calls and default arguments are inspected.
+/// @param owner Declaring node or qualified name used to resolve default expressions.
+/// @param seen_defaults Optional shared visited-node map wrapper for recursive defaults.
 function max_calls_expr(state, ex, owner = void, seen_defaults = void)
   if t.ast_is_node(ex) == false then return 0 end if
   nk = _coerce_name(t.ast_kind(ex))
@@ -12369,6 +12524,7 @@ function max_calls_expr(state, ex, owner = void, seen_defaults = void)
     args = _analysis_call_args(ex)
     cal = _analysis_call_callee(ex)
     m = len(args)
+    if try(state.native_module_mode) == true then m = m + 1 end if
     declarations = []
     raw = _member_qname(cal)
     if raw != "" then
@@ -12474,6 +12630,7 @@ end function
 /// Lower max calls stmts statement behavior to native x64.
 /// @param state Value supplied for `state`.
 /// @param stmts Value supplied for `stmts`.
+/// @param owner Declaring node or qualified name passed to expression frame planning.
 function max_calls_stmts(state, stmts, owner = void)
   if typeof(stmts) != "array" or len(stmts) <= 0 then return 0 end if
   m = 0

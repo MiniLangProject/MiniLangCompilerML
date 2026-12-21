@@ -1038,6 +1038,12 @@ function main(args)
   if _test(compiler_path, repo_root, "packing_format", "tests\\packing_format.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
   if _test(compiler_path, repo_root, "stdlib_oop_services", "tests\\stdlib_oop_services.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
   if _test(compiler_path, repo_root, "native_packing_workload", "tests\\native_packing_workload.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+  if _test(compiler_path, repo_root, "bytes_64bit", "tests\\bytes_64bit.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+  if _test(compiler_path, repo_root, "process_spawn", "tests\\process_spawn.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+  if _test(compiler_path, repo_root, "net_ipv6", "tests\\net_ipv6.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+if _test(compiler_path, repo_root, "json_runtime", "tests\\json_runtime.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+if _test(compiler_path, repo_root, "crypto_stream", "tests\\crypto_stream.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+if _test(compiler_path, repo_root, "crypto_keys", "tests\\crypto_keys.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
 
   // Existing ns/import framework tests
   if _test(compiler_path, repo_root, "ns_basic", "tests\\ns_import_tests\\cases\\basic\\main.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
@@ -1067,6 +1073,9 @@ function main(args)
   if _test_adv(compiler_path, repo_root, "py_package_basic", "tests/ported_py/test_package_basic/main_pkg.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_package_dotted", "tests/ported_py/test_package_dotted/main_pkg_dotted.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_import_as_alias", "tests/ported_py/test_import_as_alias/main_import_as.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if
+  if _test_adv(compiler_path, repo_root, "py_import_alias_scopes", "tests/ported_py/test_import_alias_scopes/main_alias_scopes.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if
+  if _test_adv(compiler_path, repo_root, "py_import_alias_no_leak", "tests/ported_py/test_import_alias_no_leak/main_alias_leak.ml", "compile_fail", "", "") then pass = pass + 1 else fail = fail + 1 end if
+  if _test_adv(compiler_path, repo_root, "py_import_alias_duplicate", "tests/ported_py/test_import_alias_duplicate/main_alias_dup.ml", "compile_fail", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_import_mod_pkg_mismatch", "tests/ported_py/test_import_module_package_mismatch/main_import_mod.ml", "compile_fail", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_import_pkg_path_mismatch", "tests/ported_py/test_import_package_path_mismatch/main_import_path_pkg_mismatch.ml", "compile_fail", "", "") then pass = pass + 1 else fail = fail + 1 end if
   if _test_adv(compiler_path, repo_root, "py_import_alias_file_skips_pkg_path", "tests/ported_py/test_import_alias_file_skips_package_path_check/main_alias_file.ml", "run_ok", "", "") then pass = pass + 1 else fail = fail + 1 end if
