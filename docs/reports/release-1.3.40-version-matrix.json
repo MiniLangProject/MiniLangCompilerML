@@ -1,0 +1,107 @@
+{
+  "release": "1.3.40",
+  "date": "2026-12-22",
+  "baseline": "1.3.39",
+  "compilerVersionFlags": "MiniLang Compiler 1.3.40",
+  "compilerHosts": [
+    "windows-x64",
+    "linux-x64"
+  ],
+  "compilerPipelines": [
+    "python-direct",
+    "self-hosted-direct",
+    "self-hosted-object"
+  ],
+  "backendParity": {
+    "windows-x64": {
+      "identicalImageSets": 56,
+      "images": 336,
+      "nativeExecutions": 56,
+      "fixedFixtures": [
+        {
+          "fixture": "language_class",
+          "bytes": 105472,
+          "sha256": "27aa3f358b3dce9768704b565a8f84f82527e6e06f885fa5886d31f9561cf064",
+          "sourceSha256": "00e082c1eedd06ac9eab501ecb4c354494ce8db4e93ee4bde2b5e64439198e8a"
+        },
+        {
+          "fixture": "language_class_features",
+          "bytes": 100864,
+          "sha256": "f621de071a859259dde97b5e4871058e3c41c5c9b1ec3d98fa1dab4558ed4f81",
+          "sourceSha256": "95adca18ffc5b93ef31e6e3b127ca8880188606be258b5533fc7db28b2a4b6fc"
+        },
+        {
+          "fixture": "language_extensions",
+          "bytes": 607744,
+          "sha256": "182e41f413708413f8919d812504c0b01567fdecf06d35bf0062bef2ca8057da",
+          "sourceSha256": "b5e307d132ab8a6504118163c3495825bc2cbb541517a8165b91d071701ee715"
+        },
+        {
+          "fixture": "language_performance_features",
+          "bytes": 545280,
+          "sha256": "89f1ff33dede4ce3555666b7e29d3b274f4a24be78c6d08dbd77d26c8cc53c10",
+          "sourceSha256": "f4fda64dd8e5fd59d02e08bb8e53b8d571d81066de0f8c21f1a35dbf76b89cc6"
+        },
+        {
+          "fixture": "language_type_guard_object",
+          "bytes": 90112,
+          "sha256": "9994f04e5085a6cca1b6dd4d38c6bef63a94181f74c5cd730eb3bc03d153f9ab",
+          "sourceSha256": "9662746225a02ac01d490060f43fb03a1ec2838da01aa38130211e0003eb2a64"
+        }
+      ]
+    },
+    "linux-x64": {
+      "identicalImageSets": 56,
+      "images": 336,
+      "nativeExecutions": 56,
+      "fixedFixtures": [
+        {
+          "fixture": "language_class",
+          "bytes": 112832,
+          "sha256": "d632a85433529dc5db19ee8aaba33697693105a074c92b5c48ded3d65287efde",
+          "sourceSha256": "00e082c1eedd06ac9eab501ecb4c354494ce8db4e93ee4bde2b5e64439198e8a"
+        },
+        {
+          "fixture": "language_class_features",
+          "bytes": 108624,
+          "sha256": "ab6962b9faa261e3a4041b61b40caac239fc4d735bcca5d7250ccd18e05341df",
+          "sourceSha256": "95adca18ffc5b93ef31e6e3b127ca8880188606be258b5533fc7db28b2a4b6fc"
+        },
+        {
+          "fixture": "language_extensions",
+          "bytes": 1475904,
+          "sha256": "faa43733290c49608de7612f93ab56d61651ad35e93baa24546a207221bc7bdb",
+          "sourceSha256": "b5e307d132ab8a6504118163c3495825bc2cbb541517a8165b91d071701ee715"
+        },
+        {
+          "fixture": "language_performance_features",
+          "bytes": 1398032,
+          "sha256": "4942e57a439d90ac2131f16a82d7ec7c0c30072d232ccf3b5aa192d38b146b60",
+          "sourceSha256": "f4fda64dd8e5fd59d02e08bb8e53b8d571d81066de0f8c21f1a35dbf76b89cc6"
+        },
+        {
+          "fixture": "language_type_guard_object",
+          "bytes": 96272,
+          "sha256": "a0f668fa12af5d3615b03e095198b688276f5c126aa231b54e7b46c3167889e7",
+          "sourceSha256": "9662746225a02ac01d490060f43fb03a1ec2838da01aa38130211e0003eb2a64"
+        }
+      ]
+    }
+  },
+  "sourceLocationRegressions": [
+    "windows-x64 safe-source verified",
+    "windows-x64 safe-call-source verified",
+    "windows-x64 strict-yield verified",
+    "linux-x64 safe-source verified",
+    "linux-x64 safe-call-source verified",
+    "linux-x64 strict-yield verified"
+  ],
+  "nativePacking": {
+    "images": 15,
+    "allChecksPassed": true
+  },
+  "sharedStdlib": {
+    "files": 85,
+    "differ": 0
+  }
+}
