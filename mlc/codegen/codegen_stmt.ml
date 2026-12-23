@@ -5143,6 +5143,8 @@ function _scalar_candidates(state, fn_node)
     if count != 1 or shadowed then continue end if
     if local.boxed or local.kind != "local" then continue end if
     qname = exprmod._qualify_identifier(state, raw)
+    // Classes may run a constructor before the first field read.
+    if typeof(_named_array_get(state.class_ancestors, qname)) == "array" then continue end if
     binary_layout = exprmod._extern_struct_get(state, qname)
     if typeof(binary_layout) == "struct" and try(binary_layout.is_binary) == true then continue end if
     fields = exprmod._state_struct_fields_get(state, qname)
@@ -8960,7 +8962,7 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
         state.class_bases = _strpair_set(state.class_bases, sqn, _coerce_name(st.base))
         if try(st.is_abstract) == true then state.abstract_classes = state.abstract_classes + [sqn] end if
         if try(st.is_abstract) != true and typeof(try(st.constructor_min)) == "int" and st.constructor_min >= 0 then
-          state.class_constructor_arities = _named_array_set(state.class_constructor_arities, sqn, [st.constructor_min, st.constructor_max])
+          state.class_constructor_arities = _named_array_set(state.class_constructor_arities, sqn, [st.constructor_min, st.constructor_max, ml.constructor_signatures(st)])
         end if
         ancestors = try(st._class_ancestors)
         if typeof(ancestors) != "array" then ancestors = [] end if
@@ -12555,6 +12557,10 @@ function max_calls_expr(state, ex, owner = void, seen_defaults = void)
         if typeof(signature) == "struct" and typeof(try(signature.params)) == "array" then m = _max_calls_int(m, len(signature.params)) end if
         ctor = _named_array_get(state.class_constructor_arities, name)
         if typeof(ctor) == "array" and len(ctor) >= 2 then
+          for each method in ctor[2]
+            factory = "__ml_ctor$" + name + "$" + method.name
+            if typeof(_user_function_get_node(state, factory)) == "struct" then declarations = _arr_add_unique(declarations, factory) end if
+          end for
           ctor_name = "__ml_ctor$" + name + "$" + ctor[1]
           if typeof(_user_function_get_node(state, ctor_name)) == "struct" then declarations = _arr_add_unique(declarations, ctor_name) end if
         end if

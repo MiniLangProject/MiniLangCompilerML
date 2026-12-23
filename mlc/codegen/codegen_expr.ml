@@ -4057,7 +4057,7 @@ function _opt_project_temporary_struct(state, member)
   if t.ast_kind(callee) != "Var" then return void end if
   raw = _coerce_name(t.ast_name(callee))
   name = _qualify_identifier(state, raw)
-  if _method_map_get(_state_struct_methods_get(state, name), "init") != "" then return void end if
+  if typeof(_named_array_get(state.class_ancestors, name)) == "array" then return void end if
   binding = scope.cg_resolve_binding(state, raw)
   if typeof(binding) == "struct" and binding.kind != "global" then return void end if
   fields = _state_struct_fields_get(state, name)
@@ -7256,7 +7256,7 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
   has_named = false
   arg_names = try(expr.arg_names)
   raw_class_constructor = false
-  if typeof(arg_names) == "array" and len(arg_names) > 0 and arg_names[0] == "__ml_raw_ctor" then
+  if typeof(arg_names) == "array" and len(arg_names) > 0 and arg_names[0] == "__ml_raw_ctor$" then
     raw_class_constructor = true
     arg_names = array(nargs, void)
     expr.arg_names = arg_names
@@ -7269,6 +7269,35 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
   ctor_arity = _named_array_get(state.class_constructor_arities, callee)
   if typeof(ctor_arity) == "array" and raw_class_constructor == false then
     full_name = "__ml_ctor$" + callee + "$" + ctor_arity[1]
+    if len(ctor_arity[2]) > 0 then
+      owner = _coerce_name(state.current_qname_prefix)
+      if s.endsWith(owner, ".") then owner = s.substr(owner, 0, len(owner) - 1) end if
+      if s.endsWith(owner, ".__static__") then owner = s.substr(owner, 0, len(owner) - len(".__static__")) end if
+      access = 0
+      if owner == callee then
+        access = 2
+      else if _oop_arr_has(_named_array_get(state.class_ancestors, owner), callee) then
+        access = 1
+      end if
+      selected = ml.resolve_constructor(ctor_arity[2], expr, access)
+      if selected[1] != "" then
+        state.diagnostics = state.diagnostics + [selected[1] + " for " + callee]
+        state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+        return state
+      end if
+      if typeof(selected[0]) == "struct" then
+        full_name = "__ml_ctor$" + callee + "$" + selected[0].name
+      else
+        level = 0
+        for each method in ctor_arity[2]
+          required = ml.constructor_access(method)
+          if required <= access and required > level then level = required end if
+        end for
+        suffix = ""
+        if level > 0 then suffix = "access" + level + "$" end if
+        full_name = "__ml_ctor$" + callee + "$" + suffix + nargs
+      end if
+    end if
     full_fn = _user_function_get(state, full_name)
     if typeof(full_fn) != "struct" then
       state.diagnostics = state.diagnostics + ["Missing constructor for class '" + callee + "'"]
@@ -10853,7 +10882,9 @@ function _emit_direct_struct_constructor(state, scallee, sid, call_args, nargs, 
         else
         guarded_arg = call_args[fi]
         guarded = false
-        if typeof(field_contracts) == "array" and fi < len(field_contracts) then
+        if raw_class_constructor and t.ast_kind(guarded_arg) == "TypeGuard" and guarded_arg.binding_write == 4 then
+          guarded_arg = guarded_arg.expr
+        else if typeof(field_contracts) == "array" and fi < len(field_contracts) then
           contract = field_contracts[fi]
           if typeof(contract) == "array" and len(contract) >= 2 and typeof(contract[0]) == "string" then
             guarded_arg = ml.TypeGuard("TypeGuard", guarded_arg, contract[0], contract[1], t.ast_pos(call_args[fi]), t.ast_filename(call_args[fi]), 2)
