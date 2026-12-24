@@ -2188,11 +2188,7 @@ function _opt_emit_float_loop(state, node)
 
   for each rejoin in integer_rejoins[0]
     state.asm = a.mark(state.asm, rejoin[0])
-    // RAX still holds CVTTSD2SI's result. Reproduce tagged signed61 wrapping,
-    // including the unordered/equal NaN branch, without committing raw state.
-    state.asm = a.shl_r64_imm8(state.asm, "rax", 3)
-    state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
-    state.asm = a.sar_r64_imm8(state.asm, "rax", 3)
+    // RAX holds a representable exact integer from the range guard.
     state.asm = a.cvtsi2sd_xmm_r64(state.asm, "xmm0", "rax")
     state.asm = a.jmp(state.asm, rejoin[1])
   end for

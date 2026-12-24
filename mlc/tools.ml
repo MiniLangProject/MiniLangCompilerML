@@ -1103,117 +1103,21 @@ function enc_enum(enum_id, variant_id)
   return (payload << 3) | c.TAG_ENUM
 end function
 
-/// Reports whether a float value is NaN.
+/// Compiler-local carrier for native IEEE-754 rounding to binary32.
 /// @internal
-function inline _f32_is_nan(v)
-  return typeof(v) == "float" and v != v
-end function
+binary struct _Float32Constant
+  value as f32
+end struct
 
-/// Provide the inline compiler utility operation.
-/// @internal
-function inline _f32_is_inf(v)
-  if typeof(v) != "float" then return false end if
-  if v != v then return false end if
-  d = v - v
-  return d != d
-end function
-
-/// Provide the try enc float immediate compiler utility operation.
-/// @param x Value supplied for `x`.
+/// Encode an immediate only if binary32 represents the original float exactly.
+/// @param x Value supplied for the constant.
 function try_enc_float_immediate(x)
-  // Encode x as a tagged float32 immediate only when the value round-trips
-  // exactly. Otherwise the compiler should fall back to a boxed double.
-  v = x
-  if typeof(v) == "int" then
-    v = v + 0.0
-  end if
-  if typeof(v) != "float" then
-    return
-  end if
-
-  if _f32_is_nan(v) then
-    return
-  end if
-
-  sign = 0
-  ax = v
-  if ax < 0.0 then
-    sign = 1
-    ax = 0.0 - ax
-  else
-    if ax == 0.0 then
-      sx = "" + v
-      if typeof(sx) == "string" and len(sx) > 0 and sx[0] == "-" then
-        sign = 1
-      end if
-    end if
-  end if
-
-  if _f32_is_inf(v) then
-    return ((((sign << 31) | (0xFF << 23)) << 3) | c.TAG_FLOAT)
-  end if
-
-  if ax == 0.0 then
-    return ((((sign << 31)) << 3) | c.TAG_FLOAT)
-  end if
-
-  e = 0
-  y = ax
-  while y >= 2.0
-    y = y / 2.0
-    e = e + 1
-    if e > 127 then
-      return
-    end if
-  end while
-  while y < 1.0
-    y = y * 2.0
-    e = e - 1
-  end while
-
-  if e >= -126 then
-    frac = y - 1.0
-    mant = 0
-    bit = 1 << 22
-    i = 0
-    while i < 23
-      frac = frac * 2.0
-      if frac >= 1.0 then
-        mant = mant | bit
-        frac = frac - 1.0
-      end if
-      bit = bit >> 1
-      i = i + 1
-    end while
-    if frac != 0.0 then return end if
-
-    exp_field = e + 127
-    if exp_field <= 0 or exp_field >= 255 then return end if
-    return ((((sign << 31) | (exp_field << 23) | mant) << 3) | c.TAG_FLOAT)
-  end if
-
-  scaled = ax
-  i = 0
-  while i < 149
-    scaled = scaled * 2.0
-    i = i + 1
-  end while
-
-  mant = 0
-  bit = 1 << 22
-  p = 4194304.0
-  i = 0
-  while i < 23
-    if scaled >= p then
-      mant = mant | bit
-      scaled = scaled - p
-    end if
-    bit = bit >> 1
-    p = p / 2.0
-    i = i + 1
-  end while
-  if scaled != 0.0 then return end if
-  return ((((sign << 31) | mant) << 3) | c.TAG_FLOAT)
+  if typeof(x) == "int" then x = toFloat(x) end if
+  if typeof(x) != "float" or x != x then return end if
+  carrier = _Float32Constant(x)
+  rounded = carrier.value
+  if rounded != x then return end if
+  return nativeRawValue(rounded)
 end function
 
 /// Provide the arr fill compiler utility operation.

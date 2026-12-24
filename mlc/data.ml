@@ -783,85 +783,20 @@ function rdata_add_abs64_patch(rb, offset, target)
   return rb
 end function
 
-/// Build or query float to f64le in native data sections.
+/// Compiler-local carrier for the native binary64 payload.
+/// @internal
+binary struct _Float64Constant
+  value as f64
+end struct
+
+/// Copy the IEEE-754 payload without arithmetic normalization.
 /// @internal
 function _float_to_f64le(value)
-  v = value
-  if typeof(v) == "int" then
-    v = v + 0.0
-  end if
-  if typeof(v) != "float" then
-    return bytes(8, 0)
-  end if
-
-  // NaN -> qNaN bit pattern 0x7FF8000000000000
-  if v != v then
-    bnan = bytes(8, 0)
-    bnan[6] = 0xF8
-    bnan[7] = 0x7F
-    return bnan
-  end if
-
-  sign = 0
-  x = v
-  if x < 0.0 then
-    sign = 1
-    x = 0.0 - x
-  end if
-
-  if x == 0.0 then
-    bz = bytes(8, 0)
-    if sign == 1 then bz[7] = 0x80 end if
-    return bz
-  end if
-
-  exp = 0
-  y = x
-  while y >= 2.0 and exp < 2048
-    y = y / 2.0
-    exp = exp + 1
-  end while
-  while y < 1.0 and exp > -2048
-    y = y * 2.0
-    exp = exp - 1
-  end while
-
-  exp_field = exp + 1023
-  mant = 0
-  if exp_field <= 0 then
-    // subnormal underflow fallback
-    exp_field = 0
-    mant = 0
-  else
-    if exp_field >= 0x7FF then
-      exp_field = 0x7FF
-      mant = 0
-    else
-      frac = y - 1.0
-      bit = 1 << 51
-      i = 0
-      while i < 52
-        frac = frac * 2.0
-        if frac >= 1.0 then
-          mant = mant | bit
-          frac = frac - 1.0
-        end if
-        bit = bit >> 1
-        i = i + 1
-      end while
-    end if
-  end if
-
-  b = bytes(8, 0)
-  b[0] = mant & 0xFF
-  b[1] =(mant >> 8) & 0xFF
-  b[2] =(mant >> 16) & 0xFF
-  b[3] =(mant >> 24) & 0xFF
-  b[4] =(mant >> 32) & 0xFF
-  b[5] =(mant >> 40) & 0xFF
-  b[6] =((mant >> 48) & 0x0F) |((exp_field & 0x0F) << 4)
-  b[7] =((exp_field >> 4) & 0x7F) |(sign << 7)
-  return b
+  if typeof(value) != "float" then return bytes(8, 0) end if
+  carrier = _Float64Constant(value)
+  result = bytes(8, 0)
+  t._copy_native_bytes(nativeBytesPtr(result), nativeBinaryPtr(carrier), 8)
+  return result
 end function
 
 /// Build or query rdata add obj string in native data sections.

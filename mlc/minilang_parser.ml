@@ -1538,6 +1538,16 @@ function _tokenize_surface(code, modern)
           i = i + 1
         end while
       end if
+      if i < n and (code[i] == "e" or code[i] == "E") then
+        exponent = i
+        i = i + 1
+        if i < n and (code[i] == "+" or code[i] == "-") then i = i + 1 end if
+        if i >= n or not _isDigit(code[i]) then return ParseError("Invalid numeric exponent", exponent, "") end if
+        while i < n and _isDigit(code[i])
+          i = i + 1
+        end while
+        if i < n and (code[i] == "e" or code[i] == "E") then return ParseError("Invalid numeric exponent", i, "") end if
+      end if
       app = _token_push(token_chunks, token_tail, TK_NUMBER, _substr(code, start, i - start), start)
       token_chunks = app[0]
       token_tail = app[1]
@@ -2456,7 +2466,7 @@ function _parse_primary()
     sp = _tok_pos(tok)
     value = _tok_value(tok)
     _advance()
-    if _match_number_has_dot(value) then
+    if _is_float_literal(value) then
       return t.ast_leaf_new("Num", _parse_float_literal(value), sp, _filename)
     end if
     return t.ast_leaf_new("Num", _parse_int_literal(value), sp, _filename)
@@ -2792,10 +2802,12 @@ end function
 
 /// Parse or represent match number has dot in the MiniLang front end.
 /// @internal
-function _match_number_has_dot(text)
+function _is_float_literal(text)
   if len(text) <= 0 then return false end if
+  prefix = _substr(text, 0, 2)
+  if prefix == "0x" or prefix == "0X" or prefix == "0b" or prefix == "0B" then return false end if
   for i = 0 to len(text) - 1
-    if text[i] == "." then return true end if
+    if text[i] == "." or text[i] == "e" or text[i] == "E" then return true end if
   end for
   return false
 end function
@@ -3446,7 +3458,7 @@ function _attribute_literal()
   number = tok
   if negative then number = _advance() end if
   raw = _tok_value(number)
-  if _tok_kind_id(number) != TK_NUMBER or _match_number_has_dot(raw) then
+  if _tok_kind_id(number) != TK_NUMBER or _is_float_literal(raw) then
     _set_error("Function attribute arguments must be string, integer or boolean literals", _tok_pos(tok))
     return
   end if
@@ -3812,7 +3824,7 @@ function _parse_stmt_break(start_pos, t)
   /// @internal
   global _func_depth, _ns_depth, _seen_package, _seen_nonpackage_toplevel_stmt, _i
   _advance()
-  if _tok_kind_id(_peek()) == TK_NUMBER and not _match_number_has_dot(_tok_value(_peek())) then
+  if _tok_kind_id(_peek()) == TK_NUMBER and not _is_float_literal(_tok_value(_peek())) then
     nraw = _tok_value(_advance())
     n = _parse_int_literal(nraw)
     if typeof(n) != "int" then n = 1 end if
@@ -5108,7 +5120,7 @@ function _compile_predefined_values()
     CompileValue("TARGET_ABI", _compile_target_abi),
     CompileValue("TARGET_FORMAT", _compile_target_format),
     CompileValue("POINTER_SIZE", 8),
-    CompileValue("MINILANG_VERSION", "1.3.42")
+    CompileValue("MINILANG_VERSION", "1.3.43")
   ]
 end function
 

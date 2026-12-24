@@ -29,6 +29,7 @@ import mlc.shared_runtime as shared_runtime
 import mlc.codegen.codegen_scope as scope
 import mlc.codegen.codegen_opt as opt
 import mlc.codegen.codegen_core as core
+import mlc.codegen.codegen_runtime as rt
 import mlc.codegen.codegen_memory as mem
 import mlc.codegen.codegen_threads as th
 
@@ -5325,7 +5326,9 @@ function _emit_float_tree_normalize(state, l_slow)
   state.asm = a.cvtsi2sd_xmm_r64(state.asm, "xmm1", "rax")
   state.asm = a.ucomisd_xmm_xmm(state.asm, "xmm0", "xmm1")
   state.asm = a.jcc(state.asm, "p", l_float)
-  state.asm = a.jcc(state.asm, "e", l_slow)
+  state.asm = a.jcc(state.asm, "ne", l_float)
+  state = rt._emit_float_integer_range_guard(state, l_float)
+  state.asm = a.jmp(state.asm, l_slow)
   state.asm = a.mark(state.asm, l_float)
   // Retain both f32 conversions and their floating-point status effects.
   // The final comparison only produced dead EFLAGS. The first comparison

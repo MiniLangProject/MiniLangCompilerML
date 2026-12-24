@@ -95,6 +95,20 @@ function _normalize_frontend_errors(errors, fallback_path)
   return t.arr_chunked_finish(chunks, tail)
 end function
 
+/// Distinguish a decimal exponent sign from subtraction after an identifier.
+/// @internal
+function _is_exponent_sign(raw, pos)
+  if pos < 2 then return false end if
+  preceding = raw[pos - 1]
+  if preceding != 101 and preceding != 69 then return false end if
+  j = pos - 2
+  if not _is_digit_byte(raw[j]) then return false end if
+  while j >= 0 and (_is_digit_byte(raw[j]) or raw[j] == 46)
+    j = j - 1
+  end while
+  return j < 0 or (not _is_alnum_byte(raw[j]) and raw[j] != 95)
+end function
+
 /// Normalize comments/newlines while preserving source offsets for diagnostics. Operate on one capacity-backed UTF-8 byte buffer: the previous character- string builder allocated one managed string and one array slot per source byte, which dominated frontend memory on large self-hosted compilations.
 /// @param src Value supplied for `src`.
 function normalize_code_for_tokenizer(src)
@@ -189,7 +203,7 @@ function normalize_code_for_tokenizer(src)
       continue
     end if
 
-    if c == 45 and i + 1 < n and _is_digit_byte(raw[i + 1]) then
+    if c == 45 and i + 1 < n and _is_digit_byte(raw[i + 1]) and not _is_exponent_sign(raw, i) then
       p = last_nonspace
       if _is_alnum_byte(p) or p == 95 or p == 41 or p == 93 then
         output_buf[out_pos] = 32

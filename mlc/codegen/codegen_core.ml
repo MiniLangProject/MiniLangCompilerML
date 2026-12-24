@@ -1683,6 +1683,7 @@ function emit_normalize_xmm0_to_value(state)
   state.asm = a.jcc(state.asm, "e", l_int)
   state.asm = a.jmp(state.asm, l_try_immf)
   state.asm = a.mark(state.asm, l_int)
+  state = rt._emit_float_integer_range_guard(state, l_try_immf)
   state.asm = a.shl_r64_imm8(state.asm, "rax", 3)
   state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
   state.asm = a.jmp(state.asm, l_end)
@@ -1703,8 +1704,7 @@ function emit_normalize_xmm0_to_value(state)
 end function
 
 /// Keep normalize(XMM0) unboxed for an immediate numeric consumer.
-/// Exact integer results still retag/wrap to signed 61 bits before conversion
-/// back to double. Preserve the ordered-integer branch and f32 probe;
+/// Convert representable exact integers back to double and retain the f32 probe.
 /// the caller must not keep raw XMM0 across a call or a safepoint.
 /// @param state Current code-generation state and x64 assembler stream.
 function emit_normalize_xmm0_for_double_consumer(state)
@@ -1719,9 +1719,7 @@ function emit_normalize_xmm0_for_double_consumer(state)
   state.asm = a.jcc(state.asm, "e", l_int)
   state.asm = a.jmp(state.asm, l_float)
   state.asm = a.mark(state.asm, l_int)
-  state.asm = a.shl_rax_imm8(state.asm, 3)
-  state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
-  state.asm = a.sar_r64_imm8(state.asm, "rax", 3)
+  state = rt._emit_float_integer_range_guard(state, l_float)
   state.asm = a.cvtsi2sd_xmm_r64(state.asm, "xmm0", "rax")
   state.asm = a.jmp(state.asm, l_done)
   state.asm = a.mark(state.asm, l_float)
