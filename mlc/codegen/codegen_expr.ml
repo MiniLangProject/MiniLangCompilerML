@@ -918,7 +918,7 @@ function _emit_native_call(state, args, pos)
     abi = ty
     if ty == "size_t" then abi = "u64" end if
     if ty == "u32" then abi = "i64" end if
-    state = _emit_extern_arg_to_native(state, abi, invalid, pos, "")
+    state = _emit_extern_arg_to_native(state, abi, invalid, pos, 0, 0)
     if ty != "bytes" and ty != "cstr" then state = _emit_native_scalar_check(state, ty, invalid) end if
     state.asm = a.shl_rax_imm8(state.asm, 3)
     state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
@@ -12682,11 +12682,10 @@ end function
 
 /// Lower emit extern arg to native expression behavior to native x64.
 /// @internal
-function _emit_extern_arg_to_native(state, abi_ty, fail_label, pos, wbuf_label)
+function _emit_extern_arg_to_native(state, abi_ty, fail_label, pos, source_off, buffer_off)
   raw_ty = s.trim(_abi_ty_to_str(abi_ty))
   ty = s.toLowerAscii(raw_ty)
   if typeof(_extern_struct_get(state, raw_ty)) == "struct" then ty = "ptr" end if
-  if typeof(wbuf_label) != "string" or wbuf_label == "" then wbuf_label = "widebuf" end if
 
   state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
   state.asm = a.and_r64_imm(state.asm, "r10", 7)
@@ -12807,16 +12806,36 @@ function _emit_extern_arg_to_native(state, abi_ty, fail_label, pos, wbuf_label)
     state.asm = a.mov_r32_membase_disp(state.asm, "edx", "rax", 0)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRING)
     state.asm = a.jcc(state.asm, "ne", fail_label)
+    // UTF-16 needs at most one unit per UTF-8 byte, plus the NUL.
+    // Leave space for the managed bytes header in the 32-bit size.
+    state.asm = a.mov_r32_membase_disp(state.asm, "ecx", "rax", 4)
+    state.asm = a.cmp_r32_imm(state.asm, "ecx", 0x7FFFFFFA)
+    state.asm = a.jcc(state.asm, "a", fail_label)
+    state.asm = a.inc_r32(state.asm, "ecx")
+    state.asm = a.shl_r64_imm8(state.asm, "rcx", 1)
+    state.asm = a.xor_r32_r32(state.asm, "edx", "edx")
+    state.asm = a.call(state.asm, "fn_bytes_alloc")
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", buffer_off, "rax")
+
+    // The input and destination remain rooted through the native call.
+    state.asm = a.lea_r64_membase_disp(state.asm, "r10", "rax", 8)
+    state.asm = a.mov_r32_membase_disp(state.asm, "r11d", "rax", 4)
+    state.asm = a.shr_r64_imm8(state.asm, "r11", 1)
     state.asm = a.mov_rcx_imm32(state.asm, 65001)
     state.asm = a.xor_r32_r32(state.asm, "edx", "edx")
-    state.asm = a.lea_r64_membase_disp(state.asm, "r8", "rax", 8)
+    state.asm = a.mov_r64_membase_disp(state.asm, "r8", "rsp", source_off)
+    state.asm = a.add_r64_imm(state.asm, "r8", 8)
     state.asm = a.mov_r32_imm32(state.asm, "r9d", 0xFFFFFFFF)
-    state.asm = a.lea_r11_rip(state.asm, wbuf_label)
-    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x20, "r11")
-    state.asm = a.mov_membase_disp_imm32(state.asm, "rsp", 0x28, c.WIDEBUF_SIZE / 2, true)
+    // Reserve shadow space and both stack arguments independently.
+    state.asm = a.sub_rsp_imm8(state.asm, 0x30)
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x20, "r10")
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 0x28, "r11")
     state.asm = a.call_rip_qword(state.asm, "iat_MultiByteToWideChar")
-    state.asm = a.lea_rax_rip(state.asm, wbuf_label)
-    state.asm = a.jmp(state.asm, l_ok_ws)
+    state.asm = a.add_rsp_imm8(state.asm, 0x30)
+    state.asm = a.test_r32_r32(state.asm, "eax", "eax")
+    state.asm = a.jcc(state.asm, "e", fail_label)
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", buffer_off)
+    state.asm = a.add_rax_imm8(state.asm, 8)
 
     state.asm = a.mark(state.asm, l_ok_ws)
     return state
@@ -13103,6 +13122,14 @@ function _emit_extern_out_from_stack(state, abi_ty, stack_off, pos)
   return _emit_extern_ret_from_native(state, ty, "", pos)
 end function
 
+/// Whether an input parameter needs a converted UTF-16 buffer.
+/// @internal
+function _abi_param_is_wide(param)
+  if typeof(param) == "struct" and typeof(try(param.is_out)) == "bool" and param.is_out then return false end if
+  name = s.toLowerAscii(s.trim(_abi_ty_to_str(param)))
+  return name == "wstr" or name == "wstring"
+end function
+
 /// Marshal one MiniLang call frame to the declared native ABI. Managed roots remain published across the call and out-values are normalized on return.
 /// @internal
 function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
@@ -13157,17 +13184,24 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
   l_fail = "L_extern_fail_" + _next_lid(state)
   l_cleanup = "L_extern_cleanup_" + _next_lid(state)
   l_done = "L_extern_done_" + _next_lid(state)
-  wpool = ["widebuf", "widebuf1", "widebuf2", "widebuf3"]
-  root_base = 0
-  root_alloc = false
+  wide_count = 0
   if nargs > 0 then
-    root_base = core.alloc_expr_temps(state, nargs * 8)
-    if typeof(root_base) == "int" and root_base > 0 then
-      root_alloc = true
-    else
-      root_base = 0
-    end if
+    for wi = 0 to nargs - 1
+      if _abi_param_is_wide(ps[wi]) then wide_count = wide_count + 1 end if
+    end for
   end if
+  // Root the arguments and UTF-16 allocations. Wide calls also reserve
+  // private native slots so nested argument evaluation cannot reuse them.
+  local_size = (nargs + wide_count) * 8
+  if wide_count > 0 then local_size = local_size + native_nargs * 8 end if
+  root_base = 0
+  if local_size > 0 then
+    root_base = core.alloc_expr_temps(state, local_size)
+    if typeof(root_base) != "int" or root_base <= 0 then return state end if
+  end if
+  wide_off = root_base + nargs * 8
+  native_base = state.call_temp_base
+  if wide_count > 0 then native_base = wide_off + wide_count * 8 end if
 
   out_offsets = array(native_nargs, 0)
   out_bytes = 0
@@ -13198,121 +13232,6 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
     end for
   end if
 
-  i = 0
-  while i < nargs
-    if i < 0 or i >= len(args) then break end if
-    state = cg_emit_expr(state, args[i])
-    aty = ""
-    if i < 0 or i >= len(ps) then
-      state.diagnostics = state.diagnostics + ["Extern signature mismatch while emitting call: " + qn]
-      state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
-      return state
-    end if
-    pp = ps[i]
-    param_is_out = typeof(pp) == "struct" and typeof(try(pp.is_out)) == "bool" and pp.is_out
-    if typeof(pp) == "struct" then
-      aty = _coerce_name(pp.ty)
-      if aty == "" then aty = _coerce_name(pp.type) end if
-      if aty == "" then aty = _coerce_name(pp.abi_ty) end if
-    else
-      aty = _coerce_name(pp)
-    end if
-    wbuf = ""
-    aty_l = s.toLowerAscii(s.trim(aty))
-    if root_base > 0 then
-      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", root_base + i * 8, "rax")
-    end if
-    if aty_l == "wstr" or aty_l == "wstring" then
-      wbuf = wpool[i % len(wpool)]
-    end if
-    if param_is_out then
-      // Explicit out arguments are tagged native addresses; omitted calls
-      // synthesize the same representation below.
-      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", state.call_temp_base + i * 8, "rax")
-    else if _abi_param_is_double(pp) then
-      state = core.emit_to_double_xmm(state, 0, l_fail)
-      state.asm = a.movsd_membase_disp_xmm(state.asm, "rsp", state.call_temp_base + i * 8, "xmm0")
-    else
-      state = _emit_extern_arg_to_native(state, pp, l_fail, pos, wbuf)
-      state.asm = a.shl_rax_imm8(state.asm, 3)
-      state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
-      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", state.call_temp_base + i * 8, "rax")
-    end if
-    i = i + 1
-  end while
-
-  if omitted > 0 then
-    for opi = nargs to native_nargs - 1
-      state.asm = a.lea_r64_membase_disp(state.asm, "rax", "rsp", out_base + out_offsets[opi])
-      state.asm = a.shl_rax_imm8(state.asm, 3)
-      state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
-      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", state.call_temp_base + opi * 8, "rax")
-    end for
-  end if
-
-  // Native code may block indefinitely. Publish a stable stack-root chain
-  // before entering it so stop-the-world GC need not wait for the OS call.
-  if threaded_native then
-    state = mem.emit_gc_release_handoffs(state)
-    state.asm = a.call(state.asm, "fn_gc_native_enter")
-  end if
-
-  if native_nargs >= 1 then
-    aty0 = _coerce_name(ps[0])
-    if typeof(ps[0]) == "struct" then
-      aty0 = _coerce_name(ps[0].ty)
-      if aty0 == "" then aty0 = _coerce_name(ps[0].type) end if
-      if aty0 == "" then aty0 = _coerce_name(ps[0].abi_ty) end if
-    end if
-    if _abi_param_is_double(ps[0]) then
-      state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm0", "rsp", state.call_temp_base + 0 * 8)
-    else
-      state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", state.call_temp_base + 0 * 8)
-      state.asm = a.sar_r64_imm8(state.asm, "rcx", 3)
-    end if
-  end if
-  if native_nargs >= 2 then
-    aty1 = _coerce_name(ps[1])
-    if typeof(ps[1]) == "struct" then
-      aty1 = _coerce_name(ps[1].ty)
-      if aty1 == "" then aty1 = _coerce_name(ps[1].type) end if
-      if aty1 == "" then aty1 = _coerce_name(ps[1].abi_ty) end if
-    end if
-    if _abi_param_is_double(ps[1]) then
-      state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm1", "rsp", state.call_temp_base + 1 * 8)
-    else
-      state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", state.call_temp_base + 1 * 8)
-      state.asm = a.sar_r64_imm8(state.asm, "rdx", 3)
-    end if
-  end if
-  if native_nargs >= 3 then
-    aty2 = _coerce_name(ps[2])
-    if typeof(ps[2]) == "struct" then
-      aty2 = _coerce_name(ps[2].ty)
-      if aty2 == "" then aty2 = _coerce_name(ps[2].type) end if
-      if aty2 == "" then aty2 = _coerce_name(ps[2].abi_ty) end if
-    end if
-    if _abi_param_is_double(ps[2]) then
-      state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm2", "rsp", state.call_temp_base + 2 * 8)
-    else
-      state.asm = a.mov_r64_membase_disp(state.asm, "r8", "rsp", state.call_temp_base + 2 * 8)
-      state.asm = a.sar_r64_imm8(state.asm, "r8", 3)
-    end if
-  end if
-  if native_nargs >= 4 then
-    aty3 = _coerce_name(ps[3])
-    if typeof(ps[3]) == "struct" then
-      aty3 = _coerce_name(ps[3].ty)
-      if aty3 == "" then aty3 = _coerce_name(ps[3].type) end if
-      if aty3 == "" then aty3 = _coerce_name(ps[3].abi_ty) end if
-    end if
-    if _abi_param_is_double(ps[3]) then
-      state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm3", "rsp", state.call_temp_base + 3 * 8)
-    else
-      state.asm = a.mov_r64_membase_disp(state.asm, "r9", "rsp", state.call_temp_base + 3 * 8)
-      state.asm = a.sar_r64_imm8(state.asm, "r9", 3)
-    end if
-  end if
   ext_stack_save_off = 0
   ext_stack_save_count = 0
   ext_stack_save_alloc = false
@@ -13332,10 +13251,117 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
       ext_stack_save_count = 0
     end if
   end if
+
+  i = 0
+  while i < nargs
+    if i < 0 or i >= len(args) then break end if
+    state = cg_emit_expr(state, args[i])
+    if i < 0 or i >= len(ps) then
+      state.diagnostics = state.diagnostics + ["Extern signature mismatch while emitting call: " + qn]
+      state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
+      return state
+    end if
+    pp = ps[i]
+    param_is_out = typeof(pp) == "struct" and typeof(try(pp.is_out)) == "bool" and pp.is_out
+    source_off = root_base + i * 8
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", source_off, "rax")
+    buffer_off = 0
+    if _abi_param_is_wide(pp) then
+      buffer_off = wide_off
+      wide_off = wide_off + 8
+    end if
+    if param_is_out then
+      // Explicit out arguments are tagged native addresses; omitted calls
+      // synthesize the same representation below.
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", native_base + i * 8, "rax")
+    else if _abi_param_is_double(pp) then
+      state = core.emit_to_double_xmm(state, 0, l_fail)
+      state.asm = a.movsd_membase_disp_xmm(state.asm, "rsp", native_base + i * 8, "xmm0")
+    else
+      state = _emit_extern_arg_to_native(state, pp, l_fail, pos, source_off, buffer_off)
+      state.asm = a.shl_rax_imm8(state.asm, 3)
+      state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", native_base + i * 8, "rax")
+    end if
+    i = i + 1
+  end while
+
+  if omitted > 0 then
+    for opi = nargs to native_nargs - 1
+      state.asm = a.lea_r64_membase_disp(state.asm, "rax", "rsp", out_base + out_offsets[opi])
+      state.asm = a.shl_rax_imm8(state.asm, 3)
+      state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", native_base + opi * 8, "rax")
+    end for
+  end if
+
+  // Native code may block indefinitely. Publish a stable stack-root chain
+  // before entering it so stop-the-world GC need not wait for the OS call.
+  if threaded_native then
+    state = mem.emit_gc_release_handoffs(state)
+    state.asm = a.call(state.asm, "fn_gc_native_enter")
+  end if
+
+  if native_nargs >= 1 then
+    aty0 = _coerce_name(ps[0])
+    if typeof(ps[0]) == "struct" then
+      aty0 = _coerce_name(ps[0].ty)
+      if aty0 == "" then aty0 = _coerce_name(ps[0].type) end if
+      if aty0 == "" then aty0 = _coerce_name(ps[0].abi_ty) end if
+    end if
+    if _abi_param_is_double(ps[0]) then
+      state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm0", "rsp", native_base + 0 * 8)
+    else
+      state.asm = a.mov_r64_membase_disp(state.asm, "rcx", "rsp", native_base + 0 * 8)
+      state.asm = a.sar_r64_imm8(state.asm, "rcx", 3)
+    end if
+  end if
+  if native_nargs >= 2 then
+    aty1 = _coerce_name(ps[1])
+    if typeof(ps[1]) == "struct" then
+      aty1 = _coerce_name(ps[1].ty)
+      if aty1 == "" then aty1 = _coerce_name(ps[1].type) end if
+      if aty1 == "" then aty1 = _coerce_name(ps[1].abi_ty) end if
+    end if
+    if _abi_param_is_double(ps[1]) then
+      state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm1", "rsp", native_base + 1 * 8)
+    else
+      state.asm = a.mov_r64_membase_disp(state.asm, "rdx", "rsp", native_base + 1 * 8)
+      state.asm = a.sar_r64_imm8(state.asm, "rdx", 3)
+    end if
+  end if
+  if native_nargs >= 3 then
+    aty2 = _coerce_name(ps[2])
+    if typeof(ps[2]) == "struct" then
+      aty2 = _coerce_name(ps[2].ty)
+      if aty2 == "" then aty2 = _coerce_name(ps[2].type) end if
+      if aty2 == "" then aty2 = _coerce_name(ps[2].abi_ty) end if
+    end if
+    if _abi_param_is_double(ps[2]) then
+      state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm2", "rsp", native_base + 2 * 8)
+    else
+      state.asm = a.mov_r64_membase_disp(state.asm, "r8", "rsp", native_base + 2 * 8)
+      state.asm = a.sar_r64_imm8(state.asm, "r8", 3)
+    end if
+  end if
+  if native_nargs >= 4 then
+    aty3 = _coerce_name(ps[3])
+    if typeof(ps[3]) == "struct" then
+      aty3 = _coerce_name(ps[3].ty)
+      if aty3 == "" then aty3 = _coerce_name(ps[3].type) end if
+      if aty3 == "" then aty3 = _coerce_name(ps[3].abi_ty) end if
+    end if
+    if _abi_param_is_double(ps[3]) then
+      state.asm = a.movsd_xmm_membase_disp(state.asm, "xmm3", "rsp", native_base + 3 * 8)
+    else
+      state.asm = a.mov_r64_membase_disp(state.asm, "r9", "rsp", native_base + 3 * 8)
+      state.asm = a.sar_r64_imm8(state.asm, "r9", 3)
+    end if
+  end if
   if native_nargs > 4 then
     si = 4
     while si < native_nargs
-      state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", state.call_temp_base + si * 8)
+      state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", native_base + si * 8)
       sty = _coerce_name(ps[si])
       if typeof(ps[si]) == "struct" then
         sty = _coerce_name(ps[si].ty)
@@ -13414,8 +13440,8 @@ function _emit_extern_call(state, call_node, args, out_kind, out_name, pos)
   if out_alloc then
     state = core.release_expr_temps(state, out_bytes)
   end if
-  if root_alloc then
-    state = core.release_expr_temps(state, nargs * 8)
+  if local_size > 0 then
+    state = core.release_expr_temps(state, local_size)
   end if
   state.asm = a.mark(state.asm, l_done)
   return state
@@ -14105,8 +14131,6 @@ function emit_extern_stubs(state)
   xs = state.extern_sigs
   if typeof(xs) != "array" or len(xs) <= 0 then return state end if
 
-  wpool = ["widebuf", "widebuf1", "widebuf2", "widebuf3"]
-
   for xi = 0 to len(xs) - 1
     sig = xs[xi]
     if typeof(sig) != "struct" then continue end if
@@ -14154,9 +14178,18 @@ function emit_extern_stubs(state)
     l_fail = "lbl_extern_stub_fail_" + lid
     l_done = "lbl_extern_stub_done_" + lid
 
+    wide_count = 0
+    if nargs > 0 then
+      for wi = 0 to nargs - 1
+        if _abi_param_is_wide(params[wi]) then wide_count = wide_count + 1 end if
+      end for
+    end if
     tag_off = t.align_up(0x40 + out_args * 8, 16)
-    native_off = tag_off + nargs * 8
-    required = native_off + nargs * 8
+    wide_off = tag_off + nargs * 8
+    native_off = wide_off + wide_count * 8
+    root_rec_off = native_off + nargs * 8
+    required = root_rec_off
+    if wide_count > 0 then required = required + 24 end if
     if required < 0x40 then required = 0x40 end if
     min_req = 0x20 + out_args * 8 + 0x20
     if required < min_req then required = min_req end if
@@ -14182,9 +14215,14 @@ function emit_extern_stubs(state)
       end for
     end if
 
+    if wide_count > 0 then
+      state = mem.emit_gc_clear_root_slots(state, wide_off, native_off)
+      state = mem.emit_gc_push_root_frame(state, root_rec_off, tag_off, native_off)
+    end if
     if nargs > 0 then
       for ai2 = 0 to nargs - 1
-        state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", tag_off + ai2 * 8)
+        source_off = tag_off + ai2 * 8
+        state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", source_off)
         pp = params[ai2]
         param_is_out = typeof(pp) == "struct" and typeof(try(pp.is_out)) == "bool" and pp.is_out
         aty = ""
@@ -14195,10 +14233,11 @@ function emit_extern_stubs(state)
         else
           aty = _coerce_name(pp)
         end if
-        wbuf = ""
         aty_l = s.toLowerAscii(s.trim(aty))
-        if aty_l == "wstr" or aty_l == "wstring" then
-          wbuf = wpool[ai2 % len(wpool)]
+        buffer_off = 0
+        if _abi_param_is_wide(pp) then
+          buffer_off = wide_off
+          wide_off = wide_off + 8
         end if
         if param_is_out then
           state.asm = a.sar_rax_imm8(state.asm, 3)
@@ -14207,7 +14246,7 @@ function emit_extern_stubs(state)
           state = core.emit_to_double_xmm(state, 0, l_fail)
           state.asm = a.movsd_membase_disp_xmm(state.asm, "rsp", native_off + ai2 * 8, "xmm0")
         else
-          state = _emit_extern_arg_to_native(state, pp, l_fail, pos, wbuf)
+          state = _emit_extern_arg_to_native(state, pp, l_fail, pos, source_off, buffer_off)
           state.asm = a.mov_membase_disp_r64(state.asm, "rsp", native_off + ai2 * 8, "rax")
         end if
       end for
@@ -14261,6 +14300,7 @@ function emit_extern_stubs(state)
     state = _emit_make_error_const(state, c.ERR_EXTERN_CONVERSION, "Extern call failed: " + qn + " (argument type mismatch or conversion failure)")
 
     state.asm = a.mark(state.asm, l_done)
+    if wide_count > 0 then state = mem.emit_gc_pop_root_frame(state, root_rec_off) end if
     if frame <= 0x7F then
       state.asm = a.add_rsp_imm8(state.asm, frame)
     else

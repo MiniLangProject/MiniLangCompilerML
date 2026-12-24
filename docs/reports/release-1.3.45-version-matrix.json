@@ -1,0 +1,170 @@
+{
+  "release": "1.3.45",
+  "baseline": "1.3.44",
+  "compilerHosts": [
+    "Python",
+    "self-hosted Windows x64",
+    "self-hosted Linux x64"
+  ],
+  "ascii": {
+    "successfulExecutions": 12,
+    "asciiValuesChecked": 128,
+    "targets": [
+      "windows-x64",
+      "linux-x64"
+    ]
+  },
+  "windowsWideArguments": {
+    "astroReproRuns": 6,
+    "callsPerRun": 120000,
+    "failures": 0,
+    "parallelOpenRuns": 3,
+    "modernNestedCallRuns": 3
+  },
+  "testedCases": [
+    {
+      "host": "python",
+      "target": "windows-x64",
+      "fixture": "ascii.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "python",
+      "target": "windows-x64",
+      "fixture": "ascii_all.ml2",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "python",
+      "target": "linux-x64",
+      "fixture": "ascii.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "python",
+      "target": "linux-x64",
+      "fixture": "ascii_all.ml2",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "python",
+      "target": "windows-x64",
+      "fixture": "repro.ml",
+      "pipeline": "--no-object-pipeline"
+    },
+    {
+      "host": "python",
+      "target": "windows-x64",
+      "fixture": "repro.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "python",
+      "target": "windows-x64",
+      "fixture": "parallel-open.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "python",
+      "target": "windows-x64",
+      "fixture": "wide-check.ml2",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "windows",
+      "target": "windows-x64",
+      "fixture": "ascii.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "windows",
+      "target": "windows-x64",
+      "fixture": "ascii_all.ml2",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "windows",
+      "target": "linux-x64",
+      "fixture": "ascii.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "windows",
+      "target": "linux-x64",
+      "fixture": "ascii_all.ml2",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "windows",
+      "target": "windows-x64",
+      "fixture": "repro.ml",
+      "pipeline": "--no-object-pipeline"
+    },
+    {
+      "host": "windows",
+      "target": "windows-x64",
+      "fixture": "repro.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "windows",
+      "target": "windows-x64",
+      "fixture": "parallel-open.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "windows",
+      "target": "windows-x64",
+      "fixture": "wide-check.ml2",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "linux",
+      "target": "windows-x64",
+      "fixture": "ascii.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "linux",
+      "target": "windows-x64",
+      "fixture": "ascii_all.ml2",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "linux",
+      "target": "linux-x64",
+      "fixture": "ascii.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "linux",
+      "target": "linux-x64",
+      "fixture": "ascii_all.ml2",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "linux",
+      "target": "windows-x64",
+      "fixture": "repro.ml",
+      "pipeline": "--no-object-pipeline"
+    },
+    {
+      "host": "linux",
+      "target": "windows-x64",
+      "fixture": "repro.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "linux",
+      "target": "windows-x64",
+      "fixture": "parallel-open.ml",
+      "pipeline": "--object-pipeline"
+    },
+    {
+      "host": "linux",
+      "target": "windows-x64",
+      "fixture": "wide-check.ml2",
+      "pipeline": "--object-pipeline"
+    }
+  ]
+}
