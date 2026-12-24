@@ -6805,7 +6805,7 @@ function _analysis_builtin_has(name)
   if nm == "nativeRawValue" then return true end if
   if nm == "nativeValueFromRaw" then return true end if
   if nm == "nativeHeapBase" or nm == "nativeHeapFrontier" then return true end if
-  if nm == "nativeCallback" then return true end if
+  if nm == "nativeCallback" or nm == "nativeCall" then return true end if
   if nm == "__ml_packed_i32_get" or nm == "__ml_packed_i32_set" then return true end if
   return exprmod._builtin_label(nm) != ""
 end function

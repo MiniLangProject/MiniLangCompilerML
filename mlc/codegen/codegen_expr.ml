@@ -823,6 +823,177 @@ end function
 
 /// Lower native callback resolve user fn expression behavior to native x64.
 /// @internal
+/// Parse an integer-register C signature written as a source string.
+function _native_signature(expr, callback)
+  if t.ast_kind(expr) != "Str" then return void end if
+  spelling = t.ast_value(expr)
+  open_at = s.indexOf(spelling, "(", 0)
+  if open_at < 0 or not s.endsWith(spelling, ")") then return void end if
+  result = s.trim(s.substr(spelling, 0, open_at))
+  body = s.trim(s.substr(spelling, open_at + 1, len(spelling) - open_at - 2))
+  scalars = ["ptr", "i32", "u32", "i64", "u64", "size_t"]
+  if result != "void" and not _arr_has_str(scalars, result) then return void end if
+  params = []
+  if body != "" then
+    for each part in s.split(body, ",")
+      ty = s.trim(part)
+      if not _arr_has_str(scalars, ty) and (callback or (ty != "bytes" and ty != "cstr")) then return void end if
+      params = params + [ty]
+    end for
+  end if
+  return [result, params]
+end function
+
+/// Validate that a native scalar fits the declared ABI and MiniLang representation.
+function _emit_native_scalar_check(state, ty, invalid)
+  if ty == "u32" then
+    state.asm = a.mov_r32_r32(state.asm, "r11d", "eax")
+  else if ty == "i32" then
+    state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
+    state.asm = a.shl_r64_imm8(state.asm, "r11", 32)
+    state.asm = a.sar_r64_imm8(state.asm, "r11", 32)
+  else
+    if ty == "u64" or ty == "size_t" then
+      state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+      state.asm = a.jcc(state.asm, "s", invalid)
+    end if
+    state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
+    state.asm = a.shl_r64_imm8(state.asm, "r11", 3)
+    state.asm = a.sar_r64_imm8(state.asm, "r11", 3)
+  end if
+  state.asm = a.cmp_r64_r64(state.asm, "r11", "rax")
+  state.asm = a.jcc(state.asm, "ne", invalid)
+  return state
+end function
+
+/// Emit an indirect call while retaining the original managed argument roots.
+function _emit_native_call(state, args, pos)
+  sig = void
+  if len(args) >= 2 then sig = _native_signature(args[1], false) end if
+  if typeof(sig) != "array" or (state.target != "windows-x64" and state.target != "linux-x64") then
+    state.diagnostics = state.diagnostics + ["nativeCall requires a literal C signature on Windows or Linux x64"]
+    return state
+  end if
+  result = sig[0]
+  params = sig[1]
+  count = len(params)
+  if len(args) != count + 2 or count > 32 then
+    state.diagnostics = state.diagnostics + ["nativeCall argument count must match the signature (maximum 32)"]
+    return state
+  end if
+  size = (1 + 2 * count) * 8
+  root = core.alloc_expr_temps(state, size)
+  lid = _next_lid(state)
+  invalid = "native_call_invalid_" + lid
+  done = "native_call_done_" + lid
+  state = cg_emit_expr(state, args[0])
+  state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
+  state.asm = a.and_r64_imm(state.asm, "r11", 7)
+  state.asm = a.cmp_r64_imm(state.asm, "r11", c.TAG_INT)
+  state.asm = a.jcc(state.asm, "ne", invalid)
+  state.asm = a.cmp_r64_imm(state.asm, "rax", c.TAG_INT)
+  state.asm = a.jcc(state.asm, "le", invalid)
+  state.asm = a.mov_membase_disp_r64(state.asm, "rsp", root, "rax")
+  i = 0
+  while i < count
+    state = cg_emit_expr(state, args[i + 2])
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", root + (1 + i) * 8, "rax")
+    i = i + 1
+  end while
+  slots = root + (1 + count) * 8
+  i = 0
+  for each ty in params
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", root + (1 + i) * 8)
+    if ty == "ptr" then
+      state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
+      state.asm = a.and_r64_imm(state.asm, "r11", 7)
+      integer_or_null = "native_call_ptr_" + lid + "_" + i
+      state.asm = a.cmp_r64_imm(state.asm, "r11", c.TAG_INT)
+      state.asm = a.jcc(state.asm, "e", integer_or_null)
+      state.asm = a.cmp_r64_imm(state.asm, "r11", c.TAG_VOID)
+      state.asm = a.jcc(state.asm, "ne", invalid)
+      state.asm = a.mark(state.asm, integer_or_null)
+    end if
+    abi = ty
+    if ty == "size_t" then abi = "u64" end if
+    if ty == "u32" then abi = "i64" end if
+    state = _emit_extern_arg_to_native(state, abi, invalid, pos, "")
+    if ty != "bytes" and ty != "cstr" then state = _emit_native_scalar_check(state, ty, invalid) end if
+    state.asm = a.shl_rax_imm8(state.asm, 3)
+    state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", slots + i * 8, "rax")
+    i = i + 1
+  end for
+  threaded = state.native_threads_possible
+  if threaded then
+    state.used_helpers = state.used_helpers + ["fn_gc_native_enter", "fn_gc_native_leave"]
+    state = mem.emit_gc_release_handoffs(state)
+    state.asm = a.call(state.asm, "fn_gc_native_enter")
+  end if
+  linux = state.is_elf_target
+  regs = ["rcx", "rdx", "r8", "r9"]
+  shadow = 32
+  if linux then
+    regs = ["rdi", "rsi", "rdx", "rcx", "r8", "r9"]
+    shadow = 0
+  end if
+  stack_count = count - len(regs)
+  if stack_count < 0 then stack_count = 0 end if
+  save = t.align_up(shadow + stack_count * 8, 16)
+  frame = save
+  if linux then frame = frame + 176 end if
+  state.asm = a.sub_rsp_imm32(state.asm, frame)
+  if linux then
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", save, "rdi")
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", save + 8, "rsi")
+    for j = 0 to 9
+      state.asm = a.movdqu_membase_disp_xmm(state.asm, "rsp", save + 16 + j * 16, "xmm" + (j + 6))
+    end for
+  end if
+  i = 0
+  while i < count
+    reg = "rax"
+    if i < len(regs) then reg = regs[i] end if
+    state.asm = a.mov_r64_membase_disp(state.asm, reg, "rsp", frame + slots + i * 8)
+    state.asm = a.sar_r64_imm8(state.asm, reg, 3)
+    if i >= len(regs) then
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", shadow + (i - len(regs)) * 8, reg)
+    end if
+    i = i + 1
+  end while
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", frame + root)
+  state.asm = a.sar_rax_imm8(state.asm, 3)
+  state.asm = a.call_rax(state.asm)
+  if linux then
+    state.asm = a.mov_r64_membase_disp(state.asm, "rdi", "rsp", save)
+    state.asm = a.mov_r64_membase_disp(state.asm, "rsi", "rsp", save + 8)
+    for j = 0 to 9
+      state.asm = a.movdqu_xmm_membase_disp(state.asm, "xmm" + (j + 6), "rsp", save + 16 + j * 16)
+    end for
+  end if
+  state.asm = a.add_rsp_imm32(state.asm, frame)
+  if threaded then
+    state.asm = a.call(state.asm, "fn_gc_native_leave")
+  end if
+  if result == "i64" or result == "u64" or result == "size_t" or result == "ptr" then
+    state = _emit_native_scalar_check(state, result, invalid)
+  end if
+  if result == "u32" then
+    state.asm = a.mov_r32_r32(state.asm, "eax", "eax")
+    state.asm = a.shl_rax_imm8(state.asm, 3)
+    state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+  else
+    if result == "size_t" then result = "u64" end if
+    state = _emit_extern_ret_from_native(state, result, invalid, pos)
+  end if
+  state.asm = a.jmp(state.asm, done)
+  state.asm = a.mark(state.asm, invalid)
+  state = _emit_make_error_const(state, c.ERR_EXTERN_CONVERSION, "Invalid nativeCall address, argument or result")
+  state.asm = a.mark(state.asm, done)
+  state = core.free_expr_temps(state, size)
+  return _emit_auto_errprop(state)
+end function
+
 function _native_callback_resolve_user_fn(state, ex)
   qn = _expr_to_qualname(state, ex)
   if qn == "" then return "" end if
@@ -863,6 +1034,135 @@ end function
 
 /// Lower emit native callback wndproc expression behavior to native x64.
 /// @internal
+/// Adapt a native integer-register callback to MiniLang's managed ABI.
+function _emit_typed_native_callback(state, fn_qn, sig)
+  result = sig[0]
+  params = sig[1]
+  fn = _user_function_get(state, fn_qn)
+  if (state.target != "windows-x64" and state.target != "linux-x64") or len(params) != len(fn.params) or len(params) > 6 or fn.variadic_index >= 0 or _is_instance_method_qname(state, fn_qn) then
+    state.diagnostics = state.diagnostics + ["nativeCallback requires a fixed-arity function matching the signature (maximum 6)"]
+    return state
+  end if
+  lid = _next_lid(state)
+  entry = "native_typed_cb_" + lid
+  after = entry + "_after"
+  failed = entry + "_failed"
+  result_ready = entry + "_result"
+  restore = entry + "_restore"
+  running = entry + "_running"
+  linux = state.is_elf_target
+  library = state.library_mode
+  threaded = state.native_threads_possible
+  incoming = ["rcx", "rdx", "r8", "r9"]
+  if linux then incoming = ["rdi", "rsi", "rdx", "rcx", "r8", "r9"] end if
+  managed = ["rcx", "rdx", "r8", "r9"]
+  saved = ["rbx", "rbp", "rsi", "rdi", "r12", "r13", "r14", "r15"]
+  // Outgoing arguments, incoming arguments, state, result, library context
+  // and the Win64 nonvolatile XMM registers.
+  frame = 344
+  state.asm = a.lea_rax_rip(state.asm, entry)
+  state.asm = a.shl_rax_imm8(state.asm, 3)
+  state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+  state.asm = a.jmp(state.asm, after)
+  state.asm = a.mark(state.asm, entry)
+  for each reg in saved
+    state.asm = a.push_reg(state.asm, reg)
+  end for
+  state.asm = a.sub_rsp_imm32(state.asm, frame)
+  i = 0
+  while i < len(params)
+    reg = "rax"
+    if i < len(incoming) then
+      reg = incoming[i]
+    else
+      state.asm = a.mov_r64_membase_disp(state.asm, reg, "rsp", frame + 64 + 40 + (i - 4) * 8)
+    end if
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 48 + i * 8, reg)
+    i = i + 1
+  end while
+  if not linux then
+    for j = 0 to 9
+      state.asm = a.movdqu_membase_disp_xmm(state.asm, "rsp", 176 + j * 16, "xmm" + (j + 6))
+    end for
+  end if
+  if library then
+    state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 112)
+    state.asm = a.call(state.asm, "ml_library_enter")
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "ne", failed)
+  else if threaded then
+    state.used_helpers = state.used_helpers + ["fn_gc_native_enter", "fn_gc_native_leave"]
+    state.asm = a.mov_membase_disp_imm32(state.asm, "rsp", 96, 0, false)
+    state.asm = a.mov_r11_gs_qword_28(state.asm)
+    state.asm = a.mov_r32_membase_disp(state.asm, "eax", "r11", th.THREAD_GC_STATE)
+    state.asm = a.cmp_r32_imm(state.asm, "eax", th.GC_THREAD_NATIVE)
+    state.asm = a.jcc(state.asm, "ne", running)
+    state.asm = a.mov_membase_disp_imm32(state.asm, "rsp", 96, 1, false)
+    state.asm = a.call(state.asm, "fn_gc_native_leave")
+    state.asm = a.mark(state.asm, running)
+  end if
+  i = 0
+  for each ty in params
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", 48 + i * 8)
+    if ty == "u32" then
+      state.asm = a.mov_r32_r32(state.asm, "eax", "eax")
+    else if ty == "i32" then
+      state.asm = a.shl_rax_imm8(state.asm, 32)
+      state.asm = a.sar_rax_imm8(state.asm, 32)
+    else
+      state = _emit_native_scalar_check(state, ty, entry + "_zero")
+    end if
+    state.asm = a.shl_rax_imm8(state.asm, 3)
+    state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
+    if i < 4 then
+      state.asm = a.mov_r64_r64(state.asm, managed[i], "rax")
+    else
+      state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 32 + (i - 4) * 8, "rax")
+    end if
+    i = i + 1
+  end for
+  state.asm = a.mov_r64_imm64(state.asm, "r10", t.enc_void())
+  state.asm = a.call(state.asm, "fn_user_" + fn_qn)
+  if result != "void" then
+    converted = entry + "_converted"
+    state = _emit_native_callback_ret_lresult(state, entry + "_tag", converted)
+    state.asm = a.mark(state.asm, converted)
+    state = _emit_native_scalar_check(state, result, entry + "_zero")
+    state.asm = a.jmp(state.asm, result_ready)
+  end if
+  state.asm = a.mark(state.asm, entry + "_zero")
+  state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+  state.asm = a.mark(state.asm, result_ready)
+  if library then
+    state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 112)
+    state.asm = a.call(state.asm, "ml_library_leave")
+  else if threaded then
+    state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 104, "rax")
+    state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", 96)
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", entry + "_resume")
+    state.asm = a.call(state.asm, "fn_gc_native_enter")
+    state.asm = a.mark(state.asm, entry + "_resume")
+    state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", 104)
+  end if
+  state.asm = a.jmp(state.asm, restore)
+  state.asm = a.mark(state.asm, failed)
+  state.asm = a.xor_r32_r32(state.asm, "eax", "eax")
+  state.asm = a.mark(state.asm, restore)
+  if not linux then
+    for j = 0 to 9
+      state.asm = a.movdqu_xmm_membase_disp(state.asm, "xmm" + (j + 6), "rsp", 176 + j * 16)
+    end for
+  end if
+  state.asm = a.add_rsp_imm32(state.asm, frame)
+  for j = 7 to 0
+    state.asm = a.pop_reg(state.asm, saved[j])
+  end for
+  state.asm = a.ret(state.asm)
+  state.asm = a.mark(state.asm, after)
+  return state
+end function
+
 function _emit_native_callback_wndproc(state, fn_qn)
   fn = _user_function_get(state, fn_qn)
   if typeof(fn) != "struct" then
@@ -8373,6 +8673,11 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
     return [state, true]
   end if
 
+  if callee == "nativeCall" or raw_name == "nativeCall" then
+    state = _emit_native_call(state, call_args, 0)
+    return [state, true]
+  end if
+
   if callee == "__ml_native_call0" or raw_name == "__ml_native_call0" then
     if nargs != 1 or (state.target != "windows-x64" and state.target != "linux-x64") then
       state.diagnostics = state.diagnostics + ["__ml_native_call0 requires one address on Windows or Linux x64"]
@@ -8520,6 +8825,11 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
     end if
     if mode == "wndproc" or mode == "wndProc" then
       state = _emit_native_callback_wndproc(state, fn_qn)
+      return [state, true]
+    end if
+    sig = _native_signature(call_args[1], true)
+    if typeof(sig) == "array" then
+      state = _emit_typed_native_callback(state, fn_qn, sig)
       return [state, true]
     end if
     state.diagnostics = state.diagnostics +["nativeCallback: unsupported callback ABI '" + mode + "'"]
@@ -10681,7 +10991,7 @@ function _emit_expr_call_generic(state, cal, callee, raw_name, call_args, nargs,
         if special_qn == "nativeRawValue" then is_special = true end if
         if special_qn == "nativeValueFromRaw" then is_special = true end if
         if special_qn == "nativeHeapBase" or special_qn == "nativeHeapFrontier" then is_special = true end if
-        if special_qn == "nativeCallback" then is_special = true end if
+        if special_qn == "nativeCallback" or special_qn == "nativeCall" then is_special = true end if
         if special_qn == "gc_collect" or special_qn == "gc_collect_async" or special_qn == "gc_frame_step" or special_qn == "gc_set_limit" or special_qn == "gc_stat" or special_qn == "gc_lock_stat" or special_qn == "callStats" then is_special = true end if
         if special_qn == "heap_count" or special_qn == "heap_bytes_used" or special_qn == "heap_free_bytes" or special_qn == "heap_free_blocks" then is_special = true end if
         if special_qn == "heap_bytes_committed" or special_qn == "heap_bytes_reserved" then is_special = true end if
