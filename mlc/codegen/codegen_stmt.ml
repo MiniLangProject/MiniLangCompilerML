@@ -3015,9 +3015,8 @@ function _emit_execution_stmt(state, stmt, k)
     state.label_id = state.label_id + 1
     l_int = "print_int_" + lid_p
     l_bool = "print_bool_" + lid_p
-    l_enum = "print_enum_" + lid_p
+    l_convert = "print_convert_" + lid_p
     l_ptr = "print_ptr_" + lid_p
-    l_float = "print_float_" + lid_p
     l_void = "print_void_" + lid_p
     l_uns = "print_uns_" + lid_p
     l_end = "print_end_" + lid_p
@@ -3031,9 +3030,9 @@ function _emit_execution_stmt(state, stmt, k)
     state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_BOOL)
     state.asm = a.jcc(state.asm, "e", l_bool)
     state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_ENUM)
-    state.asm = a.jcc(state.asm, "e", l_enum)
+    state.asm = a.jcc(state.asm, "e", l_convert)
     state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_FLOAT)
-    state.asm = a.jcc(state.asm, "e", l_float)
+    state.asm = a.jcc(state.asm, "e", l_convert)
     state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_PTR)
     state.asm = a.jcc(state.asm, "e", l_ptr)
     state.asm = a.jmp(state.asm, l_uns)
@@ -3044,20 +3043,10 @@ function _emit_execution_stmt(state, stmt, k)
     state = exprmod._emit_auto_errprop(state)
     state.asm = a.jmp(state.asm, l_end)
 
-    state.asm = a.mark(state.asm, l_enum)
-    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
-    state.asm = a.call(state.asm, "fn_value_to_string")
-    state.asm = a.mov_r32_membase_disp(state.asm, "r8d", "rax", 4)
-    state.asm = a.lea_r64_membase_disp(state.asm, "rdx", "rax", 8)
-    state = core.emit_writefile_ptr_len(state)
-    state = core.emit_writefile(state, "nl", 1)
-    state.asm = a.jmp(state.asm, l_end)
-
     state.asm = a.mark(state.asm, l_ptr)
     state.asm = a.movzx_r32_membase_disp(state.asm, "edx", "rax", 0)
     l_pstr = "print_ptr_str_" + lid_p
     l_parr = "print_ptr_arr_" + lid_p
-    l_pflt = "print_ptr_flt_" + lid_p
     l_pbytes = "print_ptr_bytes_" + lid_p
     l_pstt = "print_ptr_stt_" + lid_p
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRING)
@@ -3067,7 +3056,7 @@ function _emit_execution_stmt(state, stmt, k)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_ARRAY_IMM)
     state.asm = a.jcc(state.asm, "e", l_parr)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_FLOAT)
-    state.asm = a.jcc(state.asm, "e", l_pflt)
+    state.asm = a.jcc(state.asm, "e", l_convert)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_BYTES)
     state.asm = a.jcc(state.asm, "e", l_pbytes)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRUCTTYPE)
@@ -3078,41 +3067,14 @@ function _emit_execution_stmt(state, stmt, k)
     state.asm = a.lea_rax_rip(state.asm, "obj_type_struct")
     state.asm = a.jmp(state.asm, l_pstr)
 
+    // Enums and floats use the same conversion as str().
+    state.asm = a.mark(state.asm, l_convert)
+    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
+    state.asm = a.call(state.asm, "fn_value_to_string")
+
     state.asm = a.mark(state.asm, l_pstr)
     state.asm = a.mov_r32_membase_disp(state.asm, "r8d", "rax", 4)
     state.asm = a.lea_r64_membase_disp(state.asm, "rdx", "rax", 8)
-    state = core.emit_writefile_ptr_len(state)
-    state = core.emit_writefile(state, "nl", 1)
-    state.asm = a.jmp(state.asm, l_end)
-
-    state.asm = a.mark(state.asm, l_pflt)
-    state = core.emit_to_double_xmm(state, 0, l_uns)
-    state.asm = a.mov_r32_imm32(state.asm, "edx", 15)
-    state.asm = a.lea_rax_rip(state.asm, "floatbuf")
-    state.asm = a.mov_r64_r64(state.asm, "r8", "rax")
-    state.asm = a.mov_rax_rip_qword(state.asm, "iat__gcvt")
-    state.asm = a.call_rax(state.asm)
-    state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
-    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
-    state.asm = a.call(state.asm, "fn_strlen")
-    state.asm = a.mov_r8d_edx(state.asm)
-    state.asm = a.mov_r64_r64(state.asm, "rdx", "r11")
-    state = core.emit_writefile_ptr_len(state)
-    state = core.emit_writefile(state, "nl", 1)
-    state.asm = a.jmp(state.asm, l_end)
-
-    state.asm = a.mark(state.asm, l_float)
-    state = core.emit_to_double_xmm(state, 0, l_uns)
-    state.asm = a.mov_r32_imm32(state.asm, "edx", 15)
-    state.asm = a.lea_rax_rip(state.asm, "floatbuf")
-    state.asm = a.mov_r64_r64(state.asm, "r8", "rax")
-    state.asm = a.mov_rax_rip_qword(state.asm, "iat__gcvt")
-    state.asm = a.call_rax(state.asm)
-    state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
-    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
-    state.asm = a.call(state.asm, "fn_strlen")
-    state.asm = a.mov_r8d_edx(state.asm)
-    state.asm = a.mov_r64_r64(state.asm, "rdx", "r11")
     state = core.emit_writefile_ptr_len(state)
     state = core.emit_writefile(state, "nl", 1)
     state.asm = a.jmp(state.asm, l_end)
