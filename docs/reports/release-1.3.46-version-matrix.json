@@ -1,0 +1,46 @@
+{
+  "release": "1.3.46",
+  "baseline": "1.3.45",
+  "target": "windows-x64",
+  "callbackKinds": [
+    "wndproc",
+    "typed"
+  ],
+  "callbackThreads": [
+    "main",
+    "worker"
+  ],
+  "gcLimit": "256m",
+  "crossRuntimeCases": [
+    {
+      "compiler": "python",
+      "pipeline": "--no-object-pipeline",
+      "passed": 10
+    },
+    {
+      "compiler": "python",
+      "pipeline": "--object-pipeline",
+      "passed": 10
+    },
+    {
+      "compiler": "windows",
+      "pipeline": "--no-object-pipeline",
+      "passed": 10
+    },
+    {
+      "compiler": "windows",
+      "pipeline": "--object-pipeline",
+      "passed": 10
+    },
+    {
+      "compiler": "linux",
+      "pipeline": "--no-object-pipeline",
+      "passed": 10
+    },
+    {
+      "compiler": "linux",
+      "pipeline": "--object-pipeline",
+      "passed": 10
+    }
+  ]
+}

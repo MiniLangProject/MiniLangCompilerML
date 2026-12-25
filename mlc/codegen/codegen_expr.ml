@@ -1091,6 +1091,8 @@ function _emit_typed_native_callback(state, fn_qn, sig)
     state.asm = a.call(state.asm, "ml_library_enter")
     state.asm = a.test_r64_r64(state.asm, "rax", "rax")
     state.asm = a.jcc(state.asm, "ne", failed)
+  else if th.uses_win_host_tls(state) then
+    state = th.emit_win_host_callback_enter(state, 112, failed, running)
   else if threaded then
     state.used_helpers = state.used_helpers + ["fn_gc_native_enter", "fn_gc_native_leave"]
     state.asm = a.mov_membase_disp_imm32(state.asm, "rsp", 96, 0, false)
@@ -1137,6 +1139,8 @@ function _emit_typed_native_callback(state, fn_qn, sig)
   if library then
     state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 112)
     state.asm = a.call(state.asm, "ml_library_leave")
+  else if th.uses_win_host_tls(state) then
+    state = th.emit_win_host_callback_leave(state, 112, entry + "_resume")
   else if threaded then
     state.asm = a.mov_membase_disp_r64(state.asm, "rsp", 104, "rax")
     state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", 96)
@@ -1199,7 +1203,8 @@ function _emit_native_callback_wndproc(state, fn_qn)
   state.asm = a.push_reg(state.asm, "r13")
   state.asm = a.push_reg(state.asm, "r14")
   state.asm = a.push_reg(state.asm, "r15")
-  if state.library_mode then
+  host_callback = th.uses_win_host_tls(state)
+  if state.library_mode or host_callback then
     state.asm = a.sub_rsp_imm32(state.asm, 296)
     callback_args = ["rcx", "rdx", "r8", "r9"]
     for callback_i = 0 to 3
@@ -1208,10 +1213,14 @@ function _emit_native_callback_wndproc(state, fn_qn)
     for callback_xmm = 6 to 15
       state.asm = a.movdqu_membase_disp_xmm(state.asm, "rsp", 128 + (callback_xmm - 6) * 16, "xmm" + callback_xmm)
     end for
-    state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 64)
-    state.asm = a.call(state.asm, "ml_library_enter")
-    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
-    state.asm = a.jcc(state.asm, "ne", cb_lbl + "_enter_failed")
+    if state.library_mode then
+      state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 64)
+      state.asm = a.call(state.asm, "ml_library_enter")
+      state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+      state.asm = a.jcc(state.asm, "ne", cb_lbl + "_enter_failed")
+    else
+      state = th.emit_win_host_callback_enter(state, 64, cb_lbl + "_enter_failed", cb_lbl + "_running")
+    end if
     for callback_i = 0 to 3
       state.asm = a.mov_r64_membase_disp(state.asm, callback_args[callback_i], "rsp", 32 + callback_i * 8)
     end for
@@ -1234,9 +1243,13 @@ function _emit_native_callback_wndproc(state, fn_qn)
   state = _emit_native_callback_ret_lresult(state, ret_zero_lbl, ret_done_lbl)
 
   state.asm = a.mark(state.asm, ret_done_lbl)
-  if state.library_mode then
-    state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 64)
-    state.asm = a.call(state.asm, "ml_library_leave")
+  if state.library_mode or host_callback then
+    if state.library_mode then
+      state.asm = a.lea_r64_membase_disp(state.asm, "rcx", "rsp", 64)
+      state.asm = a.call(state.asm, "ml_library_leave")
+    else
+      state = th.emit_win_host_callback_leave(state, 64, cb_lbl + "_resume")
+    end if
     state.asm = a.jmp(state.asm, cb_lbl + "_restore")
     state.asm = a.mark(state.asm, cb_lbl + "_enter_failed")
     state.asm = a.xor_r32_r32(state.asm, "eax", "eax")

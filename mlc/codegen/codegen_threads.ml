@@ -214,12 +214,69 @@ function emit_sync_init(state)
     state.asm = a.mov_rax_rip_qword(state.asm, "iat_InitializeCriticalSection")
     state.asm = a.call_rax(state.asm)
   end for
+  if uses_win_host_tls(state) then
+    state.data = d.data_pad_align(state.data, 8)
+    state.data = d.data_add_u64(state.data, "host_callback_tls_index", 0xFFFFFFFF)
+    for each group in state.imports
+      if group.key == "kernel32.dll" then
+        for each tls_symbol in ["TlsAlloc", "TlsSetValue", "TlsGetValue"]
+          group.values = _append_unique(group.values, tls_symbol)
+        end for
+      end if
+    end for
+    state.asm = a.call_rip_qword(state.asm, "iat_TlsAlloc")
+    state.asm = a.mov_rip_qword_rax(state.asm, "host_callback_tls_index")
+    state.asm = a.mov_rax_rip_qword(state.asm, "host_callback_tls_index")
+    state.asm = a.mov_r32_r32(state.asm, "ecx", "eax")
+    state.asm = a.lea_r64_rip(state.asm, "rdx", "main_thread_context")
+    state.asm = a.call_rip_qword(state.asm, "iat_TlsSetValue")
+  end if
   if mem._heap_cfg_get_bool(state, "gc_lock_profile", false) then
     state = mem.ensure_gc_data(state)
     state.asm = a.lea_r64_rip(state.asm, "rcx", "gc_lock_profile_frequency")
     state.asm = a.mov_rax_rip_qword(state.asm, "iat_QueryPerformanceFrequency")
     state.asm = a.call_rax(state.asm)
   end if
+  return state
+end function
+
+/// Whether executable callbacks require a private Windows TLS slot.
+function uses_win_host_tls(state)
+  return state.target == "windows-x64" and state.native_threads_possible and not state.library_mode
+end function
+
+/// Find this runtime's context even while a DLL owns the GS slot.
+function emit_win_host_callback_enter(state, frame, failed, running)
+  state.used_helpers = _append_unique(state.used_helpers, "fn_gc_native_enter")
+  state.used_helpers = _append_unique(state.used_helpers, "fn_gc_native_leave")
+  state.asm = a.mov_rax_gs_qword_28(state.asm)
+  state.asm = a.mov_membase_disp_r64(state.asm, "rsp", frame, "rax")
+  state.asm = a.mov_rax_rip_qword(state.asm, "host_callback_tls_index")
+  state.asm = a.mov_r32_r32(state.asm, "ecx", "eax")
+  state.asm = a.call_rip_qword(state.asm, "iat_TlsGetValue")
+  state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+  state.asm = a.jcc(state.asm, "e", failed)
+  state.asm = a.mov_gs_qword_28_rax(state.asm)
+  state.asm = a.mov_r32_membase_disp(state.asm, "r11d", "rax", THREAD_GC_STATE)
+  state.asm = a.mov_membase_disp_r32(state.asm, "rsp", frame + 8, "r11d")
+  state.asm = a.cmp_r32_imm(state.asm, "r11d", GC_THREAD_NATIVE)
+  state.asm = a.jcc(state.asm, "ne", running)
+  state.asm = a.call(state.asm, "fn_gc_native_leave")
+  state.asm = a.mark(state.asm, running)
+  return state
+end function
+
+/// Restore the interrupted runtime and GC state after a Windows callback.
+function emit_win_host_callback_leave(state, frame, restored)
+  state.asm = a.mov_membase_disp_r64(state.asm, "rsp", frame + 16, "rax")
+  state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", frame + 8)
+  state.asm = a.cmp_r32_imm(state.asm, "eax", GC_THREAD_NATIVE)
+  state.asm = a.jcc(state.asm, "ne", restored)
+  state.asm = a.call(state.asm, "fn_gc_native_enter")
+  state.asm = a.mark(state.asm, restored)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", frame)
+  state.asm = a.mov_gs_qword_28_rax(state.asm)
+  state.asm = a.mov_r64_membase_disp(state.asm, "rax", "rsp", frame + 16)
   return state
 end function
 
@@ -1266,6 +1323,12 @@ function emit_thread_entry_function(state)
   state.asm = a.mov_r64_r64(state.asm, "r12", "rcx")
   state.asm = a.mov_r64_r64(state.asm, "rax", "rcx")
   state.asm = a.mov_gs_qword_28_rax(state.asm)
+  if uses_win_host_tls(state) then
+    state.asm = a.mov_rax_rip_qword(state.asm, "host_callback_tls_index")
+    state.asm = a.mov_r32_r32(state.asm, "ecx", "eax")
+    state.asm = a.mov_r64_r64(state.asm, "rdx", "r12")
+    state.asm = a.call_rip_qword(state.asm, "iat_TlsSetValue")
+  end if
   lid = _new_label_id(state)
   l_finish = "thentry_finish_" + lid
   l_finalize = "thentry_finalize_" + lid
