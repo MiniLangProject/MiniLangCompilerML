@@ -8,8 +8,8 @@ This compiler is written in MiniLang and compiles Classic `.ml` and Modern `.ml2
 itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniLangCompilerPy)
 provides the bootstrap implementation and a second code-generation path.
 
-See the [1.3.47 release notes](RELEASE_NOTES_1.3.47.md) for method overloading in
-Classic and Modern syntax. The [documentation site](https://minilangproject.github.io/MiniLangCompilerML/) links the guides and API references.
+See the [1.3.48 release notes](RELEASE_NOTES_1.3.48.md) for the expanded
+standard library. The [documentation site](https://minilangproject.github.io/MiniLangCompilerML/) links the guides and API references.
 
 The built-in packer supports Linux x64 shared objects: `--emit library --target
 linux-x64 --pack` produces a drop-in `.so` that unpacks itself from `DT_INIT`
