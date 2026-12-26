@@ -10658,6 +10658,11 @@ function prepare_program_for_objects(state, program)
   // Imported modules are part of program, so this closed-program scan safely
   // removes TLS/GC polling and heap synchronization when Thread is unreachable.
   state.native_threads_possible = state.library_mode or state.native_host_mode or _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false)
+  // Reserve the Windows callback slot during planning, before module guards.
+  if th.uses_win_host_tls(state) then
+    state.data = d.data_pad_align(state.data, 8)
+    state.data = d.data_add_u64(state.data, "host_callback_tls_index", 0xFFFFFFFF)
+  end if
   stats_requested = state.native_host_mode or state.native_module_mode or _stmts_use_gc_stats(program)
   frame_requested = state.native_host_mode or state.native_module_mode or _stmts_reference_builtin("gc_frame_step", program)
   if typeof(state.heap_config) != "array" then state.heap_config = [] end if

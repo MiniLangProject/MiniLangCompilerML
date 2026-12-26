@@ -215,8 +215,6 @@ function emit_sync_init(state)
     state.asm = a.call_rax(state.asm)
   end for
   if uses_win_host_tls(state) then
-    state.data = d.data_pad_align(state.data, 8)
-    state.data = d.data_add_u64(state.data, "host_callback_tls_index", 0xFFFFFFFF)
     for each group in state.imports
       if group.key == "kernel32.dll" then
         for each tls_symbol in ["TlsAlloc", "TlsSetValue", "TlsGetValue"]
