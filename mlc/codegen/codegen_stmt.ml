@@ -10800,7 +10800,9 @@ function prepare_program_for_objects(state, program)
         function_name = _coerce_name(pair[1])
         definition = _user_function_get_node(state, function_name)
         if typeof(definition) != "struct" then continue end if
-        key = method_name + "$" + len(definition.params)
+        source_name = method_name
+        if s.startsWith(method_name, "__ml_overload$") then source_name = s.split(method_name, "$")[1] end if
+        key = source_name + "$" + len(definition.params)
         bucket = t.fastmap_get(state.method_candidates, key, void)
         if t.arr_vec_is(bucket) == false then bucket = t.arr_vec_new(8) end if
         bucket = t.arr_vec_push(bucket, [receiver_id, function_name])

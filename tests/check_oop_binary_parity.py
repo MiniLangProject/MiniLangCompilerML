@@ -20,6 +20,8 @@ FIXTURES = (
     "language_class_constructors.ml",
     "ml2/constructors.ml",
     "ml2/constructors.ml2",
+    "ml2/method_overloads.ml",
+    "ml2/method_overloads.ml2",
     "language_class_many_args.ml",
     "language_class_dispatch.ml",
     "language_class_features.ml",

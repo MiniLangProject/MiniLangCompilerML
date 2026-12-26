@@ -90,6 +90,11 @@ function _member_name(name)
   return len(parts) == 3 and parts[0] == "__ml_hidden" and _identifier(parts[1], true) and _identifier(parts[2], false)
 end function
 
+/// Keep compiler-generated overload slots out of the native module ABI.
+function _overload_internal(name)
+  return s.startsWith(name, "__ml_method$") or s.startsWith(name, "__ml_super$") or s.startsWith(name, "__ml_overload$")
+end function
+
 /// Validate data-only metadata before generating a helper declaration.
 /// @param operation Binary operation name to map onto a builtin.
 function binary_builtin(operation)
@@ -200,7 +205,7 @@ function _declarations(body, prefix, inherited_file, packages, keys)
       methods = try(node.methods)
       if typeof(methods) == "array" then
         for each method in methods
-          if try(method.is_static) != true then
+          if try(method.is_static) != true and not s.startsWith(method.name, "__ml_method$") and not s.startsWith(method.name, "__ml_super$") then
             maximum = len(method.params)
             minimum = maximum
             variadic = try(method.variadic_index)
@@ -211,8 +216,10 @@ function _declarations(body, prefix, inherited_file, packages, keys)
                 minimum = minimum - 1
               end while
             end if
+            name = method.name
+            if s.startsWith(name, "__ml_overload$") then name = s.split(name, "$")[1] end if
             for arity = minimum to maximum
-              _add(keys, "method:" + method.name + ":" + arity)
+              _add(keys, "method:" + name + ":" + arity)
             end for
           end if
         end for
@@ -263,7 +270,9 @@ function _uses(node, keys)
   if kind == "Call" then
     _add(keys, "call:" + len(node.args))
     calkind = t.ast_kind(node.callee)
-    if calkind == "Member" or calkind == "SafeMember" then _add(keys, "method:" + node.callee.name + ":" + len(node.args)) end if
+    if (calkind == "Member" or calkind == "SafeMember") and not _overload_internal(node.callee.name) then
+      _add(keys, "method:" + node.callee.name + ":" + len(node.args))
+    end if
     if calkind == "Var" and t.ast_name(node.callee) == "nativeBinaryOffset" and len(node.args) == 2 and t.ast_kind(node.args[1]) == "Str" then
       field = t.ast_value(node.args[1])
       if _member_name(field) then _add(keys, "binary:offset:" + field) end if
@@ -274,7 +283,7 @@ function _uses(node, keys)
   end if
   if kind == "Index" then _uses(node.target, keys); _uses(node.index, keys); return end if
   if kind == "Member" or kind == "SafeMember" then
-    _add(keys, "get:" + node.name)
+    if not _overload_internal(node.name) then _add(keys, "get:" + node.name) end if
     _uses(node.target, keys)
     return
   end if

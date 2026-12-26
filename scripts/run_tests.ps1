@@ -137,7 +137,7 @@ function Invoke-CompilerVersionCheck {
   Write-LogLine ""
   Write-LogLine "== $Name =="
   $timer = [System.Diagnostics.Stopwatch]::StartNew()
-  $expected = "MiniLang Compiler 1.3.46"
+  $expected = "MiniLang Compiler 1.3.47"
   $exitCode = 0
 
   foreach ($flag in @("-version", "--version")) {

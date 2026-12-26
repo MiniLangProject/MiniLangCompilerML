@@ -7533,10 +7533,17 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
   callee = ""
   raw_name = ""
   if t.ast_is_node(cal) then
-    compiletime_callee_qn = _qname_of(state, cal)
+    compiletime_callee_qn = _qname_of(state, cal, nargs)
     cal_kind = _coerce_name(t.ast_kind(cal))
     if cal_kind == "Member" then
       member_runtime = compiletime_callee_qn == ""
+      if not member_runtime then
+        dot = s.lastIndexOf(compiletime_callee_qn, ".")
+        if typeof(dot) == "int" and dot >= 0 then
+          method_name = s.substr(compiletime_callee_qn, dot + 1, len(compiletime_callee_qn))
+          if s.startsWith(method_name, "__ml_overload$") then cal.name = method_name end if
+        end if
+      end if
       callee = compiletime_callee_qn
     end if
     if cal_kind == "Var" then
@@ -7894,8 +7901,13 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
         known_qname_dyn = s.substr(known_type_dyn, 7, len(known_type_dyn) - 7)
       end if
       known_method_dyn = ""
+      overload_dyn = ""
       if known_qname_dyn != "" then
-        known_method_dyn = _method_map_get(_state_struct_methods_get(state, known_qname_dyn), mname_dyn)
+        methods_dyn = _state_struct_methods_get(state, known_qname_dyn)
+        overload_prefix_dyn = "__ml_overload$" + mname_dyn + "$"
+        overload_dyn = _method_map_get(methods_dyn, overload_prefix_dyn + len(call_args))
+        known_method_dyn = overload_dyn
+        if known_method_dyn == "" then known_method_dyn = _method_map_get(methods_dyn, mname_dyn) end if
       end if
       known_def_dyn = 0
       if known_method_dyn != "" then known_def_dyn = _user_function_get(state, known_method_dyn) end if
@@ -7917,7 +7929,7 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
         return state
       end if
       total_dyn = nargs + 1
-      if native_semantics.active(state) then
+      if native_semantics.active(state) and not s.startsWith(mname_dyn, "__ml_method$") then
         return emit_native_semantic_call(state, "method:" + mname_dyn + ":" + nargs, [tgt_dyn] + call_args, expr)
       end if
       known_arity_dyn = -1
@@ -7925,7 +7937,7 @@ function _emit_expr_call(state, expr, skip_thread_method = false)
         known_arity_dyn = len(known_def_dyn.params)
       end if
       polymorphic_known_dyn = t.fastmap_get(state.polymorphic_classes, known_qname_dyn, false) == true
-      if known_arity_dyn == total_dyn and not polymorphic_known_dyn and not dynamic_dispatch then
+      if known_arity_dyn == total_dyn and (overload_dyn != "" or not polymorphic_known_dyn) and not dynamic_dispatch then
         known_inline_used = 0
         if typeof(state._inline_emitted_bytes) == "struct" then
           known_inline_used = t.fastmap_get(state._inline_emitted_bytes, known_method_dyn, 0)
@@ -12076,7 +12088,7 @@ end function
 
 /// Lower qname of expression behavior to native x64.
 /// @internal
-function _qname_of(state, ex)
+function _qname_of(state, ex, call_arity = -1)
   if t.ast_is_node(ex) == false then return "" end if
 
   ex_kind = _coerce_name(t.ast_kind(ex))
@@ -12115,6 +12127,10 @@ function _qname_of(state, ex)
     for sqi = 0 to len(sqs) - 1
       md = _state_struct_static_methods_get(state, sqs[sqi])
       if (typeof(md) == "array" and len(md) > 0) or typeof(md) == "struct" then
+        if call_arity >= 0 then
+          overload = _method_map_get(md, "__ml_overload$" + meth + "$" + call_arity)
+          if overload != "" then return overload end if
+        end if
         fn_qn = _method_map_get(md, meth)
         if fn_qn != "" then return fn_qn end if
       end if

@@ -603,6 +603,7 @@ struct FunctionDef
   /// Descriptor owning the imported implementation; never serialized as AST data.
   _ml_native_owner = void,
   attributes = [],
+  _method_modifiers = void,
 end struct
 
 /// Represents return.
@@ -4411,6 +4412,7 @@ function _parse_stmt_struct(start_pos, t)
       method_visibility = method_visibility + [[method_name, visibility]]
       method = _new_function_node(method_name, parsed.names, mb, is_static, is_inline, is_synchronized, parsed.types, parsed.optionals, parsed.defaults, parsed.variadic_index, method_return_type, method_return_optional, false, false, mpos, _filename)
       method.attributes = attributes
+      method._method_modifiers = [visibility, is_override, is_abstract_method, is_final_method]
       appm = _chunked_push(methods_chunks, methods_tail, method, 16)
       methods_chunks = appm[0]
       methods_tail = appm[1]
@@ -5120,7 +5122,7 @@ function _compile_predefined_values()
     CompileValue("TARGET_ABI", _compile_target_abi),
     CompileValue("TARGET_FORMAT", _compile_target_format),
     CompileValue("POINTER_SIZE", 8),
-    CompileValue("MINILANG_VERSION", "1.3.46")
+    CompileValue("MINILANG_VERSION", "1.3.47")
   ]
 end function
 
@@ -5827,6 +5829,8 @@ function _lang_lower_expr(expr, prelude)
       owner = void
       inherited = void
       if typeof(_language_current_base) == "string" and _language_current_base != "" then
+        alias = "__ml_super$" + expr.callee.name + "$" + len(expr.args)
+        if typeof(_lang_class_find_method(_language_current_base, alias)) != "void" then expr.callee.name = alias end if
         owner = _lang_class_find_method_owner(_language_current_base, expr.callee.name)
         inherited = _lang_class_find_method(_language_current_base, expr.callee.name)
       end if
@@ -5852,6 +5856,30 @@ function _lang_lower_expr(expr, prelude)
       expr.callee = Member("Member", base_ref, super_name, 0, "__ml_generated__")
       expr.args = [Var("Var", "this", 0, "__ml_generated__")] + normalized_super[1]
       expr.arg_names = array(len(expr.args), void)
+    else if t.ast_kind(expr.callee) == "Member" and t.ast_kind(try(expr.callee.target)) == "Var" then
+      receiver = _lang_receiver_type(t.ast_name(expr.callee.target))
+      if receiver != "" then
+        prefix = "__ml_overload$" + expr.callee.name + "$"
+        alias = prefix + len(expr.args)
+        overload = _lang_class_find_method(receiver, alias)
+        if typeof(overload) != "void" and not overload.is_static then
+          owner = _lang_class_find_method_owner(receiver, alias)
+          value = expr.callee.target
+          expr.callee = Member("Member", Var("Var", owner, 0, "__ml_generated__"), alias, 0, "__ml_generated__")
+          expr.args = [value] + expr.args
+          if len(expr.arg_names) > 0 then expr.arg_names = [void] + expr.arg_names end if
+        else
+          class_item = _lang_find_struct_item(receiver, "")
+          if typeof(class_item) != "void" then
+            for each candidate in class_item[2].methods
+              if not candidate.is_static and s.startsWith(candidate.name, prefix) then
+                _lang_fail("No matching method overload for " + expr.callee.name)
+                return [expr, prelude]
+              end if
+            end for
+          end if
+        end if
+      end if
     end if
     lowered = _lang_lower_expr(expr.callee, prelude)
     expr.callee = lowered[0]
@@ -6700,6 +6728,8 @@ function _lang_lower_stmt(st, function_depth)
   if kind == "NamespaceDef" then
     st.body = _lang_lower_block(st.body, function_depth)
   else if kind == "FunctionDef" then
+    saved_function_receivers = _language_current_receiver_types
+    if _language_has_method_overloads then _language_current_receiver_types = _lang_method_receivers(st, st.name, false) end if
     // Source functions received parameter guards during parsing. The Python
     // front end appends synthetic class factories after that pass, so their
     // field and initializer guards are the only checks in either compiler.
@@ -6714,6 +6744,7 @@ function _lang_lower_stmt(st, function_depth)
       end for
     end if
     st.body = _lang_lower_block(st.body, function_depth + 1)
+    _language_current_receiver_types = saved_function_receivers
     if st.is_iterator then
       if st.is_iterator == 2 then st = _lang_lower_lazy_iterator(st) else st = _lang_lower_iterator(st) end if
     end if
@@ -6873,6 +6904,7 @@ _language_expanded_classes = []
 _language_current_base = void
 _language_current_class = void
 _language_current_receiver_types = []
+_language_has_method_overloads = false
 /// Import aliases used while resolving class and interface declarations.
 _language_import_aliases = []
 
@@ -7113,8 +7145,9 @@ end function
 
 /// Infer stable class references from method parameters and local aliases.
 /// @internal
-function _lang_method_receivers(method, current)
-  known = [["this", current]]
+function _lang_method_receivers(method, current, has_this = true)
+  known = []
+  if has_this then known = [["this", current]] end if
   writes = _lang_method_writes(method.body)
   if len(method.params) > 0 then
     for pi = 0 to len(method.params) - 1
@@ -7331,6 +7364,7 @@ function _lang_expand_class(item, visiting)
       inherited = _lang_class_find_method(base_item[0], method.name)
       inherited_owner = _lang_class_find_method_owner(base_item[0], method.name)
       overridden = _lang_arr_has(st.override_methods, method.name)
+      if typeof(inherited) != "void" and inherited.is_static and method.is_static and (s.startsWith(method.name, "__ml_method$") or s.startsWith(method.name, "__ml_overload$")) then continue end if
       if typeof(inherited_owner) == "string" and inherited_owner != "" then
         inherited_item = _lang_find_struct_item(inherited_owner, "")
         if typeof(inherited_item) != "void" and _lang_class_method_visibility(inherited_item[2], method.name) == "private" then return "Cannot override private method '" + method.name + "'" end if
@@ -7371,6 +7405,279 @@ function _lang_expand_class(item, visiting)
   return ""
 end function
 
+/// Parameter signatures identify implementation slots independently of return types.
+/// @internal
+function _overload_signature(method)
+  key = ""
+  if len(method.params) > 0 then
+    for i = 0 to len(method.params) - 1
+      ty = method.param_types[i]
+      if typeof(ty) != "string" then ty = "" end if
+      key = key + "$" + binding_type_key(ty)
+      if method.param_optional[i] then key = key + "?" end if
+    end for
+  end if
+  return key
+end function
+
+/// Build an arity-specific dispatcher with virtual or base-only calls.
+/// @internal
+function _method_dispatch(name, methods, arity, direct, origin, static_method)
+  eligible = []
+  for each entry in methods
+    method = entry[1]
+    matches = len(method.params) >= arity
+    if matches and arity < len(method.params) then
+      for j = arity to len(method.params) - 1
+        if typeof(method.param_defaults[j]) == "void" then matches = false break end if
+      end for
+    end if
+    mods = method._method_modifiers
+    if matches and not (direct and typeof(mods) == "array" and mods[2]) then eligible = eligible + [entry] end if
+  end for
+  params = []
+  args = []
+  indices = []
+  if arity > 0 then
+    for i = 0 to arity - 1
+      param = "__ml_arg$" + i
+      if len(eligible) > 0 then
+        param = eligible[0][1].params[i]
+        for each entry in eligible
+          if entry[1].params[i] != param then param = "__ml_arg$" + i break end if
+        end for
+      end if
+      params = params + [param]
+      args = args + [Var("Var", param, 0, "")]
+      indices = indices + [i]
+    end for
+  end if
+  choice = "__ml_method$choice"
+  score = "__ml_method$score"
+  body = [_ctor_assign(choice, -1), _ctor_assign(score, -65536)]
+  cases = []
+  i = -1
+  for each entry in eligible
+    i = i + 1
+    method = entry[1]
+    cond = t.ast_leaf_new("Bool", true, 0, "")
+    for each j in indices
+      if typeof(method.param_types[j]) != "string" then continue end if
+      ty = binding_type_key(method.param_types[j])
+      arg = args[j]
+      test = void
+      if _is_allowed_type_name(ty) then
+        type_call = Call("Call", Var("Var", "typeof", 0, ""), [arg], [], 0, "")
+        test = t.ast_bin_new(type_call, "==", t.ast_leaf_new("Str", ty, 0, ""), 0, "")
+      else
+        test = IsType("IsType", arg, ty, false, 0, "")
+      end if
+      if method.param_optional[j] then
+        empty = t.ast_bin_new(arg, "==", t.ast_leaf_new("VoidLit", 0, 0, ""), 0, "")
+        test = t.ast_bin_new(test, "or", empty, 0, "")
+      end if
+      cond = t.ast_bin_new(cond, "and", test, 0, "")
+    end for
+    rank = _ctor_rank(method, indices)
+    value = t.ast_leaf_new("Num", rank, 0, "")
+    previous = Var("Var", score, 0, "")
+    better = t.ast_bin_new(value, ">", previous, 0, "")
+    tie = t.ast_bin_new(value, "==", previous, 0, "")
+    selected = If("If", better, [_ctor_assign(score, rank), _ctor_assign(choice, i)], [[tie, [_ctor_assign(choice, -2)]]], [], 0, "")
+    body = body + [If("If", cond, [selected], [], [], 0, "")]
+    this_ref = Var("Var", "this", 0, "")
+    target = Member("Member", this_ref, method.name, 0, "")
+    values = args
+    if arity < len(method.params) then
+      for j = arity to len(method.params) - 1
+        values = values + [method.param_defaults[j]]
+      end for
+    end if
+    if direct or static_method then
+      target = Member("Member", Var("Var", entry[0], 0, ""), method.name, 0, "")
+      if not static_method then values = [this_ref] + values end if
+    end if
+    invoke = Return("Return", Call("Call", target, values, [], 0, ""), 0, "")
+    at_case = t.ast_bin_new(Var("Var", choice, 0, ""), "==", t.ast_leaf_new("Num", i, 0, ""), 0, "")
+    cases = cases + [If("If", at_case, [invoke], [], [], 0, "")]
+  end for
+  ambiguous = t.ast_bin_new(Var("Var", choice, 0, ""), "==", t.ast_leaf_new("Num", -2, 0, ""), 0, "")
+  body = body + cases + [If("If", ambiguous, [_ctor_error("Ambiguous method overload for " + name)], [], [], 0, ""), _ctor_error("No matching method overload for " + name)]
+  prefix = "__ml_overload$"
+  if direct then prefix = "__ml_super$" end if
+  return _new_function_node(prefix + name + "$" + arity, params, body, static_method, false, false, array(arity, void), array(arity, false), array(arity, void), -1, void, false, false, false, origin._pos, origin._filename)
+end function
+
+/// Build dispatchers from inherited signature slots, in declaration order.
+/// @internal
+function _build_overload_family(item, raw, graph, own, cache, static_method)
+  owner = item[0]
+  st = item[2]
+  if t.fastmap_get(cache[0], owner, false) != false then return end if
+  base = t.fastmap_get(graph, owner, void)
+  methods = []
+  base_arities = []
+  if typeof(base) == "array" then
+    _build_overload_family(base, raw, graph, own, cache, static_method)
+    for each entry in t.fastmap_get(cache[0], base[0], [])
+      methods = methods + [entry]
+    end for
+    base_arities = t.fastmap_get(cache[1], base[0], [])
+  end if
+  for each method in t.fastmap_get(own, owner, [])
+    replaced = false
+    if len(methods) > 0 then
+      for i = 0 to len(methods) - 1
+        if methods[i][1].name == method.name then
+          methods[i] = [owner, method]
+          replaced = true
+          break
+        end if
+      end for
+    end if
+    if not replaced then methods = methods + [[owner, method]] end if
+  end for
+  cache[0] = t.fastmap_set(cache[0], owner, methods)
+  all_arities = []
+  max_arity = 0
+  for each entry in methods
+    if len(entry[1].params) > max_arity then max_arity = len(entry[1].params) end if
+    minimum = 0
+    for each default_expr in entry[1].param_defaults
+      if typeof(default_expr) == "void" then minimum = minimum + 1 end if
+    end for
+    for i = minimum to len(entry[1].params)
+      if not _lang_arr_has(all_arities, i) then all_arities = all_arities + [i] end if
+    end for
+  end for
+  cache[1] = t.fastmap_set(cache[1], owner, all_arities)
+  for arity = 0 to max_arity
+    if not _lang_arr_has(all_arities, arity) then continue end if
+    modes = [false, true]
+    if static_method then modes = [false] end if
+    for each direct in modes
+      dispatcher = _method_dispatch(raw, methods, arity, direct, st, static_method)
+      st.methods = st.methods + [dispatcher]
+      if not static_method and _lang_arr_has(base_arities, arity) then st.override_methods = st.override_methods + [dispatcher.name] end if
+    end for
+  end for
+end function
+
+/// Lower overloaded instance methods before ordinary inheritance validation.
+/// @internal
+function _lang_lower_method_overloads()
+  /// @internal
+  global _language_structs, _language_has_method_overloads
+  graph = t.fastmap_new(32)
+  roots = t.fastmap_new(32)
+  groups = t.fastmap_new(32)
+  order = []
+  for each item in _language_structs
+    if not item[2].is_class then continue end if
+    st = item[2]
+    base = void
+    if typeof(st.base) == "string" and st.base != "" then base = _lang_find_struct_item(st.base, item[1]) end if
+    if typeof(base) == "array" and base[2].is_class then graph = t.fastmap_set(graph, item[0], base) end if
+  end for
+  for each item in _language_structs
+    if not item[2].is_class then continue end if
+    root = item[0]
+    chain = []
+    current = item
+    while typeof(current) == "array"
+      root = current[0]
+      if _lang_arr_has(chain, root) then return "" end if
+      chain = chain + [root]
+      current = t.fastmap_get(graph, root, void)
+    end while
+    roots = t.fastmap_set(roots, item[0], root)
+    for each method in item[2].methods
+      raw = method.name
+      if raw == "init" or s.startsWith(raw, "__ml_") or s.startsWith(raw, "__operator_") then continue end if
+      key = root + "$" + raw
+      group = t.fastmap_get(groups, key, void)
+      if typeof(group) == "void" then
+        order = order + [[key, root, raw]]
+        group = []
+      end if
+      groups = t.fastmap_set(groups, key, group + [[item, method]])
+    end for
+  end for
+  for each group_info in order
+    key = group_info[0]
+    root = group_info[1]
+    raw = group_info[2]
+    group = t.fastmap_get(groups, key, [])
+    signatures = []
+    introduced = []
+    owners = []
+    local_duplicate = false
+    for each entry in group
+      owner = entry[0][0]
+      if _lang_arr_has(owners, owner) then local_duplicate = true end if
+      owners = owners + [owner]
+      method = entry[1]
+      sig = _overload_signature(method)
+      if not _lang_arr_has(signatures, sig) then signatures = signatures + [sig] end if
+      mods = method._method_modifiers
+      if (typeof(mods) != "array" or not mods[1]) and not _lang_arr_has(introduced, sig) then introduced = introduced + [sig] end if
+    end for
+    if not local_duplicate and len(introduced) <= 1 then continue end if
+    _language_has_method_overloads = true
+    own = t.fastmap_new(8)
+    static_method = group[0][1].is_static
+    for each entry in group
+      item = entry[0]
+      owner = item[0]
+      st = item[2]
+      method = entry[1]
+      mods = method._method_modifiers
+      if method.is_static != static_method or method.variadic_index >= 0 or (typeof(mods) == "array" and mods[0] != "public") then
+        return "Overloaded method '" + raw + "' requires public, fixed parameters and one method kind"
+      end if
+      methods = t.fastmap_get(own, owner, [])
+      if len(methods) == 0 then
+        overrides = []
+        for each old in st.override_methods
+          if old != raw then overrides = overrides + [old] end if
+        end for
+        st.override_methods = overrides
+        abstracts = []
+        for each old in st.abstract_methods
+          if old != raw then abstracts = abstracts + [old] end if
+        end for
+        st.abstract_methods = abstracts
+        finals = []
+        for each old in st.final_methods
+          if old != raw then finals = finals + [old] end if
+        end for
+        st.final_methods = finals
+      end if
+      sig = _overload_signature(method)
+      slot = 0
+      while signatures[slot] != sig
+        slot = slot + 1
+      end while
+      unique = "__ml_method$" + raw + "$" + slot
+      for each previous in methods
+        if previous.name == unique then return "Duplicate overload of method '" + raw + "'" end if
+      end for
+      method.name = unique
+      own = t.fastmap_set(own, owner, methods + [method])
+      if typeof(mods) == "array" then
+        if mods[1] then st.override_methods = st.override_methods + [unique] end if
+        if mods[2] then st.abstract_methods = st.abstract_methods + [unique] end if
+        if mods[3] then st.final_methods = st.final_methods + [unique] end if
+      end if
+    end for
+    cache = [t.fastmap_new(8), t.fastmap_new(8)]
+    for each item in _language_structs
+      if t.fastmap_get(roots, item[0], "") == root then _build_overload_family(item, raw, graph, own, cache, static_method) end if
+    end for
+  end for
+  return ""
+end function
+
 /// Resolve all class hierarchies before interface validation and codegen.
 /// @internal
 function _lang_expand_classes(program)
@@ -7382,6 +7689,8 @@ function _lang_expand_classes(program)
   _language_expanded_classes = []
   _lang_collect_contracts(program, "")
   if len(_language_structs) <= 0 then return "" end if
+  overload_error = _lang_lower_method_overloads()
+  if overload_error != "" then return overload_error end if
   for i = 0 to len(_language_structs) - 1
     item = _language_structs[i]
     if item[2].is_class == true then
@@ -7628,8 +7937,23 @@ function _lang_validate_interfaces(program)
       for k = 0 to len(iface.methods) - 1
         required = iface.methods[k]
         actual = _lang_class_find_method(struct_name, required.name)
+        if typeof(actual) == "void" then
+          overload_prefix = "__ml_method$" + required.name + "$"
+          declaration = item
+          while typeof(declaration) != "void" and typeof(actual) == "void"
+            for each candidate in declaration[2].methods
+              if s.startsWith(candidate.name, overload_prefix) and _lang_interface_signature_matches(required, candidate) then
+                actual = _lang_class_find_method(struct_name, candidate.name)
+                break
+              end if
+            end for
+            base = declaration[2].base
+            declaration = void
+            if typeof(base) == "string" and base != "" then declaration = _lang_find_struct_item(base, "") end if
+          end while
+        end if
         if typeof(actual) == "void" then return "Struct " + struct_name + " does not implement " + raw_name + "." + required.name end if
-        actual_owner = _lang_class_find_method_owner(struct_name, required.name)
+        actual_owner = _lang_class_find_method_owner(struct_name, actual.name)
         actual_item = _lang_find_struct_item(actual_owner, "")
         if typeof(actual_item) != "void" and _lang_class_method_visibility(actual_item[2], required.name) != "public" then
           return "Method " + struct_name + "." + actual.name + " has an incompatible interface signature"
@@ -8221,7 +8545,7 @@ end function
 function prepare_language_features(program, import_aliases = void)
   /// Current language serial used by this routine.
   /// @internal
-  global _language_serial, _language_needs_await, _language_needs_select, _language_needs_async_pool, _language_async_pool_name, _language_await_pos, _language_await_file, _language_select_pos, _language_select_file, _language_failure, _language_current_base, _language_current_class, _language_current_receiver_types, _language_import_aliases
+  global _language_serial, _language_needs_await, _language_needs_select, _language_needs_async_pool, _language_async_pool_name, _language_await_pos, _language_await_file, _language_select_pos, _language_select_file, _language_failure, _language_current_base, _language_current_class, _language_current_receiver_types, _language_import_aliases, _language_has_method_overloads
   _language_serial = 0
   _language_needs_await = false
   _language_needs_select = false
@@ -8234,6 +8558,7 @@ function prepare_language_features(program, import_aliases = void)
   _language_current_base = void
   _language_current_class = void
   _language_current_receiver_types = []
+  _language_has_method_overloads = false
   _language_import_aliases = import_aliases
   if typeof(_language_import_aliases) != "array" then _language_import_aliases = [] end if
   validation = _lang_expand_classes(program)
@@ -9304,6 +9629,7 @@ function _modern_struct(start)
       node = _modern_function(member_pos, modifiers, result, member_name, true)
       if _has_error() then return end if
       node.attributes = attributes
+      node._method_modifiers = [visibility, is_override, is_abstract, is_final]
       methods = methods + [node]
       method_visibility = method_visibility + [[member_name, visibility]]
       if is_override then overrides = overrides + [member_name] end if
