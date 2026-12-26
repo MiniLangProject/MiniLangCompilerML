@@ -1,0 +1,225 @@
+{
+  "release": "1.3.41",
+  "date": "2026-12-24",
+  "baseline": "1.3.40",
+  "compilerVersionFlags": "MiniLang Compiler 1.3.41",
+  "compilerHosts": [
+    "windows-x64",
+    "linux-x64"
+  ],
+  "compilerPipelines": {
+    "windows-x64": [
+      "python-direct",
+      "python-object-compatibility",
+      "self-hosted-direct",
+      "self-hosted-object"
+    ],
+    "linux-x64": [
+      "python-direct",
+      "self-hosted-direct",
+      "self-hosted-object"
+    ]
+  },
+  "backendParity": {
+    "windows-x64": {
+      "identicalImageSets": 14,
+      "images": 98,
+      "nativeExecutions": 14,
+      "fixedFixtures": [
+        {
+          "fixture": "language_class.ml",
+          "bytes": 105472,
+          "sha256": "27aa3f358b3dce9768704b565a8f84f82527e6e06f885fa5886d31f9561cf064",
+          "sourceSha256": "00e082c1eedd06ac9eab501ecb4c354494ce8db4e93ee4bde2b5e64439198e8a"
+        },
+        {
+          "fixture": "language_class_access_alias.ml",
+          "bytes": 94208,
+          "sha256": "292897b7ed571399530ab3bc5d38df12cc0068272400f1748fdf7a20e36811f9",
+          "sourceSha256": "5a076a0aecc82f3970a1561964b38c9ce371aa4b31cecd12683e1e2711b2edcb"
+        },
+        {
+          "fixture": "language_class_constructors.ml",
+          "bytes": 108544,
+          "sha256": "7d7b3d161147c96635962a916f82d54805ae7e5ffed17c04685a93868b9adc20",
+          "sourceSha256": "5f750d7dcf4b1b223ade82b6f1a96420bb4d4f4708382c0c52f8fa29c4a0208e"
+        },
+        {
+          "fixture": "language_class_dispatch.ml",
+          "bytes": 103936,
+          "sha256": "bef9f4763c5ced51f4a2aabc24bd1a9146937a51aa97a6b4b3a97f2ae3177dd1",
+          "sourceSha256": "d9b29fd86839ab200afd4fcc404b3affc35a3269574da1bd8cd7c186f89af8a0"
+        },
+        {
+          "fixture": "language_class_features.ml",
+          "bytes": 100864,
+          "sha256": "f621de071a859259dde97b5e4871058e3c41c5c9b1ec3d98fa1dab4558ed4f81",
+          "sourceSha256": "95adca18ffc5b93ef31e6e3b127ca8880188606be258b5533fc7db28b2a4b6fc"
+        },
+        {
+          "fixture": "language_class_many_args.ml",
+          "bytes": 98816,
+          "sha256": "d61bfeefc73a5919efb9db893609ee3b5abadb331b2744494dabc5088fb7c257",
+          "sourceSha256": "df755c2a4a54a7bec290dfaa7925f635df1c81c68e39dedffe8958e4143e2cdf"
+        },
+        {
+          "fixture": "language_class_named_super.ml",
+          "bytes": 91648,
+          "sha256": "979299b94ce4d9550ab0d6e68a3d1b4975bb7e0bc4639a0ea8c0e0fcb41f7695",
+          "sourceSha256": "7a98d22470b6c0e8f53f6432908b49d19e3b6c9d40de3f898942ad5d9609b759"
+        },
+        {
+          "fixture": "language_class_qualified_static.ml",
+          "bytes": 86016,
+          "sha256": "b2d56abc2ca0fc834f70e79c470d8084eef4540d1805fed57a089b18eafe22f3",
+          "sourceSha256": "7a398a54c335fb35ee765103f1780fc43baa85c2b6fb0855166d9001d6436b45"
+        },
+        {
+          "fixture": "language_class_static_inheritance.ml",
+          "bytes": 89600,
+          "sha256": "a2767cce6f02b2d306049751352f9909cf655ec8e263ff4ae1325dabd663275e",
+          "sourceSha256": "edf977ad43a513fdb3ef5477774acd3c186c7db64a3f4adf8db938b7858baa17"
+        },
+        {
+          "fixture": "language_interface.ml",
+          "bytes": 86016,
+          "sha256": "8cae88017df675f8858c7c08b3ddb1a3428c493a6b054966c3b83e4d78bdd30d",
+          "sourceSha256": "8137f6aee28535c479d6503cc134a88113535a3c806cb4bfb3818fb1968e047b"
+        },
+        {
+          "fixture": "language_interface_inheritance.ml",
+          "bytes": 96256,
+          "sha256": "e131d32f25acb2b4ef01cd063f1f4f4d886520d5061c6b716235bbe19089953f",
+          "sourceSha256": "8e45639ee2cf1d4ffd7f2627c2fac3efb6259f1ef0276f21651a98ded2c5973d"
+        },
+        {
+          "fixture": "ml2/constructors.ml",
+          "bytes": 196608,
+          "sha256": "e329f8ddcbb66287e30ae3cbc72d3b3ca5f396be077ad20b224b06b8123f85a6",
+          "sourceSha256": "0103282f8246cedf2ce5d1890ea78d9dd443ccf6bfabada394e61f1c5df46d7f"
+        },
+        {
+          "fixture": "ml2/constructors.ml2",
+          "bytes": 196608,
+          "sha256": "4288df698893027a9685fa000bef6928244699f79353d3f1b432128febd1a36a",
+          "sourceSha256": "6cae47b4f858ba94b7d868201dc0ad6d338e94a8b6681346a0faf83c8e9e7a58"
+        },
+        {
+          "fixture": "oop_monomorphic_dispatch.ml",
+          "bytes": 122880,
+          "sha256": "5ec0a0e2cdfdf973ebe879d7a95ac8f66e93eb906232caaeb2715009c2b59b7a",
+          "sourceSha256": "22159284ecc327eb9b9b9e52f56dd61d61c4f0d06a5ae68a3a26fda0ec009d83"
+        }
+      ]
+    },
+    "linux-x64": {
+      "identicalImageSets": 14,
+      "images": 98,
+      "nativeExecutions": 14,
+      "fixedFixtures": [
+        {
+          "fixture": "language_class.ml",
+          "bytes": 112832,
+          "sha256": "d632a85433529dc5db19ee8aaba33697693105a074c92b5c48ded3d65287efde",
+          "sourceSha256": "00e082c1eedd06ac9eab501ecb4c354494ce8db4e93ee4bde2b5e64439198e8a"
+        },
+        {
+          "fixture": "language_class_access_alias.ml",
+          "bytes": 100400,
+          "sha256": "31935720afe99c4857d82af0371dda3bdfab968b3c99b905a7eaf559eca4902a",
+          "sourceSha256": "5a076a0aecc82f3970a1561964b38c9ce371aa4b31cecd12683e1e2711b2edcb"
+        },
+        {
+          "fixture": "language_class_constructors.ml",
+          "bytes": 116800,
+          "sha256": "703fcc8d5d0a2d9a1b7e7f925a5ff041373634a257e64aa22136cfa5b3c15211",
+          "sourceSha256": "5f750d7dcf4b1b223ade82b6f1a96420bb4d4f4708382c0c52f8fa29c4a0208e"
+        },
+        {
+          "fixture": "language_class_dispatch.ml",
+          "bytes": 112848,
+          "sha256": "ceb4a6e65997e0243ad8287e0e46044240f9e4a9ebc3352d31cd0015f6e6fa6e",
+          "sourceSha256": "d9b29fd86839ab200afd4fcc404b3affc35a3269574da1bd8cd7c186f89af8a0"
+        },
+        {
+          "fixture": "language_class_features.ml",
+          "bytes": 108624,
+          "sha256": "ab6962b9faa261e3a4041b61b40caac239fc4d735bcca5d7250ccd18e05341df",
+          "sourceSha256": "95adca18ffc5b93ef31e6e3b127ca8880188606be258b5533fc7db28b2a4b6fc"
+        },
+        {
+          "fixture": "language_class_many_args.ml",
+          "bytes": 104496,
+          "sha256": "1a3ba61e0ab30287eea6e774f81399b21a14320bc168ecd72c3c5b95b857bd71",
+          "sourceSha256": "df755c2a4a54a7bec290dfaa7925f635df1c81c68e39dedffe8958e4143e2cdf"
+        },
+        {
+          "fixture": "language_class_named_super.ml",
+          "bytes": 100400,
+          "sha256": "d9fad41e42d65e23144b146a3cf80dae0fe33c2ac5fb79c92daed774add0dd91",
+          "sourceSha256": "7a98d22470b6c0e8f53f6432908b49d19e3b6c9d40de3f898942ad5d9609b759"
+        },
+        {
+          "fixture": "language_class_qualified_static.ml",
+          "bytes": 92192,
+          "sha256": "b00b7c14f02e03fe0d8d1ee81ba15f7b50c3cb192669170d79f74eeefdd2b9e8",
+          "sourceSha256": "7a398a54c335fb35ee765103f1780fc43baa85c2b6fb0855166d9001d6436b45"
+        },
+        {
+          "fixture": "language_class_static_inheritance.ml",
+          "bytes": 96304,
+          "sha256": "63fb0a2f91b3f343a5954505cada42f851667ee47130c318c89f74e35c085e42",
+          "sourceSha256": "edf977ad43a513fdb3ef5477774acd3c186c7db64a3f4adf8db938b7858baa17"
+        },
+        {
+          "fixture": "language_interface.ml",
+          "bytes": 92176,
+          "sha256": "d42117779ad77d5aea0d480f9a77b4e6acf167383b099a3652b1419d8eb0bf34",
+          "sourceSha256": "8137f6aee28535c479d6503cc134a88113535a3c806cb4bfb3818fb1968e047b"
+        },
+        {
+          "fixture": "language_interface_inheritance.ml",
+          "bytes": 104496,
+          "sha256": "3c22d30f485317270a5a6c8f790b55458441cfdff79f2987f17d8b6f8519c6db",
+          "sourceSha256": "8e45639ee2cf1d4ffd7f2627c2fac3efb6259f1ef0276f21651a98ded2c5973d"
+        },
+        {
+          "fixture": "ml2/constructors.ml",
+          "bytes": 207216,
+          "sha256": "5e3eb824d5ad9ae4f0e4752b94a42061d66cc036d8d05db97641b8f22153c101",
+          "sourceSha256": "0103282f8246cedf2ce5d1890ea78d9dd443ccf6bfabada394e61f1c5df46d7f"
+        },
+        {
+          "fixture": "ml2/constructors.ml2",
+          "bytes": 207216,
+          "sha256": "5b4176c5da0c78c06c33278d944f25367ac3e4d19d1b50d06df23e2e2a2887d5",
+          "sourceSha256": "6cae47b4f858ba94b7d868201dc0ad6d338e94a8b6681346a0faf83c8e9e7a58"
+        },
+        {
+          "fixture": "oop_monomorphic_dispatch.ml",
+          "bytes": 129184,
+          "sha256": "dfa5e2a477008ac63c2f955f4c6e6bebc6bcf3d2492e827ae6262a923bd535a8",
+          "sourceSha256": "22159284ecc327eb9b9b9e52f56dd61d61c4f0d06a5ae68a3a26fda0ec009d83"
+        }
+      ]
+    }
+  },
+  "sharedStdlib": {
+    "files": 85,
+    "differ": 0
+  },
+  "dialectChecks": {
+    "windowsPython": {
+      "successfulCompilations": 32,
+      "expectedRejections": 22
+    },
+    "windowsSelfHostedObject": {
+      "successfulCompilations": 32,
+      "expectedRejections": 22
+    },
+    "linuxPythonAndSelfHostedDirect": {
+      "successfulCompilations": 32,
+      "expectedRejections": 22
+    }
+  }
+}

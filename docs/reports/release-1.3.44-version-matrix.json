@@ -1,0 +1,58 @@
+{
+  "release": "1.3.44",
+  "baseline": "1.3.43",
+  "floatPrint": {
+    "compilerHosts": [
+      "Python",
+      "self-hosted Windows x64",
+      "self-hosted Linux x64"
+    ],
+    "pipelines": [
+      "monolithic",
+      "objects"
+    ],
+    "comparison": "Exact stdout after line ending normalization",
+    "cases": [
+      {
+        "target": "windows-x64",
+        "fixture": "float_print.ml",
+        "successfulExecutions": 6,
+        "sha256": "3c661dbf1e7112df309dccd049351f5e5729448dbe9ec06d8f9a7b7f984c39a6"
+      },
+      {
+        "target": "windows-x64",
+        "fixture": "float_print.ml2",
+        "successfulExecutions": 6,
+        "sha256": "3644af5efb91ac0b305056e75b99cf3e794a5ec9fc716cf98c8c164d92441944"
+      },
+      {
+        "target": "linux-x64",
+        "fixture": "float_print.ml",
+        "successfulExecutions": 6,
+        "sha256": "21969c2d3449dca7f2a241f862b4f85ab06b88f3340dbc1c4b4db31bc9345348"
+      },
+      {
+        "target": "linux-x64",
+        "fixture": "float_print.ml2",
+        "successfulExecutions": 6,
+        "sha256": "6684d4b7bf11c4d38fae1fa900b21eb785d4f9965d2e2a3d3a82eb6c1f3fa38b"
+      }
+    ]
+  },
+  "astroFloatPrint": {
+    "script": "verify.py",
+    "passed": 12,
+    "compilers": [
+      "Python",
+      "self-hosted"
+    ]
+  },
+  "astroNumerics": {
+    "script": "compare.py",
+    "passed": 10,
+    "compilers": [
+      "Python",
+      "self-hosted"
+    ]
+  }
+}

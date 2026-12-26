@@ -14,6 +14,7 @@
 - [`mlc.native_semantics._identifier`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-identifier-function-identifier-name-qualified-mlc-native-semantics-ml-1693018541) — function
 - [`mlc.native_semantics._key_less`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-key-less-function-key-less-left-right-mlc-native-semantics-ml-2022460707) — function
 - [`mlc.native_semantics._member_name`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-member-name-function-member-name-name-mlc-native-semantics-ml-1889230801) — function
+- [`mlc.native_semantics._overload_internal`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-overload-internal-function-overload-internal-name-mlc-native-semantics-ml-1796724985) — function
 - [`mlc.native_semantics._type_name`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-type-name-function-type-name-state-kind-local-id-mlc-native-semantics-ml-1468442) — function
 - [`mlc.native_semantics._uses`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-uses-function-uses-node-keys-mlc-native-semantics-ml-1318646986) — function
 - [`mlc.native_semantics.active`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-active-function-active-state-type-slot-only-false-mlc-native-semantics-ml-1146202675) — function

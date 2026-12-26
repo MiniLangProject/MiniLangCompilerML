@@ -35,7 +35,7 @@ Insert a semantic key into the one-element fastmap container.
 | `key` | `dynamic` | — | Semantic key to add. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L146)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L152)
 
 <a id="function-function-mlc-native-semantics-arity-function-arity-text-mlc-native-semantics-ml-323774585"></a>
 ### _arity
@@ -71,7 +71,7 @@ Collect replacement-compatible keys from every declaration in the type graph.
 | `keys` | `dynamic` | — | Container collecting the discovered semantic keys. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L156)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L162)
 
 <a id="function-function-mlc-native-semantics-identifier-function-identifier-name-qualified-mlc-native-semantics-ml-1693018541"></a>
 ### _identifier
@@ -105,7 +105,7 @@ Semantic keys are ASCII; compare their bytes consistently across compilers.
 | `right` | `dynamic` | — | Second key to compare. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L299)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L309)
 
 <a id="function-function-mlc-native-semantics-member-name-function-member-name-name-mlc-native-semantics-ml-1889230801"></a>
 ### _member_name
@@ -123,6 +123,22 @@ Accept plain identifiers and __ml_hidden qualified member spellings.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L86)
 
+<a id="function-function-mlc-native-semantics-overload-internal-function-overload-internal-name-mlc-native-semantics-ml-1796724985"></a>
+### _overload_internal
+
+```ml
+function _overload_internal(name)
+```
+
+Keep compiler-generated overload slots out of the native module ABI.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `dynamic` | — | Lowered method name to check for an internal overload slot. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L95)
+
 <a id="function-function-mlc-native-semantics-type-name-function-type-name-state-kind-local-id-mlc-native-semantics-ml-1468442"></a>
 ### _type_name
 
@@ -139,7 +155,7 @@ Find the qualified name of a struct or enum by its local compiler id.
 | `local_id` | `dynamic` | — | Local numeric type id to resolve. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L403)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L413)
 
 <a id="function-function-mlc-native-semantics-uses-function-uses-node-keys-mlc-native-semantics-ml-1318646986"></a>
 ### _uses
@@ -156,7 +172,7 @@ Walk expressions and defaults without depending on compiler-internal fields.
 | `keys` | `dynamic` | — | Container collecting the semantic keys used by the node. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L227)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L235)
 
 <a id="function-function-mlc-native-semantics-active-function-active-state-type-slot-only-false-mlc-native-semantics-ml-1146202675"></a>
 ### active
@@ -189,7 +205,7 @@ Validate data-only metadata before generating a helper declaration.
 | `operation` | `dynamic` | — | Binary operation name to map onto a builtin. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L95)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L101)
 
 <a id="function-function-mlc-native-semantics-describe-key-function-describe-key-key-mlc-native-semantics-ml-853091485"></a>
 ### describe_key
@@ -205,7 +221,7 @@ Split a semantic key into kind, member, and arity, or return error 1662.
 | `key` | `dynamic` | — | Semantic key such as get:field or call:2. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L105)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L111)
 
 <a id="function-function-mlc-native-semantics-emit-enum-function-emit-enum-state-qname-local-id-variant-mlc-native-semantics-ml-750233655"></a>
 ### emit_enum
@@ -224,7 +240,7 @@ Emit an enum value tag, combining the shared type slot with the variant payload 
 | `variant` | `dynamic` | — | Enum variant payload encoded into the tag. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L492)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L502)
 
 <a id="function-function-mlc-native-semantics-encoded-key-function-encoded-key-key-mlc-native-semantics-ml-193156305"></a>
 ### encoded_key
@@ -285,7 +301,7 @@ Append helpers after language lowering; catalog is [[key, functionName], ...].
 | `requested_keys` | `dynamic` | <code>&#91;&#93;</code> | Explicit keys to generate in addition to the discovered ones. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L316)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L326)
 
 <a id="function-function-mlc-native-semantics-request-function-request-state-key-mlc-native-semantics-ml-2085558634"></a>
 ### request
@@ -302,7 +318,7 @@ Register a semantic key for bridge generation and return its function label.
 | `key` | `dynamic` | — | Semantic key to register. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L134)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L140)
 
 <a id="constant-constant-mlc-native-semantics-source-name-const-source-name-ml-native-semantics-mlc-native-semantics-ml-1159762222"></a>
 ### SOURCE_NAME
@@ -335,7 +351,7 @@ Compare a register against a type id, routing through the shared slot when one e
 | `width` | `dynamic` | <code>32</code> | Compare width in bits, either 32 or 64. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L439)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L449)
 
 <a id="function-function-mlc-native-semantics-type-slot-function-type-slot-state-kind-local-id-qname-mlc-native-semantics-ml-297579359"></a>
 ### type_slot
@@ -354,7 +370,7 @@ The binder writes the host ID directly into this module-owned uint64 slot.
 | `qname` | `dynamic` | <code>&#34;&#34;</code> | Qualified type name; resolved from state when empty. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L418)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L428)
 
 <a id="function-function-mlc-native-semantics-type-store-function-type-store-state-base-offset-kind-local-id-qname-mlc-native-semantics-ml-2023068911"></a>
 ### type_store
@@ -375,4 +391,4 @@ Store a type id at a memory operand, using the shared slot when one exists.
 | `qname` | `dynamic` | <code>&#34;&#34;</code> | Qualified type name passed to the slot lookup. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L471)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/native_semantics.ml#L481)

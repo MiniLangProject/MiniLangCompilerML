@@ -1,0 +1,31 @@
+{
+  "release": "1.3.42",
+  "baseline": "1.3.41",
+  "backendParity": {
+    "windows-x64": {
+      "identicalImageSets": 14,
+      "images": 84
+    },
+    "linux-x64": {
+      "identicalImageSets": 14,
+      "images": 84
+    }
+  },
+  "nativeFfi": {
+    "script": "tests/native_ffi/check.py",
+    "compilers": [
+      "Python",
+      "self-hosted"
+    ],
+    "targets": [
+      "windows-x64",
+      "linux-x64"
+    ],
+    "functionalChecksPassed": true,
+    "minimalFixtureParity": {
+      "windows-x64": "dabb824c75bcd16f118b0deb1f348955e9ee46619bcb8b26b8f06898514e6e4e",
+      "linux-x64": "9751ff04b4f95a4a339ecaece63b56a0197c05b93b1f944dcf424cf62eb942f1"
+    },
+    "fullFixtureWindowsBinaryParity": false
+  }
+}

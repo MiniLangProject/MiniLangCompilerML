@@ -173,7 +173,7 @@ function emit_callback(state, function_name, mode, node, fn, ret_converter, arg_
     state = core.emit_to_double_xmm(state, 0, "__darwin_callback_failed")
     a.movq_r64_xmm(asm, "rax", "xmm0")
   else
-    state = arg_converter(state, result, "__darwin_callback_failed", t.ast_pos(node), "")
+    state = arg_converter(state, result, "__darwin_callback_failed", t.ast_pos(node), 0, 0)
   end if
   a.mov_membase_disp_r64(asm, "rsp", native_result, "rax")
   a.mov_r64_membase_disp(asm, "rax", "rsp", owner)
@@ -371,7 +371,7 @@ function emit_indirect_call(state, call_args, mode, emit_expression, arg_convert
       state = core.emit_to_double_xmm(state, 0, fail)
       a.movsd_membase_disp_xmm(asm, "rsp", raw + index * 8, "xmm0")
     else
-      state = arg_converter(state, ty, fail, 0, "")
+      state = arg_converter(state, ty, fail, 0, roots + index * 8, 0)
       if index == 0 then
         a.test_r64_r64(asm, "rax", "rax")
         a.jcc(asm, "e", fail)

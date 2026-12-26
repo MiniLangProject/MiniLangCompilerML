@@ -28,7 +28,7 @@ Provide the arr concat chunks balanced compiler utility operation.
 | `parts` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1333)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1237)
 
 <a id="function-function-mlc-tools-arr-copy-prefix-function-arr-copy-prefix-arr-n-mlc-tools-ml-728550065"></a>
 ### _arr_copy_prefix
@@ -45,7 +45,7 @@ Provide the arr copy prefix compiler utility operation.
 | `n` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1230)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1134)
 
 <a id="function-function-mlc-tools-arr-fill-function-arr-fill-n-fill-mlc-tools-ml-178556933"></a>
 ### _arr_fill
@@ -62,7 +62,7 @@ Provide the arr fill compiler utility operation.
 | `fill` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1221)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1125)
 
 <a id="function-function-mlc-tools-arr-tail-from-array-function-arr-tail-from-array-arr-cap-mlc-tools-ml-1753405711"></a>
 ### _arr_tail_from_array
@@ -79,7 +79,7 @@ Provide the arr tail from array compiler utility operation.
 | `cap` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1270)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1174)
 
 <a id="function-function-mlc-tools-arr-tail-new-function-arr-tail-new-cap-mlc-tools-ml-1217985466"></a>
 ### _arr_tail_new
@@ -95,7 +95,7 @@ Provide the arr tail new compiler utility operation.
 | `cap` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1262)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1166)
 
 <a id="function-function-mlc-tools-arr-tail-to-array-function-arr-tail-to-array-tail-mlc-tools-ml-1979359264"></a>
 ### _arr_tail_to_array
@@ -111,7 +111,7 @@ Provide the arr tail to array compiler utility operation.
 | `tail` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1354)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1258)
 
 <a id="function-function-mlc-tools-arr-unwrap-value-function-arr-unwrap-value-value-mlc-tools-ml-92285567"></a>
 ### _arr_unwrap_value
@@ -127,7 +127,7 @@ Provide the arr unwrap value compiler utility operation.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1250)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1154)
 
 <a id="global-global-mlc-tools-arr-void-sentinel-arr-void-sentinel-mlc-tools-ml-2039927258"></a>
 ### _arr_void_sentinel
@@ -155,7 +155,7 @@ Provide the arr wrap value compiler utility operation.
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1241)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1145)
 
 <a id="global-global-mlc-tools-ast-bin-cap-ast-bin-cap-mlc-tools-ml-941289098"></a>
 ### _ast_bin_cap
@@ -504,7 +504,7 @@ Provide the inline compiler utility operation.
 | `bp` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1822)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1726)
 
 <a id="function-function-mlc-tools-bp-chunk-get-function-bp-chunk-get-bp-idx-mlc-tools-ml-1210112987"></a>
 ### _bp_chunk_get
@@ -521,7 +521,7 @@ Provide the bp chunk get compiler utility operation.
 | `idx` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1842)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1746)
 
 <a id="function-function-mlc-tools-bp-chunk-push-function-bp-chunk-push-bp-page-mlc-tools-ml-22882391"></a>
 ### _bp_chunk_push
@@ -538,7 +538,7 @@ Provide the bp chunk push compiler utility operation.
 | `page` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1883)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1787)
 
 <a id="function-function-mlc-tools-bp-chunk-set-function-bp-chunk-set-bp-idx-page-mlc-tools-ml-702734724"></a>
 ### _bp_chunk_set
@@ -556,7 +556,7 @@ Provide the bp chunk set compiler utility operation.
 | `page` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1867)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1771)
 
 <a id="function-function-mlc-tools-bp-ensure-function-bp-ensure-bp-need-mlc-tools-ml-395796612"></a>
 ### _bp_ensure
@@ -573,7 +573,7 @@ Provide the bp ensure compiler utility operation.
 | `need` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1892)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1796)
 
 <a id="function-function-mlc-tools-chunks-is-paged-inline-function-chunks-is-paged-chunks-mlc-tools-ml-133065431"></a>
 ### _chunks_is_paged
@@ -589,7 +589,7 @@ Provide the inline compiler utility operation.
 | `chunks` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1400)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1304)
 
 <a id="function-function-mlc-tools-chunks-materialize-function-chunks-materialize-chunks-mlc-tools-ml-629470818"></a>
 ### _chunks_materialize
@@ -605,7 +605,7 @@ Provide the chunks materialize compiler utility operation.
 | `chunks` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1473)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1377)
 
 <a id="function-function-mlc-tools-chunks-paged-from-array-function-chunks-paged-from-array-chunks-mlc-tools-ml-1180778236"></a>
 ### _chunks_paged_from_array
@@ -621,7 +621,7 @@ Provide the chunks paged from array compiler utility operation.
 | `chunks` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1446)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1350)
 
 <a id="function-function-mlc-tools-chunks-paged-new-function-chunks-paged-new-mlc-tools-ml-1761353226"></a>
 ### _chunks_paged_new
@@ -633,7 +633,7 @@ function _chunks_paged_new()
 Provide the chunks paged new compiler utility operation.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1408)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1312)
 
 <a id="function-function-mlc-tools-chunks-paged-push-function-chunks-paged-push-chunks-chunk-mlc-tools-ml-560933513"></a>
 ### _chunks_paged_push
@@ -650,7 +650,7 @@ Provide the chunks paged push compiler utility operation.
 | `chunk` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1414)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1318)
 
 <a id="function-function-mlc-tools-chunks-paged-tag-inline-function-chunks-paged-tag-mlc-tools-ml-312589883"></a>
 ### _chunks_paged_tag
@@ -662,7 +662,7 @@ inline function _chunks_paged_tag()
 Provide the inline compiler utility operation.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1394)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1298)
 
 <a id="function-function-mlc-tools-chunks-push-chunk-function-chunks-push-chunk-chunks-chunk-mlc-tools-ml-1249179521"></a>
 ### _chunks_push_chunk
@@ -679,7 +679,7 @@ Provide the chunks push chunk compiler utility operation.
 | `chunk` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1457)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1361)
 
 <a id="extern_function-extern-function-mlc-tools-copy-native-bytes-extern-function-copy-native-bytes-destination-as-ptr-source-as-ptr-count-as-u64-from-kernel32-dll-symbol-rtlmovememory-returns-void-mlc-tools-ml-106431329"></a>
 ### _copy_native_bytes
@@ -699,38 +699,7 @@ Provide the copy native bytes compiler utility operation.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L44)
 
-<a id="function-function-mlc-tools-f32-is-inf-inline-function-f32-is-inf-v-mlc-tools-ml-1561788679"></a>
-### _f32_is_inf
-
-```ml
-inline function _f32_is_inf(v)
-```
-
-Provide the inline compiler utility operation.
-
-| Parameter | Type | Default | Description |
-| --- | --- | --- | --- |
-| `v` | `dynamic` | — |  |
-
-
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1114)
-
-<a id="function-function-mlc-tools-f32-is-nan-inline-function-f32-is-nan-v-mlc-tools-ml-216685591"></a>
-### _f32_is_nan
-
-```ml
-inline function _f32_is_nan(v)
-```
-
-Reports whether a float value is NaN.
-
-| Parameter | Type | Default | Description |
-| --- | --- | --- | --- |
-| `v` | `dynamic` | — |  |
-
-
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1108)
-
+- [mlc.tools._Float32Constant](Type-mlc-tools-float32constant-117725902.md) — struct
 <a id="function-function-mlc-tools-fm-hash-any-function-fm-hash-any-key-mlc-tools-ml-406633905"></a>
 ### _fm_hash_any
 
@@ -894,7 +863,7 @@ Provide the arr chunk count compiler utility operation.
 | `builder` | `dynamic` | — | Value supplied for `builder`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1789)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1693)
 
 <a id="function-function-mlc-tools-arr-chunk-finish-function-arr-chunk-finish-builder-mlc-tools-ml-432097025"></a>
 ### arr_chunk_finish
@@ -910,7 +879,7 @@ Provide the arr chunk finish compiler utility operation.
 | `builder` | `dynamic` | — | Value supplied for `builder`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1781)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1685)
 
 <a id="function-function-mlc-tools-arr-chunk-get-function-arr-chunk-get-builder-idx-defaultv-mlc-tools-ml-1773739253"></a>
 ### arr_chunk_get
@@ -928,7 +897,7 @@ Provide the arr chunk get compiler utility operation.
 | `defaultv` | `dynamic` | — | Value supplied for `defaultv`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1798)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1702)
 
 <a id="function-function-mlc-tools-arr-chunk-new-function-arr-chunk-new-cap-mlc-tools-ml-928944558"></a>
 ### arr_chunk_new
@@ -944,7 +913,7 @@ Create a chunked array builder with the requested tail capacity.
 | `cap` | `dynamic` | — | Value supplied for `cap`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1496)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1400)
 
 <a id="function-function-mlc-tools-arr-chunk-push-function-arr-chunk-push-builder-value-mlc-tools-ml-4942530"></a>
 ### arr_chunk_push
@@ -961,7 +930,7 @@ Provide the arr chunk push compiler utility operation.
 | `value` | `dynamic` | — | Value to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1544)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1448)
 
 <a id="function-function-mlc-tools-arr-chunk-push-all-function-arr-chunk-push-all-builder-values-mlc-tools-ml-1045375835"></a>
 ### arr_chunk_push_all
@@ -978,7 +947,7 @@ Provide the arr chunk push all compiler utility operation.
 | `values` | `dynamic` | — | Values to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1806)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1710)
 
 <a id="function-function-mlc-tools-arr-chunk-tail-get-function-arr-chunk-tail-get-tail-idx-defaultv-mlc-tools-ml-814018366"></a>
 ### arr_chunk_tail_get
@@ -996,7 +965,7 @@ Provide the arr chunk tail get compiler utility operation.
 | `defaultv` | `dynamic` | — | Value supplied for `defaultv`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1299)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1203)
 
 <a id="function-function-mlc-tools-arr-chunk-tail-len-inline-function-arr-chunk-tail-len-tail-mlc-tools-ml-1369721375"></a>
 ### arr_chunk_tail_len
@@ -1012,7 +981,7 @@ Returns the number of live elements in a chunk tail.
 | `tail` | `dynamic` | — | Value supplied for `tail`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1284)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1188)
 
 <a id="function-function-mlc-tools-arr-chunk-tail-set-function-arr-chunk-tail-set-tail-idx-value-mlc-tools-ml-969163644"></a>
 ### arr_chunk_tail_set
@@ -1030,7 +999,7 @@ Provide the arr chunk tail set compiler utility operation.
 | `value` | `dynamic` | — | Value to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1315)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1219)
 
 <a id="function-function-mlc-tools-arr-chunked-count-function-arr-chunked-count-chunks-tail-cap-mlc-tools-ml-2019348862"></a>
 ### arr_chunked_count
@@ -1048,7 +1017,7 @@ Provide the arr chunked count compiler utility operation.
 | `cap` | `dynamic` | — | Value supplied for `cap`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1713)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1617)
 
 <a id="function-function-mlc-tools-arr-chunked-finish-function-arr-chunked-finish-chunks-tail-mlc-tools-ml-746745258"></a>
 ### arr_chunked_finish
@@ -1065,7 +1034,7 @@ Provide the arr chunked finish compiler utility operation.
 | `tail` | `dynamic` | — | Value supplied for `tail`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1680)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1584)
 
 <a id="function-function-mlc-tools-arr-chunked-get-function-arr-chunked-get-chunks-tail-idx-cap-defaultv-mlc-tools-ml-245430672"></a>
 ### arr_chunked_get
@@ -1085,7 +1054,7 @@ Provide the arr chunked get compiler utility operation.
 | `defaultv` | `dynamic` | — | Value supplied for `defaultv`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1738)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1642)
 
 <a id="function-function-mlc-tools-arr-chunked-groups-function-arr-chunked-groups-chunks-tail-mlc-tools-ml-456156734"></a>
 ### arr_chunked_groups
@@ -1102,7 +1071,7 @@ Return the storage groups of a chunked sequence without flattening their element
 | `tail` | `dynamic` | — | Value supplied for `tail`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1695)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1599)
 
 <a id="function-function-mlc-tools-arr-chunked-pop-function-arr-chunked-pop-chunks-tail-cap-mlc-tools-ml-1083390734"></a>
 ### arr_chunked_pop
@@ -1120,7 +1089,7 @@ Pop the last chunked value without flattening the sequence. Refill an empty tail
 | `cap` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1556)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1460)
 
 <a id="function-function-mlc-tools-arr-chunked-push-function-arr-chunked-push-chunks-tail-value-cap-mlc-tools-ml-1590641689"></a>
 ### arr_chunked_push
@@ -1139,7 +1108,7 @@ Provide the arr chunked push compiler utility operation.
 | `cap` | `dynamic` | — | Value supplied for `cap`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1507)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1411)
 
 <a id="function-function-mlc-tools-arr-drop-last-function-arr-drop-last-values-mlc-tools-ml-425046980"></a>
 ### arr_drop_last
@@ -1172,7 +1141,7 @@ Flatten existing chunk groups plus the active tail directly into the final array
 | `tail_arr` | `dynamic` | — | Value supplied for `tail_arr`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1618)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1522)
 
 <a id="function-function-mlc-tools-arr-merge-chunks-balanced-function-arr-merge-chunks-balanced-chunks-mlc-tools-ml-1076984976"></a>
 ### arr_merge_chunks_balanced
@@ -1188,7 +1157,7 @@ Provide the arr merge chunks balanced compiler utility operation.
 | `chunks` | `dynamic` | — | Value supplied for `chunks`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1588)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1492)
 
 <a id="function-function-mlc-tools-arr-merge-variadic-parts-function-arr-merge-variadic-parts-parts-mlc-tools-ml-1010500314"></a>
 ### arr_merge_variadic_parts
@@ -1204,7 +1173,7 @@ Merge short-lived call-site parts without first allocating an outer array. The v
 | `parts...` | `dynamic` | — | Value supplied for `parts`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1650)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1554)
 
 <a id="function-function-mlc-tools-arr-vec-clear-function-arr-vec-clear-vec-mlc-tools-ml-1133666688"></a>
 ### arr_vec_clear
@@ -1770,7 +1739,7 @@ Provide the byte pages append compiler utility operation.
 | `src` | `dynamic` | — | Value supplied for `src`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1946)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1850)
 
 <a id="function-function-mlc-tools-byte-pages-append-string-function-byte-pages-append-string-bp-text-mlc-tools-ml-1531761367"></a>
 ### byte_pages_append_string
@@ -1787,7 +1756,7 @@ Append a string's UTF-8 payload without first allocating an equally large tempor
 | `text` | `dynamic` | — | Text to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1975)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1879)
 
 <a id="function-function-mlc-tools-byte-pages-append-u16-function-byte-pages-append-u16-bp-value-mlc-tools-ml-8321011"></a>
 ### byte_pages_append_u16
@@ -1804,7 +1773,7 @@ Append one little-endian 16-bit value without a temporary bytes object.
 | `value` | `dynamic` | — | Value to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2005)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1909)
 
 <a id="function-function-mlc-tools-byte-pages-append-u32-function-byte-pages-append-u32-bp-value-mlc-tools-ml-903967159"></a>
 ### byte_pages_append_u32
@@ -1821,7 +1790,7 @@ Append one little-endian 32-bit value without allocating a temporary four-byte o
 | `value` | `dynamic` | — | Value to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2030)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1934)
 
 <a id="function-function-mlc-tools-byte-pages-append-u64-function-byte-pages-append-u64-bp-value-mlc-tools-ml-753763469"></a>
 ### byte_pages_append_u64
@@ -1838,7 +1807,7 @@ Append one little-endian 64-bit value. MiniLang integers carry 61 payload bits; 
 | `value` | `dynamic` | — | Value to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2062)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1966)
 
 <a id="function-function-mlc-tools-byte-pages-get-byte-function-byte-pages-get-byte-bp-idx-defaultv-mlc-tools-ml-327960060"></a>
 ### byte_pages_get_byte
@@ -1856,7 +1825,7 @@ Provide the byte pages get byte compiler utility operation.
 | `defaultv` | `dynamic` | — | Value supplied for `defaultv`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2175)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2079)
 
 <a id="function-function-mlc-tools-byte-pages-len-function-byte-pages-len-bp-mlc-tools-ml-1492352224"></a>
 ### byte_pages_len
@@ -1872,7 +1841,7 @@ Provide the byte pages len compiler utility operation.
 | `bp` | `dynamic` | — | Value supplied for `bp`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1904)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1808)
 
 <a id="function-function-mlc-tools-byte-pages-new-function-byte-pages-new-mlc-tools-ml-454273826"></a>
 ### byte_pages_new
@@ -1884,7 +1853,7 @@ function byte_pages_new()
 Create an empty paged byte buffer.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1816)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1720)
 
 <a id="function-function-mlc-tools-byte-pages-page-function-byte-pages-page-bp-page-index-mlc-tools-ml-1020656758"></a>
 ### byte_pages_page
@@ -1901,7 +1870,7 @@ Provide the byte pages page compiler utility operation.
 | `page_index` | `dynamic` | — | Value supplied for `page_index`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1924)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1828)
 
 <a id="function-function-mlc-tools-byte-pages-page-count-function-byte-pages-page-count-bp-mlc-tools-ml-818479086"></a>
 ### byte_pages_page_count
@@ -1917,7 +1886,7 @@ Expose read-only pages to streaming serializers. The final page may contain spar
 | `bp` | `dynamic` | — | Value supplied for `bp`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1912)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1816)
 
 <a id="function-function-mlc-tools-byte-pages-page-used-function-byte-pages-page-used-bp-page-index-mlc-tools-ml-64526912"></a>
 ### byte_pages_page_used
@@ -1934,7 +1903,7 @@ Provide the byte pages page used compiler utility operation.
 | `page_index` | `dynamic` | — | Value supplied for `page_index`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1933)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1837)
 
 <a id="function-function-mlc-tools-byte-pages-set-byte-function-byte-pages-set-byte-bp-idx-value-mlc-tools-ml-1066816434"></a>
 ### byte_pages_set_byte
@@ -1952,7 +1921,7 @@ Provide the byte pages set byte compiler utility operation.
 | `value` | `dynamic` | — | Value to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2155)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2059)
 
 <a id="function-function-mlc-tools-byte-pages-to-bytes-function-byte-pages-to-bytes-bp-mlc-tools-ml-1090167482"></a>
 ### byte_pages_to_bytes
@@ -1968,7 +1937,7 @@ Provide the byte pages to bytes compiler utility operation.
 | `bp` | `dynamic` | — | Value supplied for `bp`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2127)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2031)
 
 <a id="function-function-mlc-tools-byte-pages-write-at-function-byte-pages-write-at-bp-offset-src-mlc-tools-ml-949290513"></a>
 ### byte_pages_write_at
@@ -1986,7 +1955,7 @@ Provide the byte pages write at compiler utility operation.
 | `src` | `dynamic` | — | Value supplied for `src`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L2095)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1999)
 
 - [mlc.tools.BytePages](Type-mlc-tools-bytepages-121699952.md) — struct
 <a id="function-function-mlc-tools-enc-bool-function-enc-bool-b-mlc-tools-ml-1930511380"></a>
@@ -2227,14 +2196,14 @@ Enable precise reference release only for phase-local maps. Production symbol an
 function try_enc_float_immediate(x)
 ```
 
-Provide the try enc float immediate compiler utility operation.
+Encode an immediate only if binary32 represents the original float exactly.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `x` | `dynamic` | — | Value supplied for `x`. |
+| `x` | `dynamic` | — | Value supplied for the constant. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1123)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/tools.ml#L1114)
 
 <a id="function-function-mlc-tools-u16-function-u16-x-mlc-tools-ml-1877433222"></a>
 ### u16

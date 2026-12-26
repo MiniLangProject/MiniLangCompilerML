@@ -376,7 +376,7 @@ end function
 /// @param kind Declared C result kind whose range must be enforced.
 /// @param fail Label jumped to when the value does not fit the declared width.
 function _integer_to_native(state, kind, fail)
-  state = expr._emit_extern_arg_to_native(state, "i64", fail, 0, "")
+  state = expr._emit_extern_arg_to_native(state, "i64", fail, 0, 0, 0)
   limited = true
   low = 0
   high = 0
@@ -610,7 +610,7 @@ function _emit_export(state, spec, index)
     if result == "f32" then state.asm = a.cvtsd2ss_xmm_xmm(state.asm, "xmm0", "xmm0") end if
     state.asm = a.movq_r64_xmm(state.asm, "rax", "xmm0")
   else if result == "bool" then
-    state = expr._emit_extern_arg_to_native(state, "bool", invalid, 0, "")
+    state = expr._emit_extern_arg_to_native(state, "bool", invalid, 0, 0, 0)
   else
     result_kind = result
     if result == "status" then result_kind = "i64" end if

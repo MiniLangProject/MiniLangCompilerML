@@ -1236,6 +1236,13 @@
           "float": false,
           "zero_is_void": false,
           "extension": true
+        },
+        {
+          "name": "_method_modifiers",
+          "wire_name": "_method_modifiers",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
         }
       ]
     },

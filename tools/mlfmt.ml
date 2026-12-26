@@ -617,6 +617,15 @@ function emit_formatted_code(bb, code)
       i = i + 1
       while i < len(code2)
         c = code2[i]
+        if (c == 43 or c == 45) and i + 1 < len(code2) and _isDigit(code2[i + 1]) then
+          before = code2[i - 1]
+          prefix = code2[st + 1]
+          radix = code2[st] == 48 and (prefix == 120 or prefix == 88 or prefix == 98 or prefix == 66)
+          if (before == 101 or before == 69) and not radix then
+            i = i + 1
+            continue
+          end if
+        end if
         if _isDigit(c) or _isAlpha(c) or c == 46 or c == 120 or c == 88 or c == 98 or c == 66 then
           i = i + 1
         else

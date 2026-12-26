@@ -18,6 +18,10 @@ FIXTURES = (
     "language_class.ml",
     "language_interface.ml",
     "language_class_constructors.ml",
+    "ml2/constructors.ml",
+    "ml2/constructors.ml2",
+    "ml2/method_overloads.ml",
+    "ml2/method_overloads.ml2",
     "language_class_many_args.ml",
     "language_class_dispatch.ml",
     "language_class_features.ml",
@@ -79,7 +83,7 @@ def main():
                 executed = False
                 for host, command in hosts:
                     for pipeline in ("--no-object-pipeline", "--object-pipeline"):
-                        output = Path(temporary) / f"{target}-{fixture}-{host}-{pipeline[2:]}"
+                        output = Path(temporary) / f"{target}-{Path(fixture).name}-{host}-{pipeline[2:]}"
                         path = linux_path if host == "linux-ml" else lambda p: str(Path(p).resolve())
                         invoke([*command, path(fixtures / fixture), path(output),
                                 "-I", path(root), "--target", target, pipeline])

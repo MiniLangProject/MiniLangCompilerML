@@ -34,6 +34,18 @@ Return the generated minux unpacking stub.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pack_loader_bytes.ml#L22)
 
+<a id="function-function-mlc-pack-loader-bytes-shared-function-shared-mlc-pack-loader-bytes-ml-820784798"></a>
+### shared
+
+```ml
+function shared()
+```
+
+Return the generated shared unpacking stub.
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/pack_loader_bytes.ml#L28)
+
 <a id="function-function-mlc-pack-loader-bytes-windows-function-windows-mlc-pack-loader-bytes-ml-1464735648"></a>
 ### windows
 

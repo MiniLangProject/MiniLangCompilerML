@@ -2188,11 +2188,7 @@ function _opt_emit_float_loop(state, node)
 
   for each rejoin in integer_rejoins[0]
     state.asm = a.mark(state.asm, rejoin[0])
-    // RAX still holds CVTTSD2SI's result. Reproduce tagged signed61 wrapping,
-    // including the unordered/equal NaN branch, without committing raw state.
-    state.asm = a.shl_r64_imm8(state.asm, "rax", 3)
-    state.asm = a.or_rax_imm8(state.asm, c.TAG_INT)
-    state.asm = a.sar_r64_imm8(state.asm, "rax", 3)
+    // RAX holds a representable exact integer from the range guard.
     state.asm = a.cvtsi2sd_xmm_r64(state.asm, "xmm0", "rax")
     state.asm = a.jmp(state.asm, rejoin[1])
   end for
@@ -3019,9 +3015,8 @@ function _emit_execution_stmt(state, stmt, k)
     state.label_id = state.label_id + 1
     l_int = "print_int_" + lid_p
     l_bool = "print_bool_" + lid_p
-    l_enum = "print_enum_" + lid_p
+    l_convert = "print_convert_" + lid_p
     l_ptr = "print_ptr_" + lid_p
-    l_float = "print_float_" + lid_p
     l_void = "print_void_" + lid_p
     l_uns = "print_uns_" + lid_p
     l_end = "print_end_" + lid_p
@@ -3035,9 +3030,9 @@ function _emit_execution_stmt(state, stmt, k)
     state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_BOOL)
     state.asm = a.jcc(state.asm, "e", l_bool)
     state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_ENUM)
-    state.asm = a.jcc(state.asm, "e", l_enum)
+    state.asm = a.jcc(state.asm, "e", l_convert)
     state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_FLOAT)
-    state.asm = a.jcc(state.asm, "e", l_float)
+    state.asm = a.jcc(state.asm, "e", l_convert)
     state.asm = a.cmp_r64_imm(state.asm, "r10", c.TAG_PTR)
     state.asm = a.jcc(state.asm, "e", l_ptr)
     state.asm = a.jmp(state.asm, l_uns)
@@ -3048,20 +3043,10 @@ function _emit_execution_stmt(state, stmt, k)
     state = exprmod._emit_auto_errprop(state)
     state.asm = a.jmp(state.asm, l_end)
 
-    state.asm = a.mark(state.asm, l_enum)
-    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
-    state.asm = a.call(state.asm, "fn_value_to_string")
-    state.asm = a.mov_r32_membase_disp(state.asm, "r8d", "rax", 4)
-    state.asm = a.lea_r64_membase_disp(state.asm, "rdx", "rax", 8)
-    state = core.emit_writefile_ptr_len(state)
-    state = core.emit_writefile(state, "nl", 1)
-    state.asm = a.jmp(state.asm, l_end)
-
     state.asm = a.mark(state.asm, l_ptr)
     state.asm = a.movzx_r32_membase_disp(state.asm, "edx", "rax", 0)
     l_pstr = "print_ptr_str_" + lid_p
     l_parr = "print_ptr_arr_" + lid_p
-    l_pflt = "print_ptr_flt_" + lid_p
     l_pbytes = "print_ptr_bytes_" + lid_p
     l_pstt = "print_ptr_stt_" + lid_p
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRING)
@@ -3071,7 +3056,7 @@ function _emit_execution_stmt(state, stmt, k)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_ARRAY_IMM)
     state.asm = a.jcc(state.asm, "e", l_parr)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_FLOAT)
-    state.asm = a.jcc(state.asm, "e", l_pflt)
+    state.asm = a.jcc(state.asm, "e", l_convert)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_BYTES)
     state.asm = a.jcc(state.asm, "e", l_pbytes)
     state.asm = a.cmp_r32_imm(state.asm, "edx", c.OBJ_STRUCTTYPE)
@@ -3082,41 +3067,14 @@ function _emit_execution_stmt(state, stmt, k)
     state.asm = a.lea_rax_rip(state.asm, "obj_type_struct")
     state.asm = a.jmp(state.asm, l_pstr)
 
+    // Enums and floats use the same conversion as str().
+    state.asm = a.mark(state.asm, l_convert)
+    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
+    state.asm = a.call(state.asm, "fn_value_to_string")
+
     state.asm = a.mark(state.asm, l_pstr)
     state.asm = a.mov_r32_membase_disp(state.asm, "r8d", "rax", 4)
     state.asm = a.lea_r64_membase_disp(state.asm, "rdx", "rax", 8)
-    state = core.emit_writefile_ptr_len(state)
-    state = core.emit_writefile(state, "nl", 1)
-    state.asm = a.jmp(state.asm, l_end)
-
-    state.asm = a.mark(state.asm, l_pflt)
-    state = core.emit_to_double_xmm(state, 0, l_uns)
-    state.asm = a.mov_r32_imm32(state.asm, "edx", 15)
-    state.asm = a.lea_rax_rip(state.asm, "floatbuf")
-    state.asm = a.mov_r64_r64(state.asm, "r8", "rax")
-    state.asm = a.mov_rax_rip_qword(state.asm, "iat__gcvt")
-    state.asm = a.call_rax(state.asm)
-    state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
-    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
-    state.asm = a.call(state.asm, "fn_strlen")
-    state.asm = a.mov_r8d_edx(state.asm)
-    state.asm = a.mov_r64_r64(state.asm, "rdx", "r11")
-    state = core.emit_writefile_ptr_len(state)
-    state = core.emit_writefile(state, "nl", 1)
-    state.asm = a.jmp(state.asm, l_end)
-
-    state.asm = a.mark(state.asm, l_float)
-    state = core.emit_to_double_xmm(state, 0, l_uns)
-    state.asm = a.mov_r32_imm32(state.asm, "edx", 15)
-    state.asm = a.lea_rax_rip(state.asm, "floatbuf")
-    state.asm = a.mov_r64_r64(state.asm, "r8", "rax")
-    state.asm = a.mov_rax_rip_qword(state.asm, "iat__gcvt")
-    state.asm = a.call_rax(state.asm)
-    state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
-    state.asm = a.mov_r64_r64(state.asm, "rcx", "rax")
-    state.asm = a.call(state.asm, "fn_strlen")
-    state.asm = a.mov_r8d_edx(state.asm)
-    state.asm = a.mov_r64_r64(state.asm, "rdx", "r11")
     state = core.emit_writefile_ptr_len(state)
     state = core.emit_writefile(state, "nl", 1)
     state.asm = a.jmp(state.asm, l_end)
@@ -5143,6 +5101,8 @@ function _scalar_candidates(state, fn_node)
     if count != 1 or shadowed then continue end if
     if local.boxed or local.kind != "local" then continue end if
     qname = exprmod._qualify_identifier(state, raw)
+    // Classes may run a constructor before the first field read.
+    if typeof(_named_array_get(state.class_ancestors, qname)) == "array" then continue end if
     binary_layout = exprmod._extern_struct_get(state, qname)
     if typeof(binary_layout) == "struct" and try(binary_layout.is_binary) == true then continue end if
     fields = exprmod._state_struct_fields_get(state, qname)
@@ -8961,7 +8921,7 @@ function _collect_program_decls(state, stmts, prefix, current_file, file_prefixe
         state.class_bases = _strpair_set(state.class_bases, sqn, _coerce_name(st.base))
         if try(st.is_abstract) == true then state.abstract_classes = state.abstract_classes + [sqn] end if
         if try(st.is_abstract) != true and typeof(try(st.constructor_min)) == "int" and st.constructor_min >= 0 then
-          state.class_constructor_arities = _named_array_set(state.class_constructor_arities, sqn, [st.constructor_min, st.constructor_max])
+          state.class_constructor_arities = _named_array_set(state.class_constructor_arities, sqn, [st.constructor_min, st.constructor_max, ml.constructor_signatures(st)])
         end if
         ancestors = try(st._class_ancestors)
         if typeof(ancestors) != "array" then ancestors = [] end if
@@ -10702,6 +10662,11 @@ function prepare_program_for_objects(state, program)
   if typeof(state.heap_config) != "array" then state.heap_config = [] end if
   state.heap_config = state.heap_config + [["darwin_callbacks", callbacks_possible]]
   state.native_threads_possible = state.library_mode or state.native_host_mode or _stmts_use_native_threads(program) or mem._heap_cfg_get_bool(state, "gc_concurrent", false) or callbacks_possible
+  // Reserve the Windows callback slot during planning, before module guards.
+  if th.uses_win_host_tls(state) then
+    state.data = d.data_pad_align(state.data, 8)
+    state.data = d.data_add_u64(state.data, "host_callback_tls_index", 0xFFFFFFFF)
+  end if
   stats_requested = state.native_host_mode or state.native_module_mode or _stmts_use_gc_stats(program)
   frame_requested = state.native_host_mode or state.native_module_mode or _stmts_reference_builtin("gc_frame_step", program)
   if typeof(state.heap_config) != "array" then state.heap_config = [] end if
@@ -10844,7 +10809,9 @@ function prepare_program_for_objects(state, program)
         function_name = _coerce_name(pair[1])
         definition = _user_function_get_node(state, function_name)
         if typeof(definition) != "struct" then continue end if
-        key = method_name + "$" + len(definition.params)
+        source_name = method_name
+        if s.startsWith(method_name, "__ml_overload$") then source_name = s.split(method_name, "$")[1] end if
+        key = source_name + "$" + len(definition.params)
         bucket = t.fastmap_get(state.method_candidates, key, void)
         if t.arr_vec_is(bucket) == false then bucket = t.arr_vec_new(8) end if
         bucket = t.arr_vec_push(bucket, [receiver_id, function_name])
@@ -12559,6 +12526,10 @@ function max_calls_expr(state, ex, owner = void, seen_defaults = void)
         if typeof(signature) == "struct" and typeof(try(signature.params)) == "array" then m = _max_calls_int(m, len(signature.params)) end if
         ctor = _named_array_get(state.class_constructor_arities, name)
         if typeof(ctor) == "array" and len(ctor) >= 2 then
+          for each method in ctor[2]
+            factory = "__ml_ctor$" + name + "$" + method.name
+            if typeof(_user_function_get_node(state, factory)) == "struct" then declarations = _arr_add_unique(declarations, factory) end if
+          end for
           ctor_name = "__ml_ctor$" + name + "$" + ctor[1]
           if typeof(_user_function_get_node(state, ctor_name)) == "struct" then declarations = _arr_add_unique(declarations, ctor_name) end if
         end if

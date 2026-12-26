@@ -32,7 +32,7 @@ Emit extern dll base for the Linux x64 runtime.
 | `dll` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L50)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L52)
 
 <a id="function-function-mlc-linux-runtime-pthread-runtime-blob-function-pthread-runtime-blob-mlc-linux-runtime-ml-494942306"></a>
 ### _pthread_runtime_blob
@@ -44,7 +44,7 @@ function _pthread_runtime_blob()
 Generated pthread-backed replacement for the legacy CreateThread through CloseHandle portion of _runtime_blob. Internal branches are pre-resolved; the three dynamic pthread calls are registered as RIP patches by emit_runtime.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L214)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L224)
 
 <a id="function-function-mlc-linux-runtime-runtime-blob-raw-function-runtime-blob-raw-mlc-linux-runtime-ml-1501145666"></a>
 ### _runtime_blob_raw
@@ -56,7 +56,7 @@ function _runtime_blob_raw()
 Emit runtime blob raw for the Linux x64 runtime.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L194)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L204)
 
 <a id="function-function-mlc-linux-runtime-runtime-labels-function-runtime-labels-mlc-linux-runtime-ml-971158720"></a>
 ### _runtime_labels
@@ -68,7 +68,7 @@ function _runtime_labels()
 Emit runtime labels for the Linux x64 runtime.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L163)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L165)
 
 <a id="function-function-mlc-linux-runtime-runtime-non-thread-parts-function-runtime-non-thread-parts-mlc-linux-runtime-ml-513965488"></a>
 ### _runtime_non_thread_parts
@@ -80,7 +80,7 @@ function _runtime_non_thread_parts()
 Split the stable non-thread helpers around the complete superseded native thread range. emit_runtime inserts the canonical pthread block between them.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L205)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L215)
 
 <a id="function-function-mlc-linux-runtime-emit-runtime-function-emit-runtime-state-mlc-linux-runtime-ml-2109134943"></a>
 ### emit_runtime
@@ -96,7 +96,7 @@ Emit emit runtime for the Linux x64 runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L221)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L231)
 
 <a id="function-function-mlc-linux-runtime-emit-startup-function-emit-startup-state-mlc-linux-runtime-ml-1287943791"></a>
 ### emit_startup
@@ -112,7 +112,7 @@ Emit emit startup for the Linux x64 runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L123)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L125)
 
 <a id="function-function-mlc-linux-runtime-prepare-dynamic-imports-function-prepare-dynamic-imports-state-mlc-linux-runtime-ml-221971075"></a>
 ### prepare_dynamic_imports
@@ -128,7 +128,7 @@ Allocate writable slots that the Linux dynamic loader fills for externs.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L56)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L58)
 
 <a id="constant-constant-mlc-linux-runtime-runtime-exit-syscall-offset-const-runtime-exit-syscall-offset-113-mlc-linux-runtime-ml-198364718"></a>
 ### RUNTIME_EXIT_SYSCALL_OFFSET
@@ -201,5 +201,17 @@ Track runtime pthread wait patch.
 
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L44)
+
+<a id="constant-constant-mlc-linux-runtime-runtime-snprintf-patch-const-runtime-snprintf-patch-1720-mlc-linux-runtime-ml-1479958511"></a>
+### RUNTIME_SNPRINTF_PATCH
+
+```ml
+const RUNTIME_SNPRINTF_PATCH = 1720
+```
+
+Track runtime snprintf patch.
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/linux_runtime.ml#L48)
 
 - [mlc.linux_runtime.RuntimeLabel](Type-mlc-linux-runtime-runtimelabel-1770338598.md) — struct

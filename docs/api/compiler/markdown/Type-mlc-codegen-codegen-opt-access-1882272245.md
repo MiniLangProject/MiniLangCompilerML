@@ -12,7 +12,7 @@ struct Access
 One AST use and its containing top-level statement.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L86)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L90)
 
 ## Members
 
@@ -24,7 +24,7 @@ index
 ```
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L89)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L93)
 
 <a id="field-field-mlc-codegen-codegen-opt-access-node-node-mlc-codegen-codegen-opt-ml-524491088"></a>
 ### node
@@ -34,7 +34,7 @@ node
 ```
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L87)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L91)
 
 <a id="field-field-mlc-codegen-codegen-opt-access-parent-parent-mlc-codegen-codegen-opt-ml-697049408"></a>
 ### parent
@@ -44,4 +44,4 @@ parent
 ```
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L88)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L92)

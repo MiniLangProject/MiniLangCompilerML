@@ -1040,6 +1040,11 @@ function main(args)
   if _test(compiler_path, repo_root, "native_packing_workload", "tests\\native_packing_workload.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
   if _test(compiler_path, repo_root, "bytes_64bit", "tests\\bytes_64bit.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
   if _test(compiler_path, repo_root, "process_spawn", "tests\\process_spawn.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+  if _test(compiler_path, repo_root, "process_direct", "tests\\process_direct.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+  if _test(compiler_path, repo_root, "platform_services", "tests\\platform_services.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+  if _test(compiler_path, repo_root, "compression_codecs", "tests\\compression_codecs.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+  if _test(compiler_path, repo_root, "http_client", "tests\\http_client.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
+  if _test(compiler_path, repo_root, "app_stdlib", "tests\\app_stdlib.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
   if _test(compiler_path, repo_root, "net_ipv6", "tests\\net_ipv6.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
 if _test(compiler_path, repo_root, "json_runtime", "tests\\json_runtime.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if
 if _test(compiler_path, repo_root, "crypto_stream", "tests\\crypto_stream.ml", "run_ok", extra_flags) then pass = pass + 1 else fail = fail + 1 end if

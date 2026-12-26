@@ -22,4 +22,5 @@
 - [`mlc.linux_runtime.RUNTIME_PTHREAD_CLOSE_PATCH`](File-mlc-linux-runtime-ml-1485387394.md#constant-constant-mlc-linux-runtime-runtime-pthread-close-patch-const-runtime-pthread-close-patch-1470-mlc-linux-runtime-ml-2101499301) — constant
 - [`mlc.linux_runtime.RUNTIME_PTHREAD_CREATE_PATCH`](File-mlc-linux-runtime-ml-1485387394.md#constant-constant-mlc-linux-runtime-runtime-pthread-create-patch-const-runtime-pthread-create-patch-720-mlc-linux-runtime-ml-1289339938) — constant
 - [`mlc.linux_runtime.RUNTIME_PTHREAD_WAIT_PATCH`](File-mlc-linux-runtime-ml-1485387394.md#constant-constant-mlc-linux-runtime-runtime-pthread-wait-patch-const-runtime-pthread-wait-patch-1189-mlc-linux-runtime-ml-879637574) — constant
+- [`mlc.linux_runtime.RUNTIME_SNPRINTF_PATCH`](File-mlc-linux-runtime-ml-1485387394.md#constant-constant-mlc-linux-runtime-runtime-snprintf-patch-const-runtime-snprintf-patch-1720-mlc-linux-runtime-ml-1479958511) — constant
 - [`mlc.linux_runtime.RuntimeLabel`](Type-mlc-linux-runtime-runtimelabel-1770338598.md) — struct

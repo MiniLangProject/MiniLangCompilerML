@@ -15,8 +15,9 @@ Mach-O directly. See the [macOS guide](docs/MACOS.md) for the language/runtime
 coverage, system-framework limits and native acceptance procedure.
 **A native Mac run and a macOS-hosted self-rebuild have not yet been verified.**
 
-See the [1.3.39 release notes](RELEASE_NOTES_1.3.39.md) for fixes to
-packed arrays, type checks and numeric type flow.
+See the [1.3.49 release notes](RELEASE_NOTES_1.3.49.md) for the Windows executable
+parity fix and the [1.3.48 release notes](RELEASE_NOTES_1.3.48.md) for the expanded
+standard library. The [documentation site](https://minilangproject.github.io/MiniLangCompilerML/) links the guides and API references.
 
 The built-in packer supports Linux x64 shared objects: `--emit library --target
 linux-x64 --pack` produces a drop-in `.so` that unpacks itself from `DT_INIT`
@@ -264,9 +265,9 @@ keep an existing compiler untouched while inspecting the new build.
 
 ## Language and compiler features
 
-- Classes with single inheritance, virtual dispatch, `override`, `super`,
-  constructors, visibility, abstract/final members and inherited interfaces.
-  See the [OOP guide](docs/OOP.md).
+- Classes with single inheritance, virtual dispatch, overloaded constructors
+  and methods, `override`, `super`, visibility, abstract/final members and
+  inherited interfaces. See the [OOP guide](docs/OOP.md).
 - `binary struct` and `binary class` for fixed-width native layouts with traced `bytes`, `string` and `array` references.
   See [binary layout](docs/LANGUAGE_REFERENCE.md#binary-layout).
 - Functions, closures, optional checked types, structs, enums, arrays, bytes,
@@ -283,19 +284,15 @@ The [language reference](docs/LANGUAGE_REFERENCE.md) covers syntax and runtime
 behavior. Generated [compiler API](docs/api/compiler/markdown/README.md) and
 [`std` API](docs/api/std/markdown/README.md) documentation are checked in.
 
-These references are generated with MiniDoc 0.5.0 for MiniLang 1.3.21,
-including the Classic and Modern frontend modules. With
-[MiniDoc 0.5.0](https://github.com/MiniLangProject/MiniDoc/releases/tag/v0.5.0)
-on your executable search path, regenerate both references from the repository
-root:
+The documentation site hosts the searchable [compiler API](https://minilangproject.github.io/MiniLangCompilerML/api/compiler/html/) and [standard-library API](https://minilangproject.github.io/MiniLangCompilerML/api/std/html/).
+The references include the Classic and Modern frontend modules. Build [MiniDoc from source](https://github.com/MiniLangProject/MiniDoc/tree/251481d841dd031c8861dd9953f59e9071d882db) and run both commands from the repository root.
 
 ```sh
-minidoc --config minidoc.toml
-minidoc --config minidoc-std.toml
+minidoc --config minidoc.toml --strict
+minidoc --config minidoc-std.toml --strict
 ```
 
-Both profiles generate HTML and Markdown, keep strict documentation validation
-enabled, and omit timestamps for reproducible output.
+Both profiles generate HTML and Markdown and omit timestamps for reproducible builds.
 
 ## Compile a project
 

@@ -135,7 +135,7 @@ function pack(context, ty, source_root, destination, depth)
     end if
     n.str_fp(native, 0, 4, destination, width)
   else
-    state = context.arg_converter(state, ty, context.fail, 0, "")
+    state = context.arg_converter(state, ty, context.fail, 0, source_root, 0)
     n.str(native, 0, 4, destination, _width(ty))
   end if
   context.state = state
@@ -259,7 +259,7 @@ function _emit_stub(state, sig, label, given, arg_converter, ret_converter, make
           a.movsd_membase_disp_xmm(asm, "rsp", native_args + index * 8, "xmm0")
         else
           if is_out(param) then ty = "ptr" end if
-          state = arg_converter(state, ty, fail, 0, "")
+          state = arg_converter(state, ty, fail, 0, roots + index * 8, 0)
           a.mov_membase_disp_r64(asm, "rsp", native_args + index * 8, "rax")
         end if
       end if

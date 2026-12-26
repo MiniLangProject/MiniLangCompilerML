@@ -168,6 +168,7 @@ type-mlc-data-databuilder-1524220800.html
 type-mlc-data-datalabel-1280347453.html
 type-mlc-data-datapatch-341029609.html
 type-mlc-data-datarangelabel-1620708168.html
+type-mlc-data-float64constant-1745240958.html
 type-mlc-data-poolentry-400419453.html
 type-mlc-data-rdatabuilder-1547105200.html
 type-mlc-elf-dynamicblob-658310402.html
@@ -265,3 +266,4 @@ type-mlc-tools-arraychunkvoidsentinel-571833950.html
 type-mlc-tools-arrayvector-1058682992.html
 type-mlc-tools-bytepages-121699952.html
 type-mlc-tools-fastmap-534878990.html
+type-mlc-tools-float32constant-117725902.html

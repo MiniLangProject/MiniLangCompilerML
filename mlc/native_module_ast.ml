@@ -545,7 +545,7 @@ function _project_node(state, node, kind, depth)
     return ["node", kind, fields]
   end if
   if kind == "FunctionDef" then
-    fields = array(16)
+    fields = array(17)
     fields[0] = ["name", _project(state, node.name, depth + 3, false, false, false)]
     if not state.valid then return end if
     fields[1] = ["params", _project(state, node.params, depth + 3, false, false, false)]
@@ -577,6 +577,8 @@ function _project_node(state, node, kind, depth)
     fields[14] = ["_pos", _project(state, t.ast_pos(node), depth + 3, false, false, false)]
     if not state.valid then return end if
     fields[15] = ["_filename", _project(state, t.ast_filename(node), depth + 3, false, false, false)]
+    if not state.valid then return end if
+    fields[16] = ["attributes", _project(state, node.attributes, depth + 3, false, false, false)]
     if not state.valid then return end if
     if len(node.attributes) > 0 then
       fields = fields + [["attributes", _project(state, node.attributes, depth + 3, false)]]
@@ -1361,12 +1363,12 @@ function _restore_node(state, kind, fields, depth)
     return parser.ExprStmt("ExprStmt", values[0], values[1], values[2])
   end if
   if kind == "FunctionDef" then
-    has_extension = len(fields) != 16
-    expected = ["name", "params", "body", "is_static", "is_inline", "is_synchronized", "param_types", "param_optional", "param_defaults", "variadic_index", "return_type", "return_optional", "is_async", "is_iterator", "_pos", "_filename"]
-    if has_extension then expected = ["name", "params", "body", "is_static", "is_inline", "is_synchronized", "param_types", "param_optional", "param_defaults", "variadic_index", "return_type", "return_optional", "is_async", "is_iterator", "_pos", "_filename", "attributes"] end if
+    has_extension = len(fields) != 17
+    expected = ["name", "params", "body", "is_static", "is_inline", "is_synchronized", "param_types", "param_optional", "param_defaults", "variadic_index", "return_type", "return_optional", "is_async", "is_iterator", "_pos", "_filename", "attributes"]
+    if has_extension then expected = ["name", "params", "body", "is_static", "is_inline", "is_synchronized", "param_types", "param_optional", "param_defaults", "variadic_index", "return_type", "return_optional", "is_async", "is_iterator", "_pos", "_filename", "attributes", "_method_modifiers"] end if
     _check_fields(state, fields, expected)
     if not state.valid then return end if
-    values = array(17)
+    values = array(18)
     values[0] = _restore(state, fields[0][1], depth + 3, false)
     if not state.valid then return end if
     values[1] = _restore(state, fields[1][1], depth + 3, false)
@@ -1405,7 +1407,9 @@ function _restore_node(state, kind, fields, depth)
     if has_extension then values[16] = _restore(state, fields[16][1], depth + 3, false) end if
     if typeof(values[16]) != "array" then return _fail(state, "Invalid AST declaration extension") end if
     if not state.valid then return end if
-    return parser.FunctionDef("FunctionDef", values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], values[13], [], [], [], [], [], 0, [], [], [], [], false, values[14], values[15], void, void, void, values[16])
+    values[17] = _restore(state, fields[17][1], depth + 3, false)
+    if not state.valid then return end if
+    return parser.FunctionDef("FunctionDef", values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], values[10], values[11], values[12], values[13], [], [], [], [], [], 0, [], [], [], [], false, values[14], values[15], void, void, void, values[16], values[17])
   end if
   if kind == "Return" then
     _check_fields(state, fields, ["expr", "_pos", "_filename"])

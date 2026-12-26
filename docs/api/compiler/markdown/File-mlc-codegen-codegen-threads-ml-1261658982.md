@@ -66,7 +66,7 @@ Emit emit managed thread count delta in the native threading runtime.
 | `delta` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L266)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L331)
 
 <a id="function-function-mlc-codegen-codegen-threads-has-label-function-has-label-labels-name-mlc-codegen-codegen-threads-ml-923041515"></a>
 ### _has_label
@@ -115,7 +115,7 @@ Remove a terminating managed worker from collector participation.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L433)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L498)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-gc-native-enter-function-function-emit-gc-native-enter-function-state-mlc-codegen-codegen-threads-ml-1448965312"></a>
 ### emit_gc_native_enter_function
@@ -131,7 +131,7 @@ Mark the current thread native so the collector does not wait for a poll.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L349)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L414)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-gc-native-leave-function-function-emit-gc-native-leave-function-state-mlc-codegen-codegen-threads-ml-2055070818"></a>
 ### emit_gc_native_leave_function
@@ -147,7 +147,7 @@ Rejoin managed execution, parking first when a collection is active.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L385)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L450)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-gc-safepoint-function-function-emit-gc-safepoint-function-state-mlc-codegen-codegen-threads-ml-380093628"></a>
 ### emit_gc_safepoint_function
@@ -163,7 +163,7 @@ Emit the slow path that publishes a parked state until GC resumes the world.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L285)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L350)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-gc-safepoint-poll-function-emit-gc-safepoint-poll-state-mlc-codegen-codegen-threads-ml-330151080"></a>
 ### emit_gc_safepoint_poll
@@ -179,7 +179,7 @@ Emit a cheap conditional call that parks when collection was requested.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L228)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L293)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-gc-world-resume-function-function-emit-gc-world-resume-function-state-mlc-codegen-codegen-threads-ml-1826587852"></a>
 ### emit_gc_world_resume_function
@@ -195,7 +195,7 @@ Clear the collection request and make parked threads runnable again.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L662)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L727)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-gc-world-stop-function-function-emit-gc-world-stop-function-state-mlc-codegen-codegen-threads-ml-1429773454"></a>
 ### emit_gc_world_stop_function
@@ -211,7 +211,7 @@ Request collection and wait until every other managed thread is safe.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L598)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L663)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-heap-enter-function-function-emit-heap-enter-function-state-mlc-codegen-codegen-threads-ml-1367045632"></a>
 ### emit_heap_enter_function
@@ -227,7 +227,7 @@ Serialize heap mutation while preserving re-entrant allocation depth.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L464)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L529)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-heap-leave-function-function-emit-heap-leave-function-state-mlc-codegen-codegen-threads-ml-1998760952"></a>
 ### emit_heap_leave_function
@@ -243,7 +243,7 @@ Release the heap monitor at the outermost allocation depth.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L564)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L629)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-sync-enter-function-function-emit-sync-enter-function-state-mlc-codegen-codegen-threads-ml-1105104072"></a>
 ### emit_sync_enter_function
@@ -259,7 +259,7 @@ Enter the process-wide monitor used by synchronized language constructs.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L685)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L750)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-sync-init-function-emit-sync-init-state-mlc-codegen-codegen-threads-ml-304841148"></a>
 ### emit_sync_init
@@ -291,7 +291,7 @@ Leave the process-wide synchronized monitor.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L704)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L769)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-alive-function-function-emit-thread-alive-function-state-mlc-codegen-codegen-threads-ml-2003955440"></a>
 ### emit_thread_alive_function
@@ -307,7 +307,7 @@ Emit emit thread alive function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1001)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1066)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-alloc-function-function-emit-thread-alloc-function-state-mlc-codegen-codegen-threads-ml-1525487468"></a>
 ### emit_thread_alloc_function
@@ -323,7 +323,7 @@ Emit emit thread alloc function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1248)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1313)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-cancellation-poll-function-emit-thread-cancellation-poll-state-mlc-codegen-codegen-threads-ml-1629970156"></a>
 ### emit_thread_cancellation_poll
@@ -339,7 +339,7 @@ Cooperatively turn a stop request into an early function return.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L243)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L308)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-close-function-function-emit-thread-close-function-state-mlc-codegen-codegen-threads-ml-1564354248"></a>
 ### emit_thread_close_function
@@ -355,7 +355,7 @@ Emit emit thread close function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1121)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1186)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-current-logical-id-function-function-emit-thread-current-logical-id-function-state-mlc-codegen-codegen-threads-ml-710568386"></a>
 ### emit_thread_current_logical_id_function
@@ -371,7 +371,7 @@ Emit emit thread current logical id function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1077)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1142)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-entry-function-function-emit-thread-entry-function-state-mlc-codegen-codegen-threads-ml-411978532"></a>
 ### emit_thread_entry_function
@@ -387,7 +387,7 @@ Bridge the target's native worker entrypoint to managed code and publish its res
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1257)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1322)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-id-function-function-emit-thread-id-function-state-mlc-codegen-codegen-threads-ml-460353190"></a>
 ### emit_thread_id_function
@@ -403,7 +403,7 @@ Emit emit thread id function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1024)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1089)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-join-function-function-emit-thread-join-function-state-mlc-codegen-codegen-threads-ml-168611108"></a>
 ### emit_thread_join_function
@@ -419,7 +419,7 @@ Emit emit thread join function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L905)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L970)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-logical-id-function-function-emit-thread-logical-id-function-state-mlc-codegen-codegen-threads-ml-2085745974"></a>
 ### emit_thread_logical_id_function
@@ -435,7 +435,7 @@ Emit emit thread logical id function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1035)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1100)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-new-function-function-emit-thread-new-function-state-mlc-codegen-codegen-threads-ml-855205780"></a>
 ### emit_thread_new_function
@@ -451,7 +451,7 @@ Allocate a GC-owned Thread and register a weak lifecycle link.
 | `state` | `dynamic` | — | Code-generation state. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L721)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L786)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-result-function-function-emit-thread-result-function-state-mlc-codegen-codegen-threads-ml-991759054"></a>
 ### emit_thread_result_function
@@ -467,7 +467,7 @@ Emit emit thread result function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1068)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1133)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-set-logical-id-function-function-emit-thread-set-logical-id-function-state-mlc-codegen-codegen-threads-ml-149940160"></a>
 ### emit_thread_set_logical_id_function
@@ -483,7 +483,7 @@ Emit emit thread set logical id function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1044)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1109)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-start-function-function-emit-thread-start-function-state-mlc-codegen-codegen-threads-ml-1457904124"></a>
 ### emit_thread_start_function
@@ -499,7 +499,7 @@ Publish the argument and create the native worker exactly once.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L797)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L862)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-status-function-function-emit-thread-status-function-state-mlc-codegen-codegen-threads-ml-1292778052"></a>
 ### emit_thread_status_function
@@ -515,7 +515,7 @@ Emit emit thread status function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1087)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1152)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-stop-function-function-emit-thread-stop-function-state-mlc-codegen-codegen-threads-ml-1794962392"></a>
 ### emit_thread_stop_function
@@ -531,7 +531,7 @@ Emit emit thread stop function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L867)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L932)
 
 <a id="function-function-mlc-codegen-codegen-threads-emit-thread-stop-requested-function-function-emit-thread-stop-requested-function-state-mlc-codegen-codegen-threads-ml-1119595898"></a>
 ### emit_thread_stop_requested_function
@@ -547,7 +547,44 @@ Emit emit thread stop requested function in the native threading runtime.
 | `state` | `dynamic` | — | Value supplied for `state`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1225)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L1290)
+
+<a id="function-function-mlc-codegen-codegen-threads-emit-win-host-callback-enter-function-emit-win-host-callback-enter-state-frame-failed-running-mlc-codegen-codegen-threads-ml-1950113819"></a>
+### emit_win_host_callback_enter
+
+```ml
+function emit_win_host_callback_enter(state, frame, failed, running)
+```
+
+Find this runtime's context even while a DLL owns the GS slot.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Code-generation state for the Windows callback bridge. |
+| `frame` | `dynamic` | — | Stack offset for the interrupted context and previous GC state. |
+| `failed` | `dynamic` | — | Label reached when the host runtime has no thread context. |
+| `running` | `dynamic` | — | Label reached after the host context is ready to run managed code. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L254)
+
+<a id="function-function-mlc-codegen-codegen-threads-emit-win-host-callback-leave-function-emit-win-host-callback-leave-state-frame-restored-mlc-codegen-codegen-threads-ml-308637951"></a>
+### emit_win_host_callback_leave
+
+```ml
+function emit_win_host_callback_leave(state, frame, restored)
+```
+
+Restore the interrupted runtime and GC state after a Windows callback.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Code-generation state for the Windows callback bridge. |
+| `frame` | `dynamic` | — | Stack offset for the saved context, GC state and return value. |
+| `restored` | `dynamic` | — | Label reached once any previous native GC state is restored. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L278)
 
 <a id="function-function-mlc-codegen-codegen-threads-ensure-thread-data-function-ensure-thread-data-state-mlc-codegen-codegen-threads-ml-14057176"></a>
 ### ensure_thread_data
@@ -1008,3 +1045,19 @@ Native thread-context layout. Tagged managed values occupy qword fields and are 
 
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L28)
+
+<a id="function-function-mlc-codegen-codegen-threads-uses-win-host-tls-function-uses-win-host-tls-state-mlc-codegen-codegen-threads-ml-746064764"></a>
+### uses_win_host_tls
+
+```ml
+function uses_win_host_tls(state)
+```
+
+Whether executable callbacks require a private Windows TLS slot.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `state` | `dynamic` | — | Code-generation state describing the target and output mode. |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_threads.ml#L245)

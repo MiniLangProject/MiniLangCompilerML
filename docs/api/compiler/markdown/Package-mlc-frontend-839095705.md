@@ -10,6 +10,7 @@
 
 - [`mlc.frontend._is_alnum_byte`](File-mlc-frontend-ml-1929241497.md#function-function-mlc-frontend-is-alnum-byte-inline-function-is-alnum-byte-ch-mlc-frontend-ml-1295318798) — function
 - [`mlc.frontend._is_digit_byte`](File-mlc-frontend-ml-1929241497.md#function-function-mlc-frontend-is-digit-byte-inline-function-is-digit-byte-ch-mlc-frontend-ml-1062943722) — function
+- [`mlc.frontend._is_exponent_sign`](File-mlc-frontend-ml-1929241497.md#function-function-mlc-frontend-is-exponent-sign-function-is-exponent-sign-raw-pos-mlc-frontend-ml-1752901070) — function
 - [`mlc.frontend._is_space_byte`](File-mlc-frontend-ml-1929241497.md#function-function-mlc-frontend-is-space-byte-inline-function-is-space-byte-ch-mlc-frontend-ml-418837300) — function
 - [`mlc.frontend._normalize_frontend_error`](File-mlc-frontend-ml-1929241497.md#function-function-mlc-frontend-normalize-frontend-error-function-normalize-frontend-error-err-fallback-path-mlc-frontend-ml-726009547) — function
 - [`mlc.frontend._normalize_frontend_errors`](File-mlc-frontend-ml-1929241497.md#function-function-mlc-frontend-normalize-frontend-errors-function-normalize-frontend-errors-errors-fallback-path-mlc-frontend-ml-1936042109) — function

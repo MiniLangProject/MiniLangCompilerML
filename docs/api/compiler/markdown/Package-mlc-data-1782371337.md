@@ -17,6 +17,7 @@
 - [`mlc.data._find_data_label_index`](File-mlc-data-ml-557434521.md#function-function-mlc-data-find-data-label-index-function-find-data-label-index-labels-name-mlc-data-ml-1927555520) — function
 - [`mlc.data._find_pool_entry`](File-mlc-data-ml-557434521.md#function-function-mlc-data-find-pool-entry-function-find-pool-entry-pool-key-mlc-data-ml-1472859613) — function
 - [`mlc.data._find_range_label_index`](File-mlc-data-ml-557434521.md#function-function-mlc-data-find-range-label-index-function-find-range-label-index-labels-name-mlc-data-ml-1927866608) — function
+- [`mlc.data._Float64Constant`](Type-mlc-data-float64constant-1745240958.md) — struct
 - [`mlc.data._float_to_f64le`](File-mlc-data-ml-557434521.md#function-function-mlc-data-float-to-f64le-function-float-to-f64le-value-mlc-data-ml-83527747) — function
 - [`mlc.data._rdata_intern_raw`](File-mlc-data-ml-557434521.md#function-function-mlc-data-rdata-intern-raw-function-rdata-intern-raw-rb-name-raw-mlc-data-ml-860567281) — function
 - [`mlc.data._rdata_upsert_label`](File-mlc-data-ml-557434521.md#function-function-mlc-data-rdata-upsert-label-function-rdata-upsert-label-rb-name-offset-length-mlc-data-ml-1319191444) — function

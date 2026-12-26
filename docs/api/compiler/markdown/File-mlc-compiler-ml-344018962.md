@@ -4774,7 +4774,7 @@ Select the configured target runtime emitter.
 | `state` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L9430)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L9431)
 
 <a id="function-function-mlc-compiler-target-emit-startup-function-target-emit-startup-state-mlc-compiler-ml-762123103"></a>
 ### _target_emit_startup
@@ -4790,7 +4790,7 @@ Select the configured target startup emitter.
 | `state` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L9424)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L9425)
 
 <a id="function-function-mlc-compiler-target-prepare-imports-function-target-prepare-imports-state-mlc-compiler-ml-1889762957"></a>
 ### _target_prepare_imports
@@ -4806,7 +4806,7 @@ Select the configured target native-import preparation.
 | `state` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L9436)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L9437)
 
 <a id="function-function-mlc-compiler-tmp-obj-dir-function-tmp-obj-dir-output-exe-mlc-compiler-ml-1440771438"></a>
 ### _tmp_obj_dir
@@ -5192,11 +5192,11 @@ Emit bounded .mlo batches and link them in a fresh compiler process.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L8459)
 
-<a id="constant-constant-mlc-compiler-compiler-version-const-compiler-version-1-3-34-mlc-compiler-ml-2010833826"></a>
+<a id="constant-constant-mlc-compiler-compiler-version-const-compiler-version-1-3-48-mlc-compiler-ml-989263223"></a>
 ### COMPILER_VERSION
 
 ```ml
-const COMPILER_VERSION = "1.3.34"
+const COMPILER_VERSION = "1.3.48"
 ```
 
 Track compiler version.
@@ -5204,11 +5204,11 @@ Track compiler version.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/compiler.ml#L51)
 
-<a id="constant-constant-mlc-compiler-compiler-version-text-const-compiler-version-text-minilang-compiler-1-3-34-mlc-compiler-ml-228634624"></a>
+<a id="constant-constant-mlc-compiler-compiler-version-text-const-compiler-version-text-minilang-compiler-1-3-48-mlc-compiler-ml-102449889"></a>
 ### COMPILER_VERSION_TEXT
 
 ```ml
-const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.34"
+const COMPILER_VERSION_TEXT = "MiniLang Compiler 1.3.48"
 ```
 
 Track compiler version text.
