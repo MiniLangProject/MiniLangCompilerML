@@ -91,6 +91,7 @@ function _member_name(name)
 end function
 
 /// Keep compiler-generated overload slots out of the native module ABI.
+/// @param name Lowered method name to check for an internal overload slot.
 function _overload_internal(name)
   return s.startsWith(name, "__ml_method$") or s.startsWith(name, "__ml_super$") or s.startsWith(name, "__ml_overload$")
 end function

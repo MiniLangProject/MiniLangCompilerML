@@ -11,14 +11,14 @@ Static metrics are calculated from target-specific preprocessed MiniLang files i
 | Blank lines | 5929 |
 | Clone groups | 1326 |
 | Cognitive complexity | 34631 (maximum per function: 849) |
-| Comment lines | 9814 |
+| Comment lines | 9844 |
 | Cyclomatic complexity | 23184 (average: 9.61, maximum: 450) |
-| Documentation coverage | 96.16% (4432 of 4609 documentation items) |
+| Documentation coverage | 96.81% (4462 of 4609 documentation items) |
 | Duplicated lines | 7546 (10.6%) |
 | Files | 51 |
 | Functions | 2412 |
 | Maintainability index | 0.56 / 100 |
-| Physical lines | 86932 |
+| Physical lines | 86962 |
 | Source lines | 71199 |
 | Statements | 64336 |
 
@@ -28,13 +28,13 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 
 | Category | Documented | Total | Coverage |
 | --- | ---: | ---: | ---: |
-| API declarations | 1210 | 1212 | 99.83% |
+| API declarations | 1212 | 1212 | 100% |
 | Constants | 179 | 200 | 89.5% |
 | Enum variants | 0 | 0 | 100% |
 | Fields | 823 | 929 | 88.59% |
 | Globals | 87 | 107 | 81.31% |
-| Overall | 4432 | 4609 | 96.16% |
-| Parameters | 2133 | 2161 | 98.7% |
+| Overall | 4462 | 4609 | 96.81% |
+| Parameters | 2161 | 2161 | 100% |
 
 ## Halstead metrics
 
@@ -677,183 +677,183 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.codegen.codegen_core.release_expr_temps`](File-mlc-codegen-codegen-core-ml-528695596.md#function-function-mlc-codegen-codegen-core-release-expr-temps-function-release-expr-temps-state-size-mlc-codegen-codegen-core-ml-1399238923) | `mlc/codegen/codegen_core.ml:1261` | 18 | 20 | 7 | 6 | 1 | 575.34 | 52.35 |
 | [`mlc.codegen.codegen_core.reserve_expr_temp_regs`](File-mlc-codegen-codegen-core-ml-528695596.md#function-function-mlc-codegen-codegen-core-reserve-expr-temp-regs-function-reserve-expr-temp-regs-state-regs-mlc-codegen-codegen-core-ml-1262042661) | `mlc/codegen/codegen_core.ml:1300` | 30 | 27 | 16 | 29 | 5 | 1527.33 | 43.33 |
 | [`mlc.codegen.codegen_core.reset_helper_tracking`](File-mlc-codegen-codegen-core-ml-528695596.md#function-function-mlc-codegen-codegen-core-reset-helper-tracking-function-reset-helper-tracking-state-mlc-codegen-codegen-core-ml-2008871044) | `mlc/codegen/codegen_core.ml:1902` | 7 | 5 | 1 | 0 | 0 | 183.94 | 65.57 |
-| [`mlc.codegen.codegen_expr._abi_param_is_double`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-abi-param-is-double-function-abi-param-is-double-abi-ty-mlc-codegen-codegen-expr-ml-1010111637) | `mlc/codegen/codegen_expr.ml:12608` | 6 | 3 | 4 | 3 | 1 | 235.23 | 65.88 |
-| [`mlc.codegen.codegen_expr._abi_param_is_wide`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-abi-param-is-wide-function-abi-param-is-wide-param-mlc-codegen-codegen-expr-ml-1328510296) | `mlc/codegen/codegen_expr.ml:13156` | 5 | 4 | 4 | 3 | 1 | 280.54 | 67.07 |
-| [`mlc.codegen.codegen_expr._abi_ty_to_str`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-abi-ty-to-str-function-abi-ty-to-str-abi-ty-mlc-codegen-codegen-expr-ml-673719793) | `mlc/codegen/codegen_expr.ml:12071` | 9 | 10 | 6 | 8 | 2 | 329.42 | 60.75 |
-| [`mlc.codegen.codegen_expr._alias_lookup`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-alias-lookup-inline-function-alias-lookup-alias-map-key-mlc-codegen-codegen-expr-ml-837732516) | `mlc/codegen/codegen_expr.ml:1280` | 15 | 13 | 9 | 12 | 3 | 619.26 | 53.59 |
-| [`mlc.codegen.codegen_expr._alias_lookup_array_exact`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-alias-lookup-array-exact-inline-function-alias-lookup-array-exact-alias-map-key-mlc-codegen-codegen-expr-ml-108088364) | `mlc/codegen/codegen_expr.ml:1298` | 10 | 8 | 7 | 9 | 3 | 420.6 | 58.87 |
-| [`mlc.codegen.codegen_expr._alias_target_for_base`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-alias-target-for-base-function-alias-target-for-base-state-base-mlc-codegen-codegen-expr-ml-677820043) | `mlc/codegen/codegen_expr.ml:1368` | 15 | 15 | 8 | 8 | 2 | 630 | 53.67 |
-| [`mlc.codegen.codegen_expr._apply_import_alias`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-apply-import-alias-function-apply-import-alias-state-qname-mlc-codegen-codegen-expr-ml-318875280) | `mlc/codegen/codegen_expr.ml:1311` | 33 | 31 | 14 | 22 | 4 | 1333.9 | 43.11 |
-| [`mlc.codegen.codegen_expr._arr_has_str`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-arr-has-str-inline-function-arr-has-str-arr-value-mlc-codegen-codegen-expr-ml-1249794348) | `mlc/codegen/codegen_expr.ml:1347` | 7 | 6 | 5 | 5 | 2 | 274.79 | 63.81 |
-| [`mlc.codegen.codegen_expr._binary_field_bits`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-binary-field-bits-function-binary-field-bits-typ-mlc-codegen-codegen-expr-ml-1934594296) | `mlc/codegen/codegen_expr.ml:2107` | 6 | 7 | 7 | 6 | 1 | 210.83 | 65.81 |
+| [`mlc.codegen.codegen_expr._abi_param_is_double`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-abi-param-is-double-function-abi-param-is-double-abi-ty-mlc-codegen-codegen-expr-ml-1010111637) | `mlc/codegen/codegen_expr.ml:12620` | 6 | 3 | 4 | 3 | 1 | 235.23 | 65.88 |
+| [`mlc.codegen.codegen_expr._abi_param_is_wide`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-abi-param-is-wide-function-abi-param-is-wide-param-mlc-codegen-codegen-expr-ml-1328510296) | `mlc/codegen/codegen_expr.ml:13168` | 5 | 4 | 4 | 3 | 1 | 280.54 | 67.07 |
+| [`mlc.codegen.codegen_expr._abi_ty_to_str`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-abi-ty-to-str-function-abi-ty-to-str-abi-ty-mlc-codegen-codegen-expr-ml-673719793) | `mlc/codegen/codegen_expr.ml:12083` | 9 | 10 | 6 | 8 | 2 | 329.42 | 60.75 |
+| [`mlc.codegen.codegen_expr._alias_lookup`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-alias-lookup-inline-function-alias-lookup-alias-map-key-mlc-codegen-codegen-expr-ml-837732516) | `mlc/codegen/codegen_expr.ml:1292` | 15 | 13 | 9 | 12 | 3 | 619.26 | 53.59 |
+| [`mlc.codegen.codegen_expr._alias_lookup_array_exact`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-alias-lookup-array-exact-inline-function-alias-lookup-array-exact-alias-map-key-mlc-codegen-codegen-expr-ml-108088364) | `mlc/codegen/codegen_expr.ml:1310` | 10 | 8 | 7 | 9 | 3 | 420.6 | 58.87 |
+| [`mlc.codegen.codegen_expr._alias_target_for_base`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-alias-target-for-base-function-alias-target-for-base-state-base-mlc-codegen-codegen-expr-ml-677820043) | `mlc/codegen/codegen_expr.ml:1380` | 15 | 15 | 8 | 8 | 2 | 630 | 53.67 |
+| [`mlc.codegen.codegen_expr._apply_import_alias`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-apply-import-alias-function-apply-import-alias-state-qname-mlc-codegen-codegen-expr-ml-318875280) | `mlc/codegen/codegen_expr.ml:1323` | 33 | 31 | 14 | 22 | 4 | 1333.9 | 43.11 |
+| [`mlc.codegen.codegen_expr._arr_has_str`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-arr-has-str-inline-function-arr-has-str-arr-value-mlc-codegen-codegen-expr-ml-1249794348) | `mlc/codegen/codegen_expr.ml:1359` | 7 | 6 | 5 | 5 | 2 | 274.79 | 63.81 |
+| [`mlc.codegen.codegen_expr._binary_field_bits`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-binary-field-bits-function-binary-field-bits-typ-mlc-codegen-codegen-expr-ml-1934594296) | `mlc/codegen/codegen_expr.ml:2119` | 6 | 7 | 7 | 6 | 1 | 210.83 | 65.81 |
 | [`mlc.codegen.codegen_expr._builtin_label`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-builtin-label-inline-function-builtin-label-name-mlc-codegen-codegen-expr-ml-1717663613) | `mlc/codegen/codegen_expr.ml:739` | 57 | 108 | 54 | 53 | 1 | 3411 | 29.7 |
-| [`mlc.codegen.codegen_expr._call_args_have_stack_variadic`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-call-args-have-stack-variadic-function-call-args-have-stack-variadic-args-mlc-codegen-codegen-expr-ml-1023336562) | `mlc/codegen/codegen_expr.ml:13766` | 8 | 7 | 8 | 8 | 2 | 437.59 | 60.73 |
-| [`mlc.codegen.codegen_expr._cg_expr_try_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-cg-expr-try-const-value-function-cg-expr-try-const-value-state-expr-preserve-unary-float-mlc-codegen-codegen-expr-ml-27667210) | `mlc/codegen/codegen_expr.ml:1812` | 60 | 56 | 28 | 48 | 4 | 3367.63 | 32.75 |
+| [`mlc.codegen.codegen_expr._call_args_have_stack_variadic`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-call-args-have-stack-variadic-function-call-args-have-stack-variadic-args-mlc-codegen-codegen-expr-ml-1023336562) | `mlc/codegen/codegen_expr.ml:13778` | 8 | 7 | 8 | 8 | 2 | 437.59 | 60.73 |
+| [`mlc.codegen.codegen_expr._cg_expr_try_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-cg-expr-try-const-value-function-cg-expr-try-const-value-state-expr-preserve-unary-float-mlc-codegen-codegen-expr-ml-27667210) | `mlc/codegen/codegen_expr.ml:1824` | 60 | 56 | 28 | 48 | 4 | 3367.63 | 32.75 |
 | [`mlc.codegen.codegen_expr._coerce_name`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-coerce-name-inline-function-coerce-name-v-mlc-codegen-codegen-expr-ml-2073764020) | `mlc/codegen/codegen_expr.ml:451` | 13 | 14 | 8 | 9 | 2 | 447.08 | 56.07 |
 | [`mlc.codegen.codegen_expr._compile_symbol_has`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-compile-symbol-has-inline-function-compile-symbol-has-state-key-mlc-codegen-codegen-expr-ml-1426967752) | `mlc/codegen/codegen_expr.ml:728` | 8 | 11 | 7 | 6 | 1 | 471.06 | 60.64 |
-| [`mlc.codegen.codegen_expr._concat_leaf_is_pure`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-concat-leaf-is-pure-function-concat-leaf-is-pure-state-expr-mlc-codegen-codegen-expr-ml-1384263449) | `mlc/codegen/codegen_expr.ml:5672` | 10 | 14 | 10 | 9 | 1 | 639.53 | 57.19 |
-| [`mlc.codegen.codegen_expr._contains_nested_fn`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-contains-nested-fn-function-contains-nested-fn-node-mlc-codegen-codegen-expr-ml-757988883) | `mlc/codegen/codegen_expr.ml:12557` | 38 | 34 | 23 | 38 | 3 | 1719.77 | 39.79 |
+| [`mlc.codegen.codegen_expr._concat_leaf_is_pure`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-concat-leaf-is-pure-function-concat-leaf-is-pure-state-expr-mlc-codegen-codegen-expr-ml-1384263449) | `mlc/codegen/codegen_expr.ml:5684` | 10 | 14 | 10 | 9 | 1 | 639.53 | 57.19 |
+| [`mlc.codegen.codegen_expr._contains_nested_fn`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-contains-nested-fn-function-contains-nested-fn-node-mlc-codegen-codegen-expr-ml-757988883) | `mlc/codegen/codegen_expr.ml:12569` | 38 | 34 | 23 | 38 | 3 | 1719.77 | 39.79 |
 | [`mlc.codegen.codegen_expr._declared_default_expr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-declared-default-expr-function-declared-default-expr-expr-qname-filename-mlc-codegen-codegen-expr-ml-1053162090) | `mlc/codegen/codegen_expr.ml:137` | 7 | 7 | 7 | 6 | 1 | 425 | 62.22 |
-| [`mlc.codegen.codegen_expr._direct_user_call_enabled`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-direct-user-call-enabled-function-direct-user-call-enabled-state-qname-mlc-codegen-codegen-expr-ml-954144962) | `mlc/codegen/codegen_expr.ml:10966` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
-| [`mlc.codegen.codegen_expr._emit_auto_errprop`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-auto-errprop-function-emit-auto-errprop-state-mlc-codegen-codegen-expr-ml-1427208816) | `mlc/codegen/codegen_expr.ml:12640` | 52 | 42 | 21 | 26 | 3 | 3378.01 | 35.03 |
-| [`mlc.codegen.codegen_expr._emit_auto_errprop_cold_block`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-auto-errprop-cold-block-function-emit-auto-errprop-cold-block-state-mlc-codegen-codegen-expr-ml-2016839500) | `mlc/codegen/codegen_expr.ml:12702` | 9 | 5 | 5 | 4 | 1 | 416.15 | 60.17 |
-| [`mlc.codegen.codegen_expr._emit_call_args_eval_recursive`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-call-args-eval-recursive-function-emit-call-args-eval-recursive-state-call-args-idx-nargs-base-off-mlc-codegen-codegen-expr-ml-103569979) | `mlc/codegen/codegen_expr.ml:14129` | 14 | 14 | 8 | 7 | 1 | 792.67 | 53.62 |
-| [`mlc.codegen.codegen_expr._emit_concat_strings`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-concat-strings-function-emit-concat-strings-state-operands-mlc-codegen-codegen-expr-ml-2068311186) | `mlc/codegen/codegen_expr.ml:5700` | 79 | 70 | 10 | 14 | 3 | 6706.22 | 30.47 |
+| [`mlc.codegen.codegen_expr._direct_user_call_enabled`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-direct-user-call-enabled-function-direct-user-call-enabled-state-qname-mlc-codegen-codegen-expr-ml-954144962) | `mlc/codegen/codegen_expr.ml:10978` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
+| [`mlc.codegen.codegen_expr._emit_auto_errprop`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-auto-errprop-function-emit-auto-errprop-state-mlc-codegen-codegen-expr-ml-1427208816) | `mlc/codegen/codegen_expr.ml:12652` | 52 | 42 | 21 | 26 | 3 | 3378.01 | 35.03 |
+| [`mlc.codegen.codegen_expr._emit_auto_errprop_cold_block`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-auto-errprop-cold-block-function-emit-auto-errprop-cold-block-state-mlc-codegen-codegen-expr-ml-2016839500) | `mlc/codegen/codegen_expr.ml:12714` | 9 | 5 | 5 | 4 | 1 | 416.15 | 60.17 |
+| [`mlc.codegen.codegen_expr._emit_call_args_eval_recursive`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-call-args-eval-recursive-function-emit-call-args-eval-recursive-state-call-args-idx-nargs-base-off-mlc-codegen-codegen-expr-ml-103569979) | `mlc/codegen/codegen_expr.ml:14141` | 14 | 14 | 8 | 7 | 1 | 792.67 | 53.62 |
+| [`mlc.codegen.codegen_expr._emit_concat_strings`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-concat-strings-function-emit-concat-strings-state-operands-mlc-codegen-codegen-expr-ml-2068311186) | `mlc/codegen/codegen_expr.ml:5712` | 79 | 70 | 10 | 14 | 3 | 6706.22 | 30.47 |
 | [`mlc.codegen.codegen_expr._emit_declared_default`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-declared-default-function-emit-declared-default-state-expr-mlc-codegen-codegen-expr-ml-1951193) | `mlc/codegen/codegen_expr.ml:147` | 63 | 67 | 10 | 9 | 1 | 3108.84 | 34.95 |
-| [`mlc.codegen.codegen_expr._emit_direct_struct_constructor`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-direct-struct-constructor-function-emit-direct-struct-constructor-state-scallee-sid-call-args-nargs-raw-class-constructor-mlc-codegen-codegen-expr-ml-961718066) | `mlc/codegen/codegen_expr.ml:11137` | 118 | 106 | 39 | 61 | 5 | 9343.63 | 21.76 |
-| [`mlc.codegen.codegen_expr._emit_direct_user_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-direct-user-call-function-emit-direct-user-call-state-direct-user-name-call-args-nargs-mlc-codegen-codegen-expr-ml-265201574) | `mlc/codegen/codegen_expr.ml:11261` | 42 | 38 | 15 | 35 | 4 | 2691.71 | 38.56 |
-| [`mlc.codegen.codegen_expr._emit_expr_array_lit`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-array-lit-function-emit-expr-array-lit-state-expr-mlc-codegen-codegen-expr-ml-1916635897) | `mlc/codegen/codegen_expr.ml:11965` | 58 | 44 | 14 | 27 | 4 | 2746.91 | 35.57 |
-| [`mlc.codegen.codegen_expr._emit_expr_bin`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-bin-function-emit-expr-bin-state-expr-allow-float-box-elision-allow-float-tree-elision-mlc-codegen-codegen-expr-ml-2141209482) | `mlc/codegen/codegen_expr.ml:6101` | 1221 | 1170 | 126 | 190 | 5 | 132191.17 | 0 |
-| [`mlc.codegen.codegen_expr._emit_expr_bool`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-bool-function-emit-expr-bool-state-expr-mlc-codegen-codegen-expr-ml-1473250299) | `mlc/codegen/codegen_expr.ml:3383` | 4 | 2 | 1 | 0 | 0 | 143.06 | 71.64 |
-| [`mlc.codegen.codegen_expr._emit_expr_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-call-function-emit-expr-call-state-expr-skip-thread-method-false-mlc-codegen-codegen-expr-ml-813044451) | `mlc/codegen/codegen_expr.ml:7493` | 769 | 685 | 257 | 643 | 7 | 67346.69 | 0 |
-| [`mlc.codegen.codegen_expr._emit_expr_call_early_builtins`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-call-early-builtins-function-emit-expr-call-early-builtins-state-callee-raw-name-call-args-nargs-mlc-codegen-codegen-expr-ml-1199270435) | `mlc/codegen/codegen_expr.ml:8417` | 1371 | 1271 | 274 | 515 | 7 | 154953.17 | 0 |
-| [`mlc.codegen.codegen_expr._emit_expr_call_generic`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-call-generic-function-emit-expr-call-generic-state-cal-callee-raw-name-call-args-nargs-member-runtime-raw-class-constructor-mlc-codegen-codegen-expr-ml-1900961708) | `mlc/codegen/codegen_expr.ml:10975` | 136 | 133 | 109 | 185 | 4 | 8904.75 | 11.14 |
-| [`mlc.codegen.codegen_expr._emit_expr_coalesce`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-coalesce-function-emit-expr-coalesce-state-expr-mlc-codegen-codegen-expr-ml-825042161) | `mlc/codegen/codegen_expr.ml:2968` | 10 | 8 | 1 | 0 | 0 | 427.94 | 59.63 |
-| [`mlc.codegen.codegen_expr._emit_expr_index`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-index-function-emit-expr-index-state-expr-mlc-codegen-codegen-expr-ml-871640929) | `mlc/codegen/codegen_expr.ml:3967` | 146 | 137 | 12 | 14 | 2 | 12778.7 | 22.42 |
-| [`mlc.codegen.codegen_expr._emit_expr_inline_asm`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-inline-asm-function-emit-expr-inline-asm-state-expr-mlc-codegen-codegen-expr-ml-335182089) | `mlc/codegen/codegen_expr.ml:2637` | 323 | 312 | 211 | 363 | 5 | 32195.41 | 0 |
-| [`mlc.codegen.codegen_expr._emit_expr_is_type`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-is-type-function-emit-expr-is-type-state-expr-mlc-codegen-codegen-expr-ml-359244241) | `mlc/codegen/codegen_expr.ml:3414` | 259 | 227 | 76 | 162 | 6 | 20252.28 | 6.98 |
-| [`mlc.codegen.codegen_expr._emit_expr_member`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-member-function-emit-expr-member-state-expr-mlc-codegen-codegen-expr-ml-911124331) | `mlc/codegen/codegen_expr.ml:3717` | 218 | 189 | 55 | 104 | 5 | 17071.8 | 11.96 |
-| [`mlc.codegen.codegen_expr._emit_expr_num`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-num-function-emit-expr-num-state-expr-mlc-codegen-codegen-expr-ml-1983028885) | `mlc/codegen/codegen_expr.ml:3360` | 20 | 14 | 4 | 4 | 2 | 754.81 | 50.93 |
-| [`mlc.codegen.codegen_expr._emit_expr_safe_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-safe-call-function-emit-expr-safe-call-state-expr-mlc-codegen-codegen-expr-ml-1000404641) | `mlc/codegen/codegen_expr.ml:3003` | 21 | 19 | 1 | 0 | 0 | 1434.42 | 48.92 |
-| [`mlc.codegen.codegen_expr._emit_expr_safe_member`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-safe-member-function-emit-expr-safe-member-state-expr-mlc-codegen-codegen-expr-ml-1807199021) | `mlc/codegen/codegen_expr.ml:2981` | 19 | 17 | 1 | 0 | 0 | 1206.35 | 50.39 |
-| [`mlc.codegen.codegen_expr._emit_expr_str`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-str-function-emit-expr-str-state-expr-mlc-codegen-codegen-expr-ml-1516643885) | `mlc/codegen/codegen_expr.ml:3390` | 6 | 4 | 1 | 0 | 0 | 244.27 | 66.17 |
-| [`mlc.codegen.codegen_expr._emit_expr_type_guard`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-type-guard-function-emit-expr-type-guard-state-expr-failure-mlc-codegen-codegen-expr-ml-2074418190) | `mlc/codegen/codegen_expr.ml:3257` | 93 | 82 | 41 | 46 | 2 | 7771.79 | 24.3 |
-| [`mlc.codegen.codegen_expr._emit_expr_unary`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-unary-function-emit-expr-unary-state-expr-mlc-codegen-codegen-expr-ml-1385790597) | `mlc/codegen/codegen_expr.ml:4136` | 121 | 116 | 6 | 5 | 1 | 9869.71 | 25.79 |
-| [`mlc.codegen.codegen_expr._emit_expr_unsupported`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-unsupported-function-emit-expr-unsupported-state-expr-k-mlc-codegen-codegen-expr-ml-1192983288) | `mlc/codegen/codegen_expr.ml:12038` | 29 | 28 | 10 | 10 | 2 | 1661.22 | 44.2 |
-| [`mlc.codegen.codegen_expr._emit_expr_var`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-var-function-emit-expr-var-state-expr-mlc-codegen-codegen-expr-ml-1466870729) | `mlc/codegen/codegen_expr.ml:3700` | 11 | 9 | 3 | 2 | 1 | 374.06 | 58.86 |
-| [`mlc.codegen.codegen_expr._emit_expr_voidlit`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-voidlit-function-emit-expr-voidlit-state-expr-mlc-codegen-codegen-expr-ml-950400181) | `mlc/codegen/codegen_expr.ml:3399` | 4 | 2 | 1 | 0 | 0 | 116 | 72.28 |
-| [`mlc.codegen.codegen_expr._emit_extern_arg_to_native`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-arg-to-native-function-emit-extern-arg-to-native-state-abi-ty-fail-label-pos-source-off-buffer-off-mlc-codegen-codegen-expr-ml-715350886) | `mlc/codegen/codegen_expr.ml:12714` | 147 | 139 | 18 | 18 | 2 | 13272.6 | 21.43 |
-| [`mlc.codegen.codegen_expr._emit_extern_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-call-function-emit-extern-call-state-call-node-args-out-kind-out-name-pos-mlc-codegen-codegen-expr-ml-14918519) | `mlc/codegen/codegen_expr.ml:13164` | 296 | 259 | 91 | 163 | 4 | 21974.56 | 3.45 |
-| [`mlc.codegen.codegen_expr._emit_extern_out_from_stack`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-out-from-stack-function-emit-extern-out-from-stack-state-abi-ty-stack-off-pos-mlc-codegen-codegen-expr-ml-1941186936) | `mlc/codegen/codegen_expr.ml:13103` | 49 | 40 | 17 | 21 | 3 | 3513.26 | 36.02 |
-| [`mlc.codegen.codegen_expr._emit_extern_ret_from_native`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-ret-from-native-function-emit-extern-ret-from-native-state-abi-ty-fail-label-pos-mlc-codegen-codegen-expr-ml-1961782407) | `mlc/codegen/codegen_expr.ml:12880` | 188 | 178 | 17 | 16 | 1 | 18326.86 | 18.25 |
-| [`mlc.codegen.codegen_expr._emit_float_parent_without_child_box`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-float-parent-without-child-box-function-emit-float-parent-without-child-box-state-expr-mlc-codegen-codegen-expr-ml-248070417) | `mlc/codegen/codegen_expr.ml:5523` | 126 | 133 | 42 | 47 | 3 | 11492.75 | 20.1 |
-| [`mlc.codegen.codegen_expr._emit_float_tree`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-float-tree-function-emit-float-tree-state-expr-mlc-codegen-codegen-expr-ml-1721941701) | `mlc/codegen/codegen_expr.ml:5388` | 87 | 91 | 27 | 50 | 4 | 6932.78 | 27.17 |
-| [`mlc.codegen.codegen_expr._emit_float_tree_normalize`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-float-tree-normalize-function-emit-float-tree-normalize-state-l-slow-mlc-codegen-codegen-expr-ml-1905399404) | `mlc/codegen/codegen_expr.ml:5334` | 16 | 14 | 1 | 0 | 0 | 971.95 | 52.68 |
-| [`mlc.codegen.codegen_expr._emit_float_tree_raw`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-float-tree-raw-function-emit-float-tree-raw-state-expr-save-depth-l-slow-normalize-mlc-codegen-codegen-expr-ml-43741181) | `mlc/codegen/codegen_expr.ml:5359` | 24 | 23 | 7 | 6 | 1 | 1521.59 | 46.67 |
-| [`mlc.codegen.codegen_expr._emit_generic_call_builtin_cases`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-generic-call-builtin-cases-function-emit-generic-call-builtin-cases-state-callee-raw-name-call-args-nargs-call-args-base-mlc-codegen-codegen-expr-ml-88256487) | `mlc/codegen/codegen_expr.ml:9962` | 748 | 691 | 92 | 132 | 3 | 79610.5 | 0 |
-| [`mlc.codegen.codegen_expr._emit_indirect_callable_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-indirect-callable-call-function-emit-indirect-callable-call-state-cal-callee-raw-name-call-args-nargs-call-args-base-skip-call-args-eval-mlc-codegen-codegen-expr-ml-1902005148) | `mlc/codegen/codegen_expr.ml:11350` | 564 | 517 | 103 | 321 | 8 | 56819.09 | 0 |
-| [`mlc.codegen.codegen_expr._emit_indirect_struct_guards`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-indirect-struct-guards-function-emit-indirect-struct-guards-state-nargs-base-failure-node-mlc-codegen-codegen-expr-ml-408604516) | `mlc/codegen/codegen_expr.ml:3217` | 37 | 35 | 15 | 29 | 4 | 2534.12 | 39.94 |
-| [`mlc.codegen.codegen_expr._emit_inline_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-inline-call-function-emit-inline-call-state-callee-args-mlc-codegen-codegen-expr-ml-2085079347) | `mlc/codegen/codegen_expr.ml:13810` | 244 | 236 | 85 | 130 | 4 | 17226.84 | 6.83 |
-| [`mlc.codegen.codegen_expr._emit_known_float_binop`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-known-float-binop-function-emit-known-float-binop-state-expr-mlc-codegen-codegen-expr-ml-840624601) | `mlc/codegen/codegen_expr.ml:5195` | 78 | 77 | 25 | 38 | 4 | 6835.87 | 28.51 |
-| [`mlc.codegen.codegen_expr._emit_known_int_binop`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-known-int-binop-function-emit-known-int-binop-state-op-lhs-ok-lhs-const-rhs-ok-rhs-const-mlc-codegen-codegen-expr-ml-1410301729) | `mlc/codegen/codegen_expr.ml:4933` | 246 | 208 | 67 | 121 | 4 | 17009.2 | 9.21 |
-| [`mlc.codegen.codegen_expr._emit_make_error_const`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-make-error-const-function-emit-make-error-const-state-code-message-mlc-codegen-codegen-expr-ml-556272336) | `mlc/codegen/codegen_expr.ml:12623` | 11 | 10 | 2 | 1 | 1 | 523.19 | 57.98 |
-| [`mlc.codegen.codegen_expr._emit_method_candidate_search`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-method-candidate-search-function-emit-method-candidate-search-state-candidates-first-last-fid-fail-label-mlc-codegen-codegen-expr-ml-110727952) | `mlc/codegen/codegen_expr.ml:7470` | 20 | 17 | 4 | 3 | 1 | 1053.67 | 49.92 |
-| [`mlc.codegen.codegen_expr._emit_native_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-call-function-emit-native-call-state-args-pos-mlc-codegen-codegen-expr-ml-247957701) | `mlc/codegen/codegen_expr.ml:871` | 126 | 115 | 32 | 40 | 2 | 9408.34 | 22.06 |
-| [`mlc.codegen.codegen_expr._emit_native_callback_ret_lresult`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-callback-ret-lresult-function-emit-native-callback-ret-lresult-state-l-zero-l-done-mlc-codegen-codegen-expr-ml-1354735082) | `mlc/codegen/codegen_expr.ml:1016` | 17 | 15 | 1 | 0 | 0 | 1225.9 | 51.4 |
-| [`mlc.codegen.codegen_expr._emit_native_callback_wndproc`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-callback-wndproc-function-emit-native-callback-wndproc-state-fn-qn-mlc-codegen-codegen-expr-ml-1808900834) | `mlc/codegen/codegen_expr.ml:1171` | 98 | 83 | 14 | 19 | 2 | 7773.82 | 27.44 |
-| [`mlc.codegen.codegen_expr._emit_native_scalar_check`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-scalar-check-function-emit-native-scalar-check-state-ty-invalid-mlc-codegen-codegen-expr-ml-512704934) | `mlc/codegen/codegen_expr.ml:849` | 20 | 14 | 5 | 5 | 2 | 1123.06 | 49.59 |
-| [`mlc.codegen.codegen_expr._emit_native_value_helper_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-value-helper-call-function-emit-native-value-helper-call-state-callee-raw-name-call-args-nargs-mlc-codegen-codegen-expr-ml-1858423327) | `mlc/codegen/codegen_expr.ml:10827` | 118 | 92 | 30 | 29 | 1 | 3675.33 | 25.8 |
-| [`mlc.codegen.codegen_expr._emit_operator_overload`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-operator-overload-function-emit-operator-overload-state-op-symbol-operands-node-mlc-codegen-codegen-expr-ml-1607236390) | `mlc/codegen/codegen_expr.ml:4544` | 11 | 9 | 3 | 2 | 1 | 761.1 | 56.7 |
-| [`mlc.codegen.codegen_expr._emit_packed_i32_access`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-packed-i32-access-function-emit-packed-i32-access-state-args-store-mlc-codegen-codegen-expr-ml-817048640) | `mlc/codegen/codegen_expr.ml:8335` | 75 | 68 | 5 | 4 | 1 | 6378.53 | 31.78 |
-| [`mlc.codegen.codegen_expr._emit_std_math_roundlike_intrinsic`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-std-math-roundlike-intrinsic-function-emit-std-math-roundlike-intrinsic-state-callee-name-arg-mlc-codegen-codegen-expr-ml-983075872) | `mlc/codegen/codegen_expr.ml:1984` | 68 | 61 | 9 | 8 | 1 | 4992.59 | 32.92 |
-| [`mlc.codegen.codegen_expr._emit_struct_field_index_dispatch`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-struct-field-index-dispatch-function-emit-struct-field-index-dispatch-state-field-struct-id-reg-out-reg-ok-label-fail-label-tag-mlc-codegen-codegen-expr-ml-1144660167) | `mlc/codegen/codegen_expr.ml:1638` | 60 | 51 | 20 | 38 | 4 | 3131.27 | 34.04 |
-| [`mlc.codegen.codegen_expr._emit_typed_array_copy`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-typed-array-copy-function-emit-typed-array-copy-state-value-code-typ-mlc-codegen-codegen-expr-ml-2028900231) | `mlc/codegen/codegen_expr.ml:3160` | 54 | 52 | 1 | 0 | 0 | 4851.03 | 36.27 |
-| [`mlc.codegen.codegen_expr._emit_typed_array_test`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-typed-array-test-function-emit-typed-array-test-state-value-code-negated-false-mlc-codegen-codegen-expr-ml-579147686) | `mlc/codegen/codegen_expr.ml:3136` | 21 | 19 | 1 | 0 | 0 | 1516.4 | 48.75 |
-| [`mlc.codegen.codegen_expr._emit_typed_native_callback`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-typed-native-callback-function-emit-typed-native-callback-state-fn-qn-sig-mlc-codegen-codegen-expr-ml-24252467) | `mlc/codegen/codegen_expr.ml:1039` | 129 | 105 | 27 | 32 | 2 | 10145.21 | 22.28 |
-| [`mlc.codegen.codegen_expr._emit_typeof_literal_check`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-typeof-literal-check-function-emit-typeof-literal-check-state-arg-lit-mlc-codegen-codegen-expr-ml-639357807) | `mlc/codegen/codegen_expr.ml:6006` | 88 | 79 | 18 | 25 | 2 | 7095.2 | 28.2 |
-| [`mlc.codegen.codegen_expr._expr_has_this`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-expr-has-this-function-expr-has-this-ex-mlc-codegen-codegen-expr-ml-920096598) | `mlc/codegen/codegen_expr.ml:12340` | 54 | 45 | 29 | 50 | 4 | 2449.39 | 34.58 |
-| [`mlc.codegen.codegen_expr._expr_heap_cfg_bool`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-expr-heap-cfg-bool-function-expr-heap-cfg-bool-state-key-defaultv-mlc-codegen-codegen-expr-ml-1543416824) | `mlc/codegen/codegen_expr.ml:10952` | 11 | 9 | 10 | 12 | 3 | 625.13 | 56.36 |
-| [`mlc.codegen.codegen_expr._expr_to_qualname`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-expr-to-qualname-function-expr-to-qualname-state-expr-mlc-codegen-codegen-expr-ml-757175447) | `mlc/codegen/codegen_expr.ml:1590` | 25 | 30 | 14 | 20 | 2 | 1448.6 | 45.49 |
-| [`mlc.codegen.codegen_expr._extern_dll_base`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-extern-dll-base-function-extern-dll-base-dll-is-linux-mlc-codegen-codegen-expr-ml-205980928) | `mlc/codegen/codegen_expr.ml:12600` | 5 | 4 | 2 | 1 | 1 | 185.47 | 68.6 |
-| [`mlc.codegen.codegen_expr._extern_iat_label`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-extern-iat-label-function-extern-iat-label-dll-sym-is-linux-mlc-codegen-codegen-expr-ml-590011265) | `mlc/codegen/codegen_expr.ml:12617` | 3 | 1 | 1 | 0 | 0 | 91.38 | 75.73 |
-| [`mlc.codegen.codegen_expr._extern_sig_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-extern-sig-get-function-extern-sig-get-state-qname-mlc-codegen-codegen-expr-ml-218103376) | `mlc/codegen/codegen_expr.ml:1618` | 17 | 19 | 11 | 14 | 2 | 814.24 | 51.3 |
-| [`mlc.codegen.codegen_expr._extern_struct_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-extern-struct-get-function-extern-struct-get-state-qname-mlc-codegen-codegen-expr-ml-689162256) | `mlc/codegen/codegen_expr.ml:2080` | 9 | 8 | 6 | 6 | 2 | 400.08 | 60.16 |
-| [`mlc.codegen.codegen_expr._filter_expr_list_separator_artifacts`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-filter-expr-list-separator-artifacts-function-filter-expr-list-separator-artifacts-items-mlc-codegen-codegen-expr-ml-1341294507) | `mlc/codegen/codegen_expr.ml:2280` | 16 | 15 | 6 | 6 | 2 | 536.57 | 53.81 |
-| [`mlc.codegen.codegen_expr._float_child_local_leaves`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-float-child-local-leaves-function-float-child-local-leaves-state-expr-depth-mlc-codegen-codegen-expr-ml-1885696922) | `mlc/codegen/codegen_expr.ml:5481` | 37 | 44 | 27 | 44 | 4 | 2110.73 | 38.88 |
-| [`mlc.codegen.codegen_expr._float_tree_plan`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-float-tree-plan-function-float-tree-plan-state-expr-depth-mlc-codegen-codegen-expr-ml-567425388) | `mlc/codegen/codegen_expr.ml:5285` | 43 | 56 | 30 | 40 | 3 | 2814.89 | 36.18 |
-| [`mlc.codegen.codegen_expr._fn_uses_this`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-fn-uses-this-function-fn-uses-this-fn-node-mlc-codegen-codegen-expr-ml-1106344302) | `mlc/codegen/codegen_expr.ml:12539` | 15 | 12 | 7 | 9 | 3 | 505.32 | 54.47 |
-| [`mlc.codegen.codegen_expr._function_wants_inline`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-function-wants-inline-function-function-wants-inline-fn-operator-overloads-present-false-mlc-codegen-codegen-expr-ml-2126380097) | `mlc/codegen/codegen_expr.ml:13702` | 58 | 76 | 53 | 61 | 3 | 4849.99 | 28.6 |
+| [`mlc.codegen.codegen_expr._emit_direct_struct_constructor`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-direct-struct-constructor-function-emit-direct-struct-constructor-state-scallee-sid-call-args-nargs-raw-class-constructor-mlc-codegen-codegen-expr-ml-961718066) | `mlc/codegen/codegen_expr.ml:11149` | 118 | 106 | 39 | 61 | 5 | 9343.63 | 21.76 |
+| [`mlc.codegen.codegen_expr._emit_direct_user_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-direct-user-call-function-emit-direct-user-call-state-direct-user-name-call-args-nargs-mlc-codegen-codegen-expr-ml-265201574) | `mlc/codegen/codegen_expr.ml:11273` | 42 | 38 | 15 | 35 | 4 | 2691.71 | 38.56 |
+| [`mlc.codegen.codegen_expr._emit_expr_array_lit`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-array-lit-function-emit-expr-array-lit-state-expr-mlc-codegen-codegen-expr-ml-1916635897) | `mlc/codegen/codegen_expr.ml:11977` | 58 | 44 | 14 | 27 | 4 | 2746.91 | 35.57 |
+| [`mlc.codegen.codegen_expr._emit_expr_bin`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-bin-function-emit-expr-bin-state-expr-allow-float-box-elision-allow-float-tree-elision-mlc-codegen-codegen-expr-ml-2141209482) | `mlc/codegen/codegen_expr.ml:6113` | 1221 | 1170 | 126 | 190 | 5 | 132191.17 | 0 |
+| [`mlc.codegen.codegen_expr._emit_expr_bool`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-bool-function-emit-expr-bool-state-expr-mlc-codegen-codegen-expr-ml-1473250299) | `mlc/codegen/codegen_expr.ml:3395` | 4 | 2 | 1 | 0 | 0 | 143.06 | 71.64 |
+| [`mlc.codegen.codegen_expr._emit_expr_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-call-function-emit-expr-call-state-expr-skip-thread-method-false-mlc-codegen-codegen-expr-ml-813044451) | `mlc/codegen/codegen_expr.ml:7505` | 769 | 685 | 257 | 643 | 7 | 67346.69 | 0 |
+| [`mlc.codegen.codegen_expr._emit_expr_call_early_builtins`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-call-early-builtins-function-emit-expr-call-early-builtins-state-callee-raw-name-call-args-nargs-mlc-codegen-codegen-expr-ml-1199270435) | `mlc/codegen/codegen_expr.ml:8429` | 1371 | 1271 | 274 | 515 | 7 | 154953.17 | 0 |
+| [`mlc.codegen.codegen_expr._emit_expr_call_generic`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-call-generic-function-emit-expr-call-generic-state-cal-callee-raw-name-call-args-nargs-member-runtime-raw-class-constructor-mlc-codegen-codegen-expr-ml-1900961708) | `mlc/codegen/codegen_expr.ml:10987` | 136 | 133 | 109 | 185 | 4 | 8904.75 | 11.14 |
+| [`mlc.codegen.codegen_expr._emit_expr_coalesce`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-coalesce-function-emit-expr-coalesce-state-expr-mlc-codegen-codegen-expr-ml-825042161) | `mlc/codegen/codegen_expr.ml:2980` | 10 | 8 | 1 | 0 | 0 | 427.94 | 59.63 |
+| [`mlc.codegen.codegen_expr._emit_expr_index`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-index-function-emit-expr-index-state-expr-mlc-codegen-codegen-expr-ml-871640929) | `mlc/codegen/codegen_expr.ml:3979` | 146 | 137 | 12 | 14 | 2 | 12778.7 | 22.42 |
+| [`mlc.codegen.codegen_expr._emit_expr_inline_asm`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-inline-asm-function-emit-expr-inline-asm-state-expr-mlc-codegen-codegen-expr-ml-335182089) | `mlc/codegen/codegen_expr.ml:2649` | 323 | 312 | 211 | 363 | 5 | 32195.41 | 0 |
+| [`mlc.codegen.codegen_expr._emit_expr_is_type`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-is-type-function-emit-expr-is-type-state-expr-mlc-codegen-codegen-expr-ml-359244241) | `mlc/codegen/codegen_expr.ml:3426` | 259 | 227 | 76 | 162 | 6 | 20252.28 | 6.98 |
+| [`mlc.codegen.codegen_expr._emit_expr_member`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-member-function-emit-expr-member-state-expr-mlc-codegen-codegen-expr-ml-911124331) | `mlc/codegen/codegen_expr.ml:3729` | 218 | 189 | 55 | 104 | 5 | 17071.8 | 11.96 |
+| [`mlc.codegen.codegen_expr._emit_expr_num`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-num-function-emit-expr-num-state-expr-mlc-codegen-codegen-expr-ml-1983028885) | `mlc/codegen/codegen_expr.ml:3372` | 20 | 14 | 4 | 4 | 2 | 754.81 | 50.93 |
+| [`mlc.codegen.codegen_expr._emit_expr_safe_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-safe-call-function-emit-expr-safe-call-state-expr-mlc-codegen-codegen-expr-ml-1000404641) | `mlc/codegen/codegen_expr.ml:3015` | 21 | 19 | 1 | 0 | 0 | 1434.42 | 48.92 |
+| [`mlc.codegen.codegen_expr._emit_expr_safe_member`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-safe-member-function-emit-expr-safe-member-state-expr-mlc-codegen-codegen-expr-ml-1807199021) | `mlc/codegen/codegen_expr.ml:2993` | 19 | 17 | 1 | 0 | 0 | 1206.35 | 50.39 |
+| [`mlc.codegen.codegen_expr._emit_expr_str`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-str-function-emit-expr-str-state-expr-mlc-codegen-codegen-expr-ml-1516643885) | `mlc/codegen/codegen_expr.ml:3402` | 6 | 4 | 1 | 0 | 0 | 244.27 | 66.17 |
+| [`mlc.codegen.codegen_expr._emit_expr_type_guard`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-type-guard-function-emit-expr-type-guard-state-expr-failure-mlc-codegen-codegen-expr-ml-2074418190) | `mlc/codegen/codegen_expr.ml:3269` | 93 | 82 | 41 | 46 | 2 | 7771.79 | 24.3 |
+| [`mlc.codegen.codegen_expr._emit_expr_unary`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-unary-function-emit-expr-unary-state-expr-mlc-codegen-codegen-expr-ml-1385790597) | `mlc/codegen/codegen_expr.ml:4148` | 121 | 116 | 6 | 5 | 1 | 9869.71 | 25.79 |
+| [`mlc.codegen.codegen_expr._emit_expr_unsupported`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-unsupported-function-emit-expr-unsupported-state-expr-k-mlc-codegen-codegen-expr-ml-1192983288) | `mlc/codegen/codegen_expr.ml:12050` | 29 | 28 | 10 | 10 | 2 | 1661.22 | 44.2 |
+| [`mlc.codegen.codegen_expr._emit_expr_var`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-var-function-emit-expr-var-state-expr-mlc-codegen-codegen-expr-ml-1466870729) | `mlc/codegen/codegen_expr.ml:3712` | 11 | 9 | 3 | 2 | 1 | 374.06 | 58.86 |
+| [`mlc.codegen.codegen_expr._emit_expr_voidlit`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-voidlit-function-emit-expr-voidlit-state-expr-mlc-codegen-codegen-expr-ml-950400181) | `mlc/codegen/codegen_expr.ml:3411` | 4 | 2 | 1 | 0 | 0 | 116 | 72.28 |
+| [`mlc.codegen.codegen_expr._emit_extern_arg_to_native`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-arg-to-native-function-emit-extern-arg-to-native-state-abi-ty-fail-label-pos-source-off-buffer-off-mlc-codegen-codegen-expr-ml-715350886) | `mlc/codegen/codegen_expr.ml:12726` | 147 | 139 | 18 | 18 | 2 | 13272.6 | 21.43 |
+| [`mlc.codegen.codegen_expr._emit_extern_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-call-function-emit-extern-call-state-call-node-args-out-kind-out-name-pos-mlc-codegen-codegen-expr-ml-14918519) | `mlc/codegen/codegen_expr.ml:13176` | 296 | 259 | 91 | 163 | 4 | 21974.56 | 3.45 |
+| [`mlc.codegen.codegen_expr._emit_extern_out_from_stack`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-out-from-stack-function-emit-extern-out-from-stack-state-abi-ty-stack-off-pos-mlc-codegen-codegen-expr-ml-1941186936) | `mlc/codegen/codegen_expr.ml:13115` | 49 | 40 | 17 | 21 | 3 | 3513.26 | 36.02 |
+| [`mlc.codegen.codegen_expr._emit_extern_ret_from_native`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-ret-from-native-function-emit-extern-ret-from-native-state-abi-ty-fail-label-pos-mlc-codegen-codegen-expr-ml-1961782407) | `mlc/codegen/codegen_expr.ml:12892` | 188 | 178 | 17 | 16 | 1 | 18326.86 | 18.25 |
+| [`mlc.codegen.codegen_expr._emit_float_parent_without_child_box`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-float-parent-without-child-box-function-emit-float-parent-without-child-box-state-expr-mlc-codegen-codegen-expr-ml-248070417) | `mlc/codegen/codegen_expr.ml:5535` | 126 | 133 | 42 | 47 | 3 | 11492.75 | 20.1 |
+| [`mlc.codegen.codegen_expr._emit_float_tree`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-float-tree-function-emit-float-tree-state-expr-mlc-codegen-codegen-expr-ml-1721941701) | `mlc/codegen/codegen_expr.ml:5400` | 87 | 91 | 27 | 50 | 4 | 6932.78 | 27.17 |
+| [`mlc.codegen.codegen_expr._emit_float_tree_normalize`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-float-tree-normalize-function-emit-float-tree-normalize-state-l-slow-mlc-codegen-codegen-expr-ml-1905399404) | `mlc/codegen/codegen_expr.ml:5346` | 16 | 14 | 1 | 0 | 0 | 971.95 | 52.68 |
+| [`mlc.codegen.codegen_expr._emit_float_tree_raw`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-float-tree-raw-function-emit-float-tree-raw-state-expr-save-depth-l-slow-normalize-mlc-codegen-codegen-expr-ml-43741181) | `mlc/codegen/codegen_expr.ml:5371` | 24 | 23 | 7 | 6 | 1 | 1521.59 | 46.67 |
+| [`mlc.codegen.codegen_expr._emit_generic_call_builtin_cases`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-generic-call-builtin-cases-function-emit-generic-call-builtin-cases-state-callee-raw-name-call-args-nargs-call-args-base-mlc-codegen-codegen-expr-ml-88256487) | `mlc/codegen/codegen_expr.ml:9974` | 748 | 691 | 92 | 132 | 3 | 79610.5 | 0 |
+| [`mlc.codegen.codegen_expr._emit_indirect_callable_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-indirect-callable-call-function-emit-indirect-callable-call-state-cal-callee-raw-name-call-args-nargs-call-args-base-skip-call-args-eval-mlc-codegen-codegen-expr-ml-1902005148) | `mlc/codegen/codegen_expr.ml:11362` | 564 | 517 | 103 | 321 | 8 | 56819.09 | 0 |
+| [`mlc.codegen.codegen_expr._emit_indirect_struct_guards`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-indirect-struct-guards-function-emit-indirect-struct-guards-state-nargs-base-failure-node-mlc-codegen-codegen-expr-ml-408604516) | `mlc/codegen/codegen_expr.ml:3229` | 37 | 35 | 15 | 29 | 4 | 2534.12 | 39.94 |
+| [`mlc.codegen.codegen_expr._emit_inline_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-inline-call-function-emit-inline-call-state-callee-args-mlc-codegen-codegen-expr-ml-2085079347) | `mlc/codegen/codegen_expr.ml:13822` | 244 | 236 | 85 | 130 | 4 | 17226.84 | 6.83 |
+| [`mlc.codegen.codegen_expr._emit_known_float_binop`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-known-float-binop-function-emit-known-float-binop-state-expr-mlc-codegen-codegen-expr-ml-840624601) | `mlc/codegen/codegen_expr.ml:5207` | 78 | 77 | 25 | 38 | 4 | 6835.87 | 28.51 |
+| [`mlc.codegen.codegen_expr._emit_known_int_binop`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-known-int-binop-function-emit-known-int-binop-state-op-lhs-ok-lhs-const-rhs-ok-rhs-const-mlc-codegen-codegen-expr-ml-1410301729) | `mlc/codegen/codegen_expr.ml:4945` | 246 | 208 | 67 | 121 | 4 | 17009.2 | 9.21 |
+| [`mlc.codegen.codegen_expr._emit_make_error_const`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-make-error-const-function-emit-make-error-const-state-code-message-mlc-codegen-codegen-expr-ml-556272336) | `mlc/codegen/codegen_expr.ml:12635` | 11 | 10 | 2 | 1 | 1 | 523.19 | 57.98 |
+| [`mlc.codegen.codegen_expr._emit_method_candidate_search`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-method-candidate-search-function-emit-method-candidate-search-state-candidates-first-last-fid-fail-label-mlc-codegen-codegen-expr-ml-110727952) | `mlc/codegen/codegen_expr.ml:7482` | 20 | 17 | 4 | 3 | 1 | 1053.67 | 49.92 |
+| [`mlc.codegen.codegen_expr._emit_native_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-call-function-emit-native-call-state-args-pos-mlc-codegen-codegen-expr-ml-247957701) | `mlc/codegen/codegen_expr.ml:877` | 126 | 115 | 32 | 40 | 2 | 9408.34 | 22.06 |
+| [`mlc.codegen.codegen_expr._emit_native_callback_ret_lresult`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-callback-ret-lresult-function-emit-native-callback-ret-lresult-state-l-zero-l-done-mlc-codegen-codegen-expr-ml-1354735082) | `mlc/codegen/codegen_expr.ml:1025` | 17 | 15 | 1 | 0 | 0 | 1225.9 | 51.4 |
+| [`mlc.codegen.codegen_expr._emit_native_callback_wndproc`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-callback-wndproc-function-emit-native-callback-wndproc-state-fn-qn-mlc-codegen-codegen-expr-ml-1808900834) | `mlc/codegen/codegen_expr.ml:1183` | 98 | 83 | 14 | 19 | 2 | 7773.82 | 27.44 |
+| [`mlc.codegen.codegen_expr._emit_native_scalar_check`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-scalar-check-function-emit-native-scalar-check-state-ty-invalid-mlc-codegen-codegen-expr-ml-512704934) | `mlc/codegen/codegen_expr.ml:852` | 20 | 14 | 5 | 5 | 2 | 1123.06 | 49.59 |
+| [`mlc.codegen.codegen_expr._emit_native_value_helper_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-value-helper-call-function-emit-native-value-helper-call-state-callee-raw-name-call-args-nargs-mlc-codegen-codegen-expr-ml-1858423327) | `mlc/codegen/codegen_expr.ml:10839` | 118 | 92 | 30 | 29 | 1 | 3675.33 | 25.8 |
+| [`mlc.codegen.codegen_expr._emit_operator_overload`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-operator-overload-function-emit-operator-overload-state-op-symbol-operands-node-mlc-codegen-codegen-expr-ml-1607236390) | `mlc/codegen/codegen_expr.ml:4556` | 11 | 9 | 3 | 2 | 1 | 761.1 | 56.7 |
+| [`mlc.codegen.codegen_expr._emit_packed_i32_access`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-packed-i32-access-function-emit-packed-i32-access-state-args-store-mlc-codegen-codegen-expr-ml-817048640) | `mlc/codegen/codegen_expr.ml:8347` | 75 | 68 | 5 | 4 | 1 | 6378.53 | 31.78 |
+| [`mlc.codegen.codegen_expr._emit_std_math_roundlike_intrinsic`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-std-math-roundlike-intrinsic-function-emit-std-math-roundlike-intrinsic-state-callee-name-arg-mlc-codegen-codegen-expr-ml-983075872) | `mlc/codegen/codegen_expr.ml:1996` | 68 | 61 | 9 | 8 | 1 | 4992.59 | 32.92 |
+| [`mlc.codegen.codegen_expr._emit_struct_field_index_dispatch`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-struct-field-index-dispatch-function-emit-struct-field-index-dispatch-state-field-struct-id-reg-out-reg-ok-label-fail-label-tag-mlc-codegen-codegen-expr-ml-1144660167) | `mlc/codegen/codegen_expr.ml:1650` | 60 | 51 | 20 | 38 | 4 | 3131.27 | 34.04 |
+| [`mlc.codegen.codegen_expr._emit_typed_array_copy`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-typed-array-copy-function-emit-typed-array-copy-state-value-code-typ-mlc-codegen-codegen-expr-ml-2028900231) | `mlc/codegen/codegen_expr.ml:3172` | 54 | 52 | 1 | 0 | 0 | 4851.03 | 36.27 |
+| [`mlc.codegen.codegen_expr._emit_typed_array_test`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-typed-array-test-function-emit-typed-array-test-state-value-code-negated-false-mlc-codegen-codegen-expr-ml-579147686) | `mlc/codegen/codegen_expr.ml:3148` | 21 | 19 | 1 | 0 | 0 | 1516.4 | 48.75 |
+| [`mlc.codegen.codegen_expr._emit_typed_native_callback`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-typed-native-callback-function-emit-typed-native-callback-state-fn-qn-sig-mlc-codegen-codegen-expr-ml-24252467) | `mlc/codegen/codegen_expr.ml:1048` | 129 | 105 | 27 | 32 | 2 | 10145.21 | 22.28 |
+| [`mlc.codegen.codegen_expr._emit_typeof_literal_check`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-typeof-literal-check-function-emit-typeof-literal-check-state-arg-lit-mlc-codegen-codegen-expr-ml-639357807) | `mlc/codegen/codegen_expr.ml:6018` | 88 | 79 | 18 | 25 | 2 | 7095.2 | 28.2 |
+| [`mlc.codegen.codegen_expr._expr_has_this`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-expr-has-this-function-expr-has-this-ex-mlc-codegen-codegen-expr-ml-920096598) | `mlc/codegen/codegen_expr.ml:12352` | 54 | 45 | 29 | 50 | 4 | 2449.39 | 34.58 |
+| [`mlc.codegen.codegen_expr._expr_heap_cfg_bool`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-expr-heap-cfg-bool-function-expr-heap-cfg-bool-state-key-defaultv-mlc-codegen-codegen-expr-ml-1543416824) | `mlc/codegen/codegen_expr.ml:10964` | 11 | 9 | 10 | 12 | 3 | 625.13 | 56.36 |
+| [`mlc.codegen.codegen_expr._expr_to_qualname`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-expr-to-qualname-function-expr-to-qualname-state-expr-mlc-codegen-codegen-expr-ml-757175447) | `mlc/codegen/codegen_expr.ml:1602` | 25 | 30 | 14 | 20 | 2 | 1448.6 | 45.49 |
+| [`mlc.codegen.codegen_expr._extern_dll_base`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-extern-dll-base-function-extern-dll-base-dll-is-linux-mlc-codegen-codegen-expr-ml-205980928) | `mlc/codegen/codegen_expr.ml:12612` | 5 | 4 | 2 | 1 | 1 | 185.47 | 68.6 |
+| [`mlc.codegen.codegen_expr._extern_iat_label`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-extern-iat-label-function-extern-iat-label-dll-sym-is-linux-mlc-codegen-codegen-expr-ml-590011265) | `mlc/codegen/codegen_expr.ml:12629` | 3 | 1 | 1 | 0 | 0 | 91.38 | 75.73 |
+| [`mlc.codegen.codegen_expr._extern_sig_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-extern-sig-get-function-extern-sig-get-state-qname-mlc-codegen-codegen-expr-ml-218103376) | `mlc/codegen/codegen_expr.ml:1630` | 17 | 19 | 11 | 14 | 2 | 814.24 | 51.3 |
+| [`mlc.codegen.codegen_expr._extern_struct_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-extern-struct-get-function-extern-struct-get-state-qname-mlc-codegen-codegen-expr-ml-689162256) | `mlc/codegen/codegen_expr.ml:2092` | 9 | 8 | 6 | 6 | 2 | 400.08 | 60.16 |
+| [`mlc.codegen.codegen_expr._filter_expr_list_separator_artifacts`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-filter-expr-list-separator-artifacts-function-filter-expr-list-separator-artifacts-items-mlc-codegen-codegen-expr-ml-1341294507) | `mlc/codegen/codegen_expr.ml:2292` | 16 | 15 | 6 | 6 | 2 | 536.57 | 53.81 |
+| [`mlc.codegen.codegen_expr._float_child_local_leaves`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-float-child-local-leaves-function-float-child-local-leaves-state-expr-depth-mlc-codegen-codegen-expr-ml-1885696922) | `mlc/codegen/codegen_expr.ml:5493` | 37 | 44 | 27 | 44 | 4 | 2110.73 | 38.88 |
+| [`mlc.codegen.codegen_expr._float_tree_plan`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-float-tree-plan-function-float-tree-plan-state-expr-depth-mlc-codegen-codegen-expr-ml-567425388) | `mlc/codegen/codegen_expr.ml:5297` | 43 | 56 | 30 | 40 | 3 | 2814.89 | 36.18 |
+| [`mlc.codegen.codegen_expr._fn_uses_this`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-fn-uses-this-function-fn-uses-this-fn-node-mlc-codegen-codegen-expr-ml-1106344302) | `mlc/codegen/codegen_expr.ml:12551` | 15 | 12 | 7 | 9 | 3 | 505.32 | 54.47 |
+| [`mlc.codegen.codegen_expr._function_wants_inline`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-function-wants-inline-function-function-wants-inline-fn-operator-overloads-present-false-mlc-codegen-codegen-expr-ml-2126380097) | `mlc/codegen/codegen_expr.ml:13714` | 58 | 76 | 53 | 61 | 3 | 4849.99 | 28.6 |
 | [`mlc.codegen.codegen_expr._has_any_global_prefix`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-has-any-global-prefix-function-has-any-global-prefix-state-base-mlc-codegen-codegen-expr-ml-1707511383) | `mlc/codegen/codegen_expr.ml:633` | 87 | 61 | 41 | 90 | 5 | 3463.53 | 27.39 |
-| [`mlc.codegen.codegen_expr._has_global_prefix`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-has-global-prefix-function-has-global-prefix-state-name-mlc-codegen-codegen-expr-ml-237481325) | `mlc/codegen/codegen_expr.ml:12289` | 7 | 8 | 5 | 4 | 1 | 351.75 | 63.06 |
-| [`mlc.codegen.codegen_expr._ia_byte_store`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-byte-store-function-ia-byte-store-text-mlc-codegen-codegen-expr-ml-1580041532) | `mlc/codegen/codegen_expr.ml:2434` | 7 | 7 | 6 | 5 | 1 | 470.46 | 62.05 |
-| [`mlc.codegen.codegen_expr._ia_dword_memory`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-dword-memory-function-ia-dword-memory-text-mlc-codegen-codegen-expr-ml-529139988) | `mlc/codegen/codegen_expr.ml:2444` | 7 | 7 | 6 | 5 | 1 | 470.46 | 62.05 |
-| [`mlc.codegen.codegen_expr._ia_emit_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-emit-value-function-ia-emit-value-state-ty-optional-off-mlc-codegen-codegen-expr-ml-1909150380) | `mlc/codegen/codegen_expr.ml:2501` | 20 | 15 | 4 | 3 | 1 | 1058.12 | 49.9 |
-| [`mlc.codegen.codegen_expr._ia_error`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-error-function-ia-error-state-message-mlc-codegen-codegen-expr-ml-1261189309) | `mlc/codegen/codegen_expr.ml:2390` | 5 | 3 | 1 | 0 | 0 | 172.88 | 68.95 |
-| [`mlc.codegen.codegen_expr._ia_has_flow_state`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-has-flow-state-function-ia-has-flow-state-states-pos-written-mlc-codegen-codegen-expr-ml-910225504) | `mlc/codegen/codegen_expr.ml:2565` | 6 | 4 | 4 | 4 | 2 | 178.81 | 66.72 |
-| [`mlc.codegen.codegen_expr._ia_has_text`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-has-text-function-ia-has-text-items-value-mlc-codegen-codegen-expr-ml-1265583398) | `mlc/codegen/codegen_expr.ml:2524` | 6 | 4 | 3 | 3 | 2 | 112.59 | 68.26 |
-| [`mlc.codegen.codegen_expr._ia_imm`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-imm-function-ia-imm-text-mlc-codegen-codegen-expr-ml-669304714) | `mlc/codegen/codegen_expr.ml:2421` | 10 | 13 | 7 | 6 | 1 | 634.25 | 57.62 |
-| [`mlc.codegen.codegen_expr._ia_is_jump`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-is-jump-function-ia-is-jump-op-mlc-codegen-codegen-expr-ml-128960198) | `mlc/codegen/codegen_expr.ml:2544` | 3 | 1 | 1 | 0 | 0 | 263.11 | 72.51 |
-| [`mlc.codegen.codegen_expr._ia_is_setcc`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-is-setcc-function-ia-is-setcc-op-mlc-codegen-codegen-expr-ml-2109267828) | `mlc/codegen/codegen_expr.ml:2558` | 4 | 3 | 2 | 1 | 1 | 199.04 | 70.5 |
-| [`mlc.codegen.codegen_expr._ia_jump_cc`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-jump-cc-function-ia-jump-cc-op-mlc-codegen-codegen-expr-ml-200644450) | `mlc/codegen/codegen_expr.ml:2550` | 5 | 5 | 5 | 4 | 1 | 224.66 | 67.61 |
-| [`mlc.codegen.codegen_expr._ia_kind`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-kind-function-ia-kind-ty-optional-mlc-codegen-codegen-expr-ml-1047621968) | `mlc/codegen/codegen_expr.ml:2398` | 6 | 6 | 5 | 4 | 1 | 191.76 | 66.37 |
-| [`mlc.codegen.codegen_expr._ia_label_index`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-label-index-function-ia-label-index-expr-name-mlc-codegen-codegen-expr-ml-1932470055) | `mlc/codegen/codegen_expr.ml:2533` | 8 | 6 | 5 | 5 | 2 | 296.34 | 62.32 |
-| [`mlc.codegen.codegen_expr._ia_load_gpr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-load-gpr-function-ia-load-gpr-state-expr-base-name-reg-pinned-mlc-codegen-codegen-expr-ml-367075265) | `mlc/codegen/codegen_expr.ml:2463` | 15 | 10 | 4 | 6 | 3 | 717.91 | 53.81 |
-| [`mlc.codegen.codegen_expr._ia_pinned_reg`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-pinned-reg-function-ia-pinned-reg-pinned-name-mlc-codegen-codegen-expr-ml-595192422) | `mlc/codegen/codegen_expr.ml:2454` | 6 | 4 | 3 | 3 | 2 | 144.95 | 67.49 |
-| [`mlc.codegen.codegen_expr._ia_reload_pinned`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-reload-pinned-function-ia-reload-pinned-state-expr-base-pinned-mlc-codegen-codegen-expr-ml-961722352) | `mlc/codegen/codegen_expr.ml:2491` | 7 | 4 | 2 | 1 | 1 | 350 | 63.48 |
-| [`mlc.codegen.codegen_expr._ia_result_flow_error`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-result-flow-error-function-ia-result-flow-error-expr-mlc-codegen-codegen-expr-ml-1731704118) | `mlc/codegen/codegen_expr.ml:2574` | 60 | 61 | 32 | 72 | 5 | 2721.1 | 32.86 |
-| [`mlc.codegen.codegen_expr._ia_store_gpr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-store-gpr-function-ia-store-gpr-state-expr-base-name-reg-pinned-mlc-codegen-codegen-expr-ml-1758818295) | `mlc/codegen/codegen_expr.ml:2481` | 7 | 6 | 3 | 2 | 1 | 500.11 | 62.26 |
-| [`mlc.codegen.codegen_expr._ia_sym`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-sym-function-ia-sym-expr-name-mlc-codegen-codegen-expr-ml-370942007) | `mlc/codegen/codegen_expr.ml:2407` | 11 | 7 | 7 | 9 | 3 | 696.48 | 56.44 |
-| [`mlc.codegen.codegen_expr._inline_call_eligible`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-call-eligible-function-inline-call-eligible-fn-mlc-codegen-codegen-expr-ml-1842661879) | `mlc/codegen/codegen_expr.ml:13793` | 14 | 19 | 14 | 13 | 1 | 1100.45 | 51.82 |
-| [`mlc.codegen.codegen_expr._inline_collect_expr_stats`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-collect-expr-stats-function-inline-collect-expr-stats-ex-stats-mlc-codegen-codegen-expr-ml-986013263) | `mlc/codegen/codegen_expr.ml:13481` | 41 | 41 | 24 | 34 | 3 | 2643.06 | 37.63 |
-| [`mlc.codegen.codegen_expr._inline_collect_stmt_list_stats`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-collect-stmt-list-stats-function-inline-collect-stmt-list-stats-stmts-stats-mlc-codegen-codegen-expr-ml-2145714289) | `mlc/codegen/codegen_expr.ml:13525` | 8 | 6 | 4 | 3 | 1 | 286.62 | 62.56 |
-| [`mlc.codegen.codegen_expr._inline_collect_stmt_stats`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-collect-stmt-stats-function-inline-collect-stmt-stats-st-stats-mlc-codegen-codegen-expr-ml-217400541) | `mlc/codegen/codegen_expr.ml:13536` | 79 | 75 | 39 | 62 | 5 | 5288.51 | 27.29 |
-| [`mlc.codegen.codegen_expr._inline_declared_type_fact`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-declared-type-fact-function-inline-declared-type-fact-state-raw-type-fn-mlc-codegen-codegen-expr-ml-2142444005) | `mlc/codegen/codegen_expr.ml:13777` | 13 | 18 | 18 | 17 | 1 | 819.71 | 52.88 |
-| [`mlc.codegen.codegen_expr._inline_float_leaf`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-float-leaf-function-inline-float-leaf-leaf-params-mlc-codegen-codegen-expr-ml-1047303187) | `mlc/codegen/codegen_expr.ml:13643` | 5 | 4 | 2 | 1 | 1 | 241.48 | 67.8 |
-| [`mlc.codegen.codegen_expr._inline_float_temporary_return`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-float-temporary-return-function-inline-float-temporary-return-fn-operator-overloads-present-mlc-codegen-codegen-expr-ml-1104912705) | `mlc/codegen/codegen_expr.ml:13653` | 46 | 63 | 41 | 43 | 2 | 4464.35 | 32.66 |
-| [`mlc.codegen.codegen_expr._inline_numeric_bin`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-numeric-bin-function-inline-numeric-bin-expr-names-mlc-codegen-codegen-expr-ml-243823476) | `mlc/codegen/codegen_expr.ml:13618` | 22 | 22 | 14 | 20 | 3 | 1128.4 | 47.46 |
-| [`mlc.codegen.codegen_expr._intflow_name_has`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-intflow-name-has-function-intflow-name-has-arr-name-mlc-codegen-codegen-expr-ml-326076909) | `mlc/codegen/codegen_expr.ml:4262` | 8 | 8 | 6 | 6 | 2 | 393.46 | 61.32 |
-| [`mlc.codegen.codegen_expr._is_current_localish_name`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-is-current-localish-name-function-is-current-localish-name-state-name-mlc-codegen-codegen-expr-ml-1422143) | `mlc/codegen/codegen_expr.ml:1357` | 6 | 6 | 4 | 3 | 1 | 218.26 | 66.11 |
-| [`mlc.codegen.codegen_expr._is_expr_list_separator_artifact`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-is-expr-list-separator-artifact-function-is-expr-list-separator-artifact-ex-mlc-codegen-codegen-expr-ml-1185540350) | `mlc/codegen/codegen_expr.ml:2268` | 9 | 10 | 6 | 5 | 1 | 402.37 | 60.14 |
-| [`mlc.codegen.codegen_expr._is_instance_method_qname`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-is-instance-method-qname-function-is-instance-method-qname-state-qname-mlc-codegen-codegen-expr-ml-1989414416) | `mlc/codegen/codegen_expr.ml:12299` | 38 | 35 | 22 | 47 | 5 | 1697.69 | 39.96 |
+| [`mlc.codegen.codegen_expr._has_global_prefix`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-has-global-prefix-function-has-global-prefix-state-name-mlc-codegen-codegen-expr-ml-237481325) | `mlc/codegen/codegen_expr.ml:12301` | 7 | 8 | 5 | 4 | 1 | 351.75 | 63.06 |
+| [`mlc.codegen.codegen_expr._ia_byte_store`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-byte-store-function-ia-byte-store-text-mlc-codegen-codegen-expr-ml-1580041532) | `mlc/codegen/codegen_expr.ml:2446` | 7 | 7 | 6 | 5 | 1 | 470.46 | 62.05 |
+| [`mlc.codegen.codegen_expr._ia_dword_memory`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-dword-memory-function-ia-dword-memory-text-mlc-codegen-codegen-expr-ml-529139988) | `mlc/codegen/codegen_expr.ml:2456` | 7 | 7 | 6 | 5 | 1 | 470.46 | 62.05 |
+| [`mlc.codegen.codegen_expr._ia_emit_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-emit-value-function-ia-emit-value-state-ty-optional-off-mlc-codegen-codegen-expr-ml-1909150380) | `mlc/codegen/codegen_expr.ml:2513` | 20 | 15 | 4 | 3 | 1 | 1058.12 | 49.9 |
+| [`mlc.codegen.codegen_expr._ia_error`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-error-function-ia-error-state-message-mlc-codegen-codegen-expr-ml-1261189309) | `mlc/codegen/codegen_expr.ml:2402` | 5 | 3 | 1 | 0 | 0 | 172.88 | 68.95 |
+| [`mlc.codegen.codegen_expr._ia_has_flow_state`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-has-flow-state-function-ia-has-flow-state-states-pos-written-mlc-codegen-codegen-expr-ml-910225504) | `mlc/codegen/codegen_expr.ml:2577` | 6 | 4 | 4 | 4 | 2 | 178.81 | 66.72 |
+| [`mlc.codegen.codegen_expr._ia_has_text`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-has-text-function-ia-has-text-items-value-mlc-codegen-codegen-expr-ml-1265583398) | `mlc/codegen/codegen_expr.ml:2536` | 6 | 4 | 3 | 3 | 2 | 112.59 | 68.26 |
+| [`mlc.codegen.codegen_expr._ia_imm`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-imm-function-ia-imm-text-mlc-codegen-codegen-expr-ml-669304714) | `mlc/codegen/codegen_expr.ml:2433` | 10 | 13 | 7 | 6 | 1 | 634.25 | 57.62 |
+| [`mlc.codegen.codegen_expr._ia_is_jump`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-is-jump-function-ia-is-jump-op-mlc-codegen-codegen-expr-ml-128960198) | `mlc/codegen/codegen_expr.ml:2556` | 3 | 1 | 1 | 0 | 0 | 263.11 | 72.51 |
+| [`mlc.codegen.codegen_expr._ia_is_setcc`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-is-setcc-function-ia-is-setcc-op-mlc-codegen-codegen-expr-ml-2109267828) | `mlc/codegen/codegen_expr.ml:2570` | 4 | 3 | 2 | 1 | 1 | 199.04 | 70.5 |
+| [`mlc.codegen.codegen_expr._ia_jump_cc`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-jump-cc-function-ia-jump-cc-op-mlc-codegen-codegen-expr-ml-200644450) | `mlc/codegen/codegen_expr.ml:2562` | 5 | 5 | 5 | 4 | 1 | 224.66 | 67.61 |
+| [`mlc.codegen.codegen_expr._ia_kind`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-kind-function-ia-kind-ty-optional-mlc-codegen-codegen-expr-ml-1047621968) | `mlc/codegen/codegen_expr.ml:2410` | 6 | 6 | 5 | 4 | 1 | 191.76 | 66.37 |
+| [`mlc.codegen.codegen_expr._ia_label_index`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-label-index-function-ia-label-index-expr-name-mlc-codegen-codegen-expr-ml-1932470055) | `mlc/codegen/codegen_expr.ml:2545` | 8 | 6 | 5 | 5 | 2 | 296.34 | 62.32 |
+| [`mlc.codegen.codegen_expr._ia_load_gpr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-load-gpr-function-ia-load-gpr-state-expr-base-name-reg-pinned-mlc-codegen-codegen-expr-ml-367075265) | `mlc/codegen/codegen_expr.ml:2475` | 15 | 10 | 4 | 6 | 3 | 717.91 | 53.81 |
+| [`mlc.codegen.codegen_expr._ia_pinned_reg`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-pinned-reg-function-ia-pinned-reg-pinned-name-mlc-codegen-codegen-expr-ml-595192422) | `mlc/codegen/codegen_expr.ml:2466` | 6 | 4 | 3 | 3 | 2 | 144.95 | 67.49 |
+| [`mlc.codegen.codegen_expr._ia_reload_pinned`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-reload-pinned-function-ia-reload-pinned-state-expr-base-pinned-mlc-codegen-codegen-expr-ml-961722352) | `mlc/codegen/codegen_expr.ml:2503` | 7 | 4 | 2 | 1 | 1 | 350 | 63.48 |
+| [`mlc.codegen.codegen_expr._ia_result_flow_error`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-result-flow-error-function-ia-result-flow-error-expr-mlc-codegen-codegen-expr-ml-1731704118) | `mlc/codegen/codegen_expr.ml:2586` | 60 | 61 | 32 | 72 | 5 | 2721.1 | 32.86 |
+| [`mlc.codegen.codegen_expr._ia_store_gpr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-store-gpr-function-ia-store-gpr-state-expr-base-name-reg-pinned-mlc-codegen-codegen-expr-ml-1758818295) | `mlc/codegen/codegen_expr.ml:2493` | 7 | 6 | 3 | 2 | 1 | 500.11 | 62.26 |
+| [`mlc.codegen.codegen_expr._ia_sym`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-ia-sym-function-ia-sym-expr-name-mlc-codegen-codegen-expr-ml-370942007) | `mlc/codegen/codegen_expr.ml:2419` | 11 | 7 | 7 | 9 | 3 | 696.48 | 56.44 |
+| [`mlc.codegen.codegen_expr._inline_call_eligible`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-call-eligible-function-inline-call-eligible-fn-mlc-codegen-codegen-expr-ml-1842661879) | `mlc/codegen/codegen_expr.ml:13805` | 14 | 19 | 14 | 13 | 1 | 1100.45 | 51.82 |
+| [`mlc.codegen.codegen_expr._inline_collect_expr_stats`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-collect-expr-stats-function-inline-collect-expr-stats-ex-stats-mlc-codegen-codegen-expr-ml-986013263) | `mlc/codegen/codegen_expr.ml:13493` | 41 | 41 | 24 | 34 | 3 | 2643.06 | 37.63 |
+| [`mlc.codegen.codegen_expr._inline_collect_stmt_list_stats`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-collect-stmt-list-stats-function-inline-collect-stmt-list-stats-stmts-stats-mlc-codegen-codegen-expr-ml-2145714289) | `mlc/codegen/codegen_expr.ml:13537` | 8 | 6 | 4 | 3 | 1 | 286.62 | 62.56 |
+| [`mlc.codegen.codegen_expr._inline_collect_stmt_stats`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-collect-stmt-stats-function-inline-collect-stmt-stats-st-stats-mlc-codegen-codegen-expr-ml-217400541) | `mlc/codegen/codegen_expr.ml:13548` | 79 | 75 | 39 | 62 | 5 | 5288.51 | 27.29 |
+| [`mlc.codegen.codegen_expr._inline_declared_type_fact`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-declared-type-fact-function-inline-declared-type-fact-state-raw-type-fn-mlc-codegen-codegen-expr-ml-2142444005) | `mlc/codegen/codegen_expr.ml:13789` | 13 | 18 | 18 | 17 | 1 | 819.71 | 52.88 |
+| [`mlc.codegen.codegen_expr._inline_float_leaf`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-float-leaf-function-inline-float-leaf-leaf-params-mlc-codegen-codegen-expr-ml-1047303187) | `mlc/codegen/codegen_expr.ml:13655` | 5 | 4 | 2 | 1 | 1 | 241.48 | 67.8 |
+| [`mlc.codegen.codegen_expr._inline_float_temporary_return`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-float-temporary-return-function-inline-float-temporary-return-fn-operator-overloads-present-mlc-codegen-codegen-expr-ml-1104912705) | `mlc/codegen/codegen_expr.ml:13665` | 46 | 63 | 41 | 43 | 2 | 4464.35 | 32.66 |
+| [`mlc.codegen.codegen_expr._inline_numeric_bin`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-inline-numeric-bin-function-inline-numeric-bin-expr-names-mlc-codegen-codegen-expr-ml-243823476) | `mlc/codegen/codegen_expr.ml:13630` | 22 | 22 | 14 | 20 | 3 | 1128.4 | 47.46 |
+| [`mlc.codegen.codegen_expr._intflow_name_has`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-intflow-name-has-function-intflow-name-has-arr-name-mlc-codegen-codegen-expr-ml-326076909) | `mlc/codegen/codegen_expr.ml:4274` | 8 | 8 | 6 | 6 | 2 | 393.46 | 61.32 |
+| [`mlc.codegen.codegen_expr._is_current_localish_name`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-is-current-localish-name-function-is-current-localish-name-state-name-mlc-codegen-codegen-expr-ml-1422143) | `mlc/codegen/codegen_expr.ml:1369` | 6 | 6 | 4 | 3 | 1 | 218.26 | 66.11 |
+| [`mlc.codegen.codegen_expr._is_expr_list_separator_artifact`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-is-expr-list-separator-artifact-function-is-expr-list-separator-artifact-ex-mlc-codegen-codegen-expr-ml-1185540350) | `mlc/codegen/codegen_expr.ml:2280` | 9 | 10 | 6 | 5 | 1 | 402.37 | 60.14 |
+| [`mlc.codegen.codegen_expr._is_instance_method_qname`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-is-instance-method-qname-function-is-instance-method-qname-state-qname-mlc-codegen-codegen-expr-ml-1989414416) | `mlc/codegen/codegen_expr.ml:12311` | 38 | 35 | 22 | 47 | 5 | 1697.69 | 39.96 |
 | [`mlc.codegen.codegen_expr._is_int_no_bool`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-is-int-no-bool-inline-function-is-int-no-bool-v-mlc-codegen-codegen-expr-ml-1740716338) | `mlc/codegen/codegen_expr.ml:445` | 3 | 1 | 1 | 0 | 0 | 51.89 | 77.45 |
 | [`mlc.codegen.codegen_expr._is_number_no_bool`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-is-number-no-bool-inline-function-is-number-no-bool-v-mlc-codegen-codegen-expr-ml-617520384) | `mlc/codegen/codegen_expr.ml:437` | 5 | 4 | 3 | 2 | 1 | 123.19 | 69.71 |
-| [`mlc.codegen.codegen_expr._member_base_shadowed`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-member-base-shadowed-function-member-base-shadowed-state-expr-mlc-codegen-codegen-expr-ml-645740863) | `mlc/codegen/codegen_expr.ml:1386` | 18 | 18 | 9 | 10 | 2 | 787.56 | 51.13 |
+| [`mlc.codegen.codegen_expr._member_base_shadowed`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-member-base-shadowed-function-member-base-shadowed-state-expr-mlc-codegen-codegen-expr-ml-645740863) | `mlc/codegen/codegen_expr.ml:1398` | 18 | 18 | 9 | 10 | 2 | 787.56 | 51.13 |
 | [`mlc.codegen.codegen_expr._method_map_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-method-map-get-inline-function-method-map-get-map-arr-method-name-mlc-codegen-codegen-expr-ml-1123945021) | `mlc/codegen/codegen_expr.ml:583` | 18 | 14 | 11 | 13 | 2 | 792.67 | 50.84 |
-| [`mlc.codegen.codegen_expr._modern_constructor_block`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-block-function-modern-constructor-block-state-body-shadows-global-names-in-function-namespace-prefix-mlc-codegen-codegen-expr-ml-551704391) | `mlc/codegen/codegen_expr.ml:14446` | 88 | 74 | 30 | 60 | 4 | 4697.45 | 27.84 |
-| [`mlc.codegen.codegen_expr._modern_constructor_children`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-children-function-modern-constructor-children-node-mlc-codegen-codegen-expr-ml-17051045) | `mlc/codegen/codegen_expr.ml:14347` | 18 | 30 | 25 | 24 | 1 | 1567.99 | 46.88 |
-| [`mlc.codegen.codegen_expr._modern_constructor_expression`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-expression-function-modern-constructor-expression-state-node-shadows-mlc-codegen-codegen-expr-ml-1711782255) | `mlc/codegen/codegen_expr.ml:14368` | 18 | 12 | 8 | 9 | 2 | 901.92 | 50.85 |
-| [`mlc.codegen.codegen_expr._modern_constructor_function`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-function-function-modern-constructor-function-state-fn-shadows-mlc-codegen-codegen-expr-ml-419586071) | `mlc/codegen/codegen_expr.ml:14414` | 29 | 30 | 7 | 7 | 2 | 1518 | 44.88 |
-| [`mlc.codegen.codegen_expr._modern_constructor_globals`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-globals-function-modern-constructor-globals-body-names-mlc-codegen-codegen-expr-ml-1380222727) | `mlc/codegen/codegen_expr.ml:14389` | 22 | 18 | 13 | 20 | 3 | 917.18 | 48.22 |
+| [`mlc.codegen.codegen_expr._modern_constructor_block`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-block-function-modern-constructor-block-state-body-shadows-global-names-in-function-namespace-prefix-mlc-codegen-codegen-expr-ml-551704391) | `mlc/codegen/codegen_expr.ml:14458` | 88 | 74 | 30 | 60 | 4 | 4697.45 | 27.84 |
+| [`mlc.codegen.codegen_expr._modern_constructor_children`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-children-function-modern-constructor-children-node-mlc-codegen-codegen-expr-ml-17051045) | `mlc/codegen/codegen_expr.ml:14359` | 18 | 30 | 25 | 24 | 1 | 1567.99 | 46.88 |
+| [`mlc.codegen.codegen_expr._modern_constructor_expression`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-expression-function-modern-constructor-expression-state-node-shadows-mlc-codegen-codegen-expr-ml-1711782255) | `mlc/codegen/codegen_expr.ml:14380` | 18 | 12 | 8 | 9 | 2 | 901.92 | 50.85 |
+| [`mlc.codegen.codegen_expr._modern_constructor_function`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-function-function-modern-constructor-function-state-fn-shadows-mlc-codegen-codegen-expr-ml-419586071) | `mlc/codegen/codegen_expr.ml:14426` | 29 | 30 | 7 | 7 | 2 | 1518 | 44.88 |
+| [`mlc.codegen.codegen_expr._modern_constructor_globals`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-modern-constructor-globals-function-modern-constructor-globals-body-names-mlc-codegen-codegen-expr-ml-1380222727) | `mlc/codegen/codegen_expr.ml:14401` | 22 | 18 | 13 | 20 | 3 | 917.18 | 48.22 |
 | [`mlc.codegen.codegen_expr._named_array_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-named-array-get-inline-function-named-array-get-arr-key-mlc-codegen-codegen-expr-ml-1881086926) | `mlc/codegen/codegen_expr.ml:467` | 13 | 9 | 9 | 10 | 2 | 507.8 | 55.54 |
 | [`mlc.codegen.codegen_expr._named_int_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-named-int-get-inline-function-named-int-get-arr-key-defaultv-mlc-codegen-codegen-expr-ml-696397625) | `mlc/codegen/codegen_expr.ml:483` | 15 | 13 | 11 | 16 | 3 | 677.23 | 53.04 |
-| [`mlc.codegen.codegen_expr._native_callback_resolve_user_fn`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-native-callback-resolve-user-fn-function-native-callback-resolve-user-fn-state-ex-mlc-codegen-codegen-expr-ml-2104517683) | `mlc/codegen/codegen_expr.ml:998` | 15 | 15 | 8 | 12 | 3 | 651.18 | 53.57 |
+| [`mlc.codegen.codegen_expr._native_callback_resolve_user_fn`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-native-callback-resolve-user-fn-function-native-callback-resolve-user-fn-state-ex-mlc-codegen-codegen-expr-ml-2104517683) | `mlc/codegen/codegen_expr.ml:1007` | 15 | 15 | 8 | 12 | 3 | 651.18 | 53.57 |
 | [`mlc.codegen.codegen_expr._native_signature`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-native-signature-function-native-signature-expr-callback-mlc-codegen-codegen-expr-ml-469551863) | `mlc/codegen/codegen_expr.ml:828` | 19 | 19 | 12 | 14 | 3 | 1250.38 | 48.81 |
 | [`mlc.codegen.codegen_expr._next_lid`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-next-lid-inline-function-next-lid-state-mlc-codegen-codegen-expr-ml-1245044263) | `mlc/codegen/codegen_expr.ml:799` | 5 | 3 | 1 | 0 | 0 | 91.38 | 70.89 |
 | [`mlc.codegen.codegen_expr._normalize_declared_call_args`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-normalize-declared-call-args-function-normalize-declared-call-args-expr-fn-implicit-mlc-codegen-codegen-expr-ml-715104241) | `mlc/codegen/codegen_expr.ml:337` | 84 | 85 | 38 | 90 | 5 | 4876.61 | 27.09 |
-| [`mlc.codegen.codegen_expr._oop_arr_has`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-oop-arr-has-function-oop-arr-has-items-wanted-mlc-codegen-codegen-expr-ml-1678777066) | `mlc/codegen/codegen_expr.ml:3406` | 7 | 6 | 5 | 5 | 2 | 267.19 | 63.9 |
-| [`mlc.codegen.codegen_expr._operator_declared_type_fact`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-operator-declared-type-fact-function-operator-declared-type-fact-state-raw-type-owner-qname-node-mlc-codegen-codegen-expr-ml-573527031) | `mlc/codegen/codegen_expr.ml:4430` | 42 | 50 | 32 | 47 | 4 | 3181.14 | 35.76 |
-| [`mlc.codegen.codegen_expr._opt_builtin_name_is_direct`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-builtin-name-is-direct-function-opt-builtin-name-is-direct-state-name-mlc-codegen-codegen-expr-ml-306695367) | `mlc/codegen/codegen_expr.ml:4559` | 18 | 20 | 14 | 15 | 2 | 1133.14 | 49.35 |
-| [`mlc.codegen.codegen_expr._opt_builtin_tofloat_arg`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-builtin-tofloat-arg-function-opt-builtin-tofloat-arg-state-ex-mlc-codegen-codegen-expr-ml-914158551) | `mlc/codegen/codegen_expr.ml:4580` | 14 | 18 | 12 | 14 | 3 | 878.7 | 52.77 |
-| [`mlc.codegen.codegen_expr._opt_const_nonnegative_int`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-const-nonnegative-int-function-opt-const-nonnegative-int-state-ex-mlc-codegen-codegen-expr-ml-1783933275) | `mlc/codegen/codegen_expr.ml:4282` | 4 | 2 | 1 | 0 | 0 | 191.76 | 70.75 |
-| [`mlc.codegen.codegen_expr._opt_const_nonzero_number`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-const-nonzero-number-function-opt-const-nonzero-number-state-ex-ordered-false-mlc-codegen-codegen-expr-ml-1413985738) | `mlc/codegen/codegen_expr.ml:4273` | 6 | 5 | 3 | 2 | 1 | 374.06 | 64.61 |
-| [`mlc.codegen.codegen_expr._opt_emit_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-emit-const-value-function-opt-emit-const-value-state-value-mlc-codegen-codegen-expr-ml-1769433631) | `mlc/codegen/codegen_expr.ml:14096` | 30 | 22 | 6 | 6 | 2 | 1141.16 | 45.56 |
-| [`mlc.codegen.codegen_expr._opt_emit_known_index`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-emit-known-index-function-opt-emit-known-index-state-expr-plan-mlc-codegen-codegen-expr-ml-370978738) | `mlc/codegen/codegen_expr.ml:4833` | 80 | 66 | 16 | 16 | 2 | 5639.97 | 30.07 |
-| [`mlc.codegen.codegen_expr._opt_expr_known_int`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-expr-known-int-function-opt-expr-known-int-state-ex-mlc-codegen-codegen-expr-ml-1139113643) | `mlc/codegen/codegen_expr.ml:4289` | 32 | 37 | 26 | 33 | 2 | 2097.06 | 40.41 |
-| [`mlc.codegen.codegen_expr._opt_expr_known_type`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-expr-known-type-function-opt-expr-known-type-state-ex-extended-false-mlc-codegen-codegen-expr-ml-1647576928) | `mlc/codegen/codegen_expr.ml:4621` | 113 | 135 | 130 | 181 | 5 | 9305.51 | 9.94 |
-| [`mlc.codegen.codegen_expr._opt_fixed_binding_copy_is_redundant`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-fixed-binding-copy-is-redundant-function-opt-fixed-binding-copy-is-redundant-state-guard-mlc-codegen-codegen-expr-ml-1151148559) | `mlc/codegen/codegen_expr.ml:5991` | 9 | 10 | 15 | 14 | 1 | 917.77 | 56.42 |
-| [`mlc.codegen.codegen_expr._opt_known_index_plan`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-known-index-plan-function-opt-known-index-plan-state-ex-mlc-codegen-codegen-expr-ml-274133085) | `mlc/codegen/codegen_expr.ml:4759` | 44 | 41 | 30 | 51 | 7 | 2609.88 | 36.19 |
-| [`mlc.codegen.codegen_expr._opt_literal_expr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-literal-expr-function-opt-literal-expr-expr-mlc-codegen-codegen-expr-ml-1190746532) | `mlc/codegen/codegen_expr.ml:5928` | 9 | 8 | 6 | 5 | 1 | 366.63 | 60.42 |
-| [`mlc.codegen.codegen_expr._opt_literal_guard_is_redundant`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-literal-guard-is-redundant-function-opt-literal-guard-is-redundant-state-expr-mlc-codegen-codegen-expr-ml-765203703) | `mlc/codegen/codegen_expr.ml:5940` | 20 | 25 | 13 | 15 | 2 | 1293.61 | 48.08 |
-| [`mlc.codegen.codegen_expr._opt_numeric_arg_is_pure`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-numeric-arg-is-pure-function-opt-numeric-arg-is-pure-state-ex-known-void-mlc-codegen-codegen-expr-ml-1110673933) | `mlc/codegen/codegen_expr.ml:4597` | 19 | 17 | 16 | 16 | 2 | 1306.65 | 48.13 |
-| [`mlc.codegen.codegen_expr._opt_project_temporary_struct`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-project-temporary-struct-function-opt-project-temporary-struct-state-member-mlc-codegen-codegen-expr-ml-182006130) | `mlc/codegen/codegen_expr.ml:4367` | 38 | 41 | 28 | 38 | 4 | 2406.76 | 38.1 |
-| [`mlc.codegen.codegen_expr._opt_proven_int_bin_guard_is_redundant`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-proven-int-bin-guard-is-redundant-function-opt-proven-int-bin-guard-is-redundant-state-guard-mlc-codegen-codegen-expr-ml-1528716679) | `mlc/codegen/codegen_expr.ml:5966` | 22 | 29 | 19 | 23 | 2 | 1912.51 | 45.18 |
-| [`mlc.codegen.codegen_expr._opt_same_local_int_expr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-same-local-int-expr-function-opt-same-local-int-expr-state-left-right-depth-mlc-codegen-codegen-expr-ml-273427298) | `mlc/codegen/codegen_expr.ml:4409` | 17 | 17 | 12 | 12 | 2 | 1182.04 | 50.03 |
+| [`mlc.codegen.codegen_expr._oop_arr_has`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-oop-arr-has-function-oop-arr-has-items-wanted-mlc-codegen-codegen-expr-ml-1678777066) | `mlc/codegen/codegen_expr.ml:3418` | 7 | 6 | 5 | 5 | 2 | 267.19 | 63.9 |
+| [`mlc.codegen.codegen_expr._operator_declared_type_fact`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-operator-declared-type-fact-function-operator-declared-type-fact-state-raw-type-owner-qname-node-mlc-codegen-codegen-expr-ml-573527031) | `mlc/codegen/codegen_expr.ml:4442` | 42 | 50 | 32 | 47 | 4 | 3181.14 | 35.76 |
+| [`mlc.codegen.codegen_expr._opt_builtin_name_is_direct`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-builtin-name-is-direct-function-opt-builtin-name-is-direct-state-name-mlc-codegen-codegen-expr-ml-306695367) | `mlc/codegen/codegen_expr.ml:4571` | 18 | 20 | 14 | 15 | 2 | 1133.14 | 49.35 |
+| [`mlc.codegen.codegen_expr._opt_builtin_tofloat_arg`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-builtin-tofloat-arg-function-opt-builtin-tofloat-arg-state-ex-mlc-codegen-codegen-expr-ml-914158551) | `mlc/codegen/codegen_expr.ml:4592` | 14 | 18 | 12 | 14 | 3 | 878.7 | 52.77 |
+| [`mlc.codegen.codegen_expr._opt_const_nonnegative_int`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-const-nonnegative-int-function-opt-const-nonnegative-int-state-ex-mlc-codegen-codegen-expr-ml-1783933275) | `mlc/codegen/codegen_expr.ml:4294` | 4 | 2 | 1 | 0 | 0 | 191.76 | 70.75 |
+| [`mlc.codegen.codegen_expr._opt_const_nonzero_number`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-const-nonzero-number-function-opt-const-nonzero-number-state-ex-ordered-false-mlc-codegen-codegen-expr-ml-1413985738) | `mlc/codegen/codegen_expr.ml:4285` | 6 | 5 | 3 | 2 | 1 | 374.06 | 64.61 |
+| [`mlc.codegen.codegen_expr._opt_emit_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-emit-const-value-function-opt-emit-const-value-state-value-mlc-codegen-codegen-expr-ml-1769433631) | `mlc/codegen/codegen_expr.ml:14108` | 30 | 22 | 6 | 6 | 2 | 1141.16 | 45.56 |
+| [`mlc.codegen.codegen_expr._opt_emit_known_index`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-emit-known-index-function-opt-emit-known-index-state-expr-plan-mlc-codegen-codegen-expr-ml-370978738) | `mlc/codegen/codegen_expr.ml:4845` | 80 | 66 | 16 | 16 | 2 | 5639.97 | 30.07 |
+| [`mlc.codegen.codegen_expr._opt_expr_known_int`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-expr-known-int-function-opt-expr-known-int-state-ex-mlc-codegen-codegen-expr-ml-1139113643) | `mlc/codegen/codegen_expr.ml:4301` | 32 | 37 | 26 | 33 | 2 | 2097.06 | 40.41 |
+| [`mlc.codegen.codegen_expr._opt_expr_known_type`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-expr-known-type-function-opt-expr-known-type-state-ex-extended-false-mlc-codegen-codegen-expr-ml-1647576928) | `mlc/codegen/codegen_expr.ml:4633` | 113 | 135 | 130 | 181 | 5 | 9305.51 | 9.94 |
+| [`mlc.codegen.codegen_expr._opt_fixed_binding_copy_is_redundant`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-fixed-binding-copy-is-redundant-function-opt-fixed-binding-copy-is-redundant-state-guard-mlc-codegen-codegen-expr-ml-1151148559) | `mlc/codegen/codegen_expr.ml:6003` | 9 | 10 | 15 | 14 | 1 | 917.77 | 56.42 |
+| [`mlc.codegen.codegen_expr._opt_known_index_plan`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-known-index-plan-function-opt-known-index-plan-state-ex-mlc-codegen-codegen-expr-ml-274133085) | `mlc/codegen/codegen_expr.ml:4771` | 44 | 41 | 30 | 51 | 7 | 2609.88 | 36.19 |
+| [`mlc.codegen.codegen_expr._opt_literal_expr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-literal-expr-function-opt-literal-expr-expr-mlc-codegen-codegen-expr-ml-1190746532) | `mlc/codegen/codegen_expr.ml:5940` | 9 | 8 | 6 | 5 | 1 | 366.63 | 60.42 |
+| [`mlc.codegen.codegen_expr._opt_literal_guard_is_redundant`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-literal-guard-is-redundant-function-opt-literal-guard-is-redundant-state-expr-mlc-codegen-codegen-expr-ml-765203703) | `mlc/codegen/codegen_expr.ml:5952` | 20 | 25 | 13 | 15 | 2 | 1293.61 | 48.08 |
+| [`mlc.codegen.codegen_expr._opt_numeric_arg_is_pure`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-numeric-arg-is-pure-function-opt-numeric-arg-is-pure-state-ex-known-void-mlc-codegen-codegen-expr-ml-1110673933) | `mlc/codegen/codegen_expr.ml:4609` | 19 | 17 | 16 | 16 | 2 | 1306.65 | 48.13 |
+| [`mlc.codegen.codegen_expr._opt_project_temporary_struct`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-project-temporary-struct-function-opt-project-temporary-struct-state-member-mlc-codegen-codegen-expr-ml-182006130) | `mlc/codegen/codegen_expr.ml:4379` | 38 | 41 | 28 | 38 | 4 | 2406.76 | 38.1 |
+| [`mlc.codegen.codegen_expr._opt_proven_int_bin_guard_is_redundant`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-proven-int-bin-guard-is-redundant-function-opt-proven-int-bin-guard-is-redundant-state-guard-mlc-codegen-codegen-expr-ml-1528716679) | `mlc/codegen/codegen_expr.ml:5978` | 22 | 29 | 19 | 23 | 2 | 1912.51 | 45.18 |
+| [`mlc.codegen.codegen_expr._opt_same_local_int_expr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-same-local-int-expr-function-opt-same-local-int-expr-state-left-right-depth-mlc-codegen-codegen-expr-ml-273427298) | `mlc/codegen/codegen_expr.ml:4421` | 17 | 17 | 12 | 12 | 2 | 1182.04 | 50.03 |
 | [`mlc.codegen.codegen_expr._opt_static_user_fn`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-static-user-fn-function-opt-static-user-fn-state-ex-mlc-codegen-codegen-expr-ml-1867971247) | `mlc/codegen/codegen_expr.ml:807` | 17 | 18 | 10 | 11 | 2 | 977.37 | 50.88 |
 | [`mlc.codegen.codegen_expr._opt_truthy`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-truthy-inline-function-opt-truthy-v-mlc-codegen-codegen-expr-ml-510391714) | `mlc/codegen/codegen_expr.ml:424` | 10 | 14 | 8 | 7 | 1 | 423.05 | 58.72 |
-| [`mlc.codegen.codegen_expr._opt_try_const_immediate_encoded`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-try-const-immediate-encoded-function-opt-try-const-immediate-encoded-state-expr-mlc-codegen-codegen-expr-ml-2129065573) | `mlc/codegen/codegen_expr.ml:1887` | 14 | 14 | 8 | 9 | 2 | 636.03 | 54.29 |
-| [`mlc.codegen.codegen_expr._opt_try_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-try-const-value-function-opt-try-const-value-state-ex-mlc-codegen-codegen-expr-ml-2030503603) | `mlc/codegen/codegen_expr.ml:14090` | 3 | 1 | 1 | 0 | 0 | 53.15 | 77.38 |
-| [`mlc.codegen.codegen_expr._opt_try_known_type_label`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-try-known-type-label-function-opt-try-known-type-label-state-expr-detailed-mlc-codegen-codegen-expr-ml-385000701) | `mlc/codegen/codegen_expr.ml:1919` | 36 | 42 | 20 | 34 | 4 | 1650.12 | 40.83 |
-| [`mlc.codegen.codegen_expr._opt_try_pure_const_array_len`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-try-pure-const-array-len-function-opt-try-pure-const-array-len-state-expr-mlc-codegen-codegen-expr-ml-2032552391) | `mlc/codegen/codegen_expr.ml:1904` | 12 | 11 | 6 | 6 | 2 | 502.67 | 56.74 |
-| [`mlc.codegen.codegen_expr._opt_type_base`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-type-base-inline-function-opt-type-base-type-name-mlc-codegen-codegen-expr-ml-347057446) | `mlc/codegen/codegen_expr.ml:4324` | 7 | 6 | 5 | 5 | 2 | 297.25 | 63.58 |
-| [`mlc.codegen.codegen_expr._opt_type_exact_length`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-type-exact-length-function-opt-type-exact-length-type-name-mlc-codegen-codegen-expr-ml-513702245) | `mlc/codegen/codegen_expr.ml:4334` | 14 | 17 | 10 | 10 | 2 | 748.82 | 53.53 |
-| [`mlc.codegen.codegen_expr._opt_type_fact_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-type-fact-get-function-opt-type-fact-get-items-name-mlc-codegen-codegen-expr-ml-857455814) | `mlc/codegen/codegen_expr.ml:4351` | 13 | 12 | 10 | 11 | 2 | 650.74 | 54.66 |
-| [`mlc.codegen.codegen_expr._opt_type_query_can_elide_evaluation`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-type-query-can-elide-evaluation-function-opt-type-query-can-elide-evaluation-ex-mlc-codegen-codegen-expr-ml-81004822) | `mlc/codegen/codegen_expr.ml:4751` | 5 | 4 | 2 | 1 | 1 | 217.13 | 68.12 |
-| [`mlc.codegen.codegen_expr._pgo_inline_budget`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-pgo-inline-budget-function-pgo-inline-budget-state-name-mlc-codegen-codegen-expr-ml-1828531833) | `mlc/codegen/codegen_expr.ml:5684` | 14 | 14 | 13 | 17 | 3 | 701 | 53.32 |
-| [`mlc.codegen.codegen_expr._pool_collect_suffix`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-pool-collect-suffix-function-pool-collect-suffix-pool-prefix-suffix-matches-mlc-codegen-codegen-expr-ml-241897643) | `mlc/codegen/codegen_expr.ml:1425` | 23 | 18 | 12 | 16 | 3 | 1043.73 | 47.55 |
-| [`mlc.codegen.codegen_expr._pool_has_key`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-pool-has-key-function-pool-has-key-pool-key-mlc-codegen-codegen-expr-ml-1833225956) | `mlc/codegen/codegen_expr.ml:1408` | 10 | 8 | 7 | 9 | 3 | 408.6 | 58.96 |
-| [`mlc.codegen.codegen_expr._positive_power_of_two_shift`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-positive-power-of-two-shift-function-positive-power-of-two-shift-value-mlc-codegen-codegen-expr-ml-1591859408) | `mlc/codegen/codegen_expr.ml:4919` | 11 | 10 | 5 | 5 | 2 | 287.92 | 59.39 |
-| [`mlc.codegen.codegen_expr._proved_contract_type`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-proved-contract-type-function-proved-contract-type-state-value-follow-call-true-mlc-codegen-codegen-expr-ml-395321732) | `mlc/codegen/codegen_expr.ml:3027` | 20 | 24 | 16 | 17 | 2 | 1163.66 | 48 |
-| [`mlc.codegen.codegen_expr._proved_direct_leaf_type`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-proved-direct-leaf-type-function-proved-direct-leaf-type-state-fn-mlc-codegen-codegen-expr-ml-1321369788) | `mlc/codegen/codegen_expr.ml:3050` | 19 | 19 | 18 | 20 | 3 | 1277.62 | 47.93 |
-| [`mlc.codegen.codegen_expr._qname_exists`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-exists-function-qname-exists-state-qname-mlc-codegen-codegen-expr-ml-11489112) | `mlc/codegen/codegen_expr.ml:12267` | 18 | 20 | 11 | 13 | 3 | 1168.59 | 49.66 |
-| [`mlc.codegen.codegen_expr._qname_of`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-of-function-qname-of-state-ex-call-arity-1-mlc-codegen-codegen-expr-ml-1102361672) | `mlc/codegen/codegen_expr.ml:12091` | 117 | 102 | 61 | 124 | 5 | 6029.39 | 20.21 |
-| [`mlc.codegen.codegen_expr._qname_parts`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-parts-function-qname-parts-state-ex-mlc-codegen-codegen-expr-ml-617631291) | `mlc/codegen/codegen_expr.ml:12083` | 5 | 4 | 2 | 1 | 1 | 160.54 | 69.04 |
-| [`mlc.codegen.codegen_expr._qname_parts_any`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-parts-any-function-qname-parts-any-expr-mlc-codegen-codegen-expr-ml-1463872372) | `mlc/codegen/codegen_expr.ml:1960` | 19 | 20 | 9 | 12 | 2 | 840.75 | 50.42 |
-| [`mlc.codegen.codegen_expr._qname_with_prefixes`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-with-prefixes-function-qname-with-prefixes-state-qname-mlc-codegen-codegen-expr-ml-130025352) | `mlc/codegen/codegen_expr.ml:12226` | 30 | 29 | 15 | 21 | 3 | 1477.8 | 43.57 |
-| [`mlc.codegen.codegen_expr._qualify_dotted`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qualify-dotted-function-qualify-dotted-state-name-mlc-codegen-codegen-expr-ml-2130487099) | `mlc/codegen/codegen_expr.ml:12261` | 3 | 1 | 1 | 0 | 0 | 53.15 | 77.38 |
-| [`mlc.codegen.codegen_expr._qualify_identifier`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qualify-identifier-function-qualify-identifier-state-name-mlc-codegen-codegen-expr-ml-1704406085) | `mlc/codegen/codegen_expr.ml:1453` | 106 | 103 | 43 | 74 | 4 | 6800.55 | 23.2 |
-| [`mlc.codegen.codegen_expr._resolve_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-resolve-const-value-function-resolve-const-value-state-name-mlc-codegen-codegen-expr-ml-1736193677) | `mlc/codegen/codegen_expr.ml:1708` | 13 | 8 | 4 | 3 | 1 | 366.13 | 57.21 |
-| [`mlc.codegen.codegen_expr._resolve_operator_overload`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-resolve-operator-overload-function-resolve-operator-overload-state-op-symbol-operands-node-strict-mlc-codegen-codegen-expr-ml-1017853369) | `mlc/codegen/codegen_expr.ml:4533` | 8 | 7 | 4 | 4 | 2 | 473.13 | 61.03 |
-| [`mlc.codegen.codegen_expr._resolve_operator_overload_facts`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-resolve-operator-overload-facts-function-resolve-operator-overload-facts-state-op-symbol-facts-node-strict-mlc-codegen-codegen-expr-ml-737130842) | `mlc/codegen/codegen_expr.ml:4477` | 52 | 50 | 23 | 29 | 3 | 2946.86 | 35.18 |
+| [`mlc.codegen.codegen_expr._opt_try_const_immediate_encoded`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-try-const-immediate-encoded-function-opt-try-const-immediate-encoded-state-expr-mlc-codegen-codegen-expr-ml-2129065573) | `mlc/codegen/codegen_expr.ml:1899` | 14 | 14 | 8 | 9 | 2 | 636.03 | 54.29 |
+| [`mlc.codegen.codegen_expr._opt_try_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-try-const-value-function-opt-try-const-value-state-ex-mlc-codegen-codegen-expr-ml-2030503603) | `mlc/codegen/codegen_expr.ml:14102` | 3 | 1 | 1 | 0 | 0 | 53.15 | 77.38 |
+| [`mlc.codegen.codegen_expr._opt_try_known_type_label`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-try-known-type-label-function-opt-try-known-type-label-state-expr-detailed-mlc-codegen-codegen-expr-ml-385000701) | `mlc/codegen/codegen_expr.ml:1931` | 36 | 42 | 20 | 34 | 4 | 1650.12 | 40.83 |
+| [`mlc.codegen.codegen_expr._opt_try_pure_const_array_len`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-try-pure-const-array-len-function-opt-try-pure-const-array-len-state-expr-mlc-codegen-codegen-expr-ml-2032552391) | `mlc/codegen/codegen_expr.ml:1916` | 12 | 11 | 6 | 6 | 2 | 502.67 | 56.74 |
+| [`mlc.codegen.codegen_expr._opt_type_base`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-type-base-inline-function-opt-type-base-type-name-mlc-codegen-codegen-expr-ml-347057446) | `mlc/codegen/codegen_expr.ml:4336` | 7 | 6 | 5 | 5 | 2 | 297.25 | 63.58 |
+| [`mlc.codegen.codegen_expr._opt_type_exact_length`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-type-exact-length-function-opt-type-exact-length-type-name-mlc-codegen-codegen-expr-ml-513702245) | `mlc/codegen/codegen_expr.ml:4346` | 14 | 17 | 10 | 10 | 2 | 748.82 | 53.53 |
+| [`mlc.codegen.codegen_expr._opt_type_fact_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-type-fact-get-function-opt-type-fact-get-items-name-mlc-codegen-codegen-expr-ml-857455814) | `mlc/codegen/codegen_expr.ml:4363` | 13 | 12 | 10 | 11 | 2 | 650.74 | 54.66 |
+| [`mlc.codegen.codegen_expr._opt_type_query_can_elide_evaluation`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-opt-type-query-can-elide-evaluation-function-opt-type-query-can-elide-evaluation-ex-mlc-codegen-codegen-expr-ml-81004822) | `mlc/codegen/codegen_expr.ml:4763` | 5 | 4 | 2 | 1 | 1 | 217.13 | 68.12 |
+| [`mlc.codegen.codegen_expr._pgo_inline_budget`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-pgo-inline-budget-function-pgo-inline-budget-state-name-mlc-codegen-codegen-expr-ml-1828531833) | `mlc/codegen/codegen_expr.ml:5696` | 14 | 14 | 13 | 17 | 3 | 701 | 53.32 |
+| [`mlc.codegen.codegen_expr._pool_collect_suffix`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-pool-collect-suffix-function-pool-collect-suffix-pool-prefix-suffix-matches-mlc-codegen-codegen-expr-ml-241897643) | `mlc/codegen/codegen_expr.ml:1437` | 23 | 18 | 12 | 16 | 3 | 1043.73 | 47.55 |
+| [`mlc.codegen.codegen_expr._pool_has_key`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-pool-has-key-function-pool-has-key-pool-key-mlc-codegen-codegen-expr-ml-1833225956) | `mlc/codegen/codegen_expr.ml:1420` | 10 | 8 | 7 | 9 | 3 | 408.6 | 58.96 |
+| [`mlc.codegen.codegen_expr._positive_power_of_two_shift`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-positive-power-of-two-shift-function-positive-power-of-two-shift-value-mlc-codegen-codegen-expr-ml-1591859408) | `mlc/codegen/codegen_expr.ml:4931` | 11 | 10 | 5 | 5 | 2 | 287.92 | 59.39 |
+| [`mlc.codegen.codegen_expr._proved_contract_type`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-proved-contract-type-function-proved-contract-type-state-value-follow-call-true-mlc-codegen-codegen-expr-ml-395321732) | `mlc/codegen/codegen_expr.ml:3039` | 20 | 24 | 16 | 17 | 2 | 1163.66 | 48 |
+| [`mlc.codegen.codegen_expr._proved_direct_leaf_type`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-proved-direct-leaf-type-function-proved-direct-leaf-type-state-fn-mlc-codegen-codegen-expr-ml-1321369788) | `mlc/codegen/codegen_expr.ml:3062` | 19 | 19 | 18 | 20 | 3 | 1277.62 | 47.93 |
+| [`mlc.codegen.codegen_expr._qname_exists`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-exists-function-qname-exists-state-qname-mlc-codegen-codegen-expr-ml-11489112) | `mlc/codegen/codegen_expr.ml:12279` | 18 | 20 | 11 | 13 | 3 | 1168.59 | 49.66 |
+| [`mlc.codegen.codegen_expr._qname_of`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-of-function-qname-of-state-ex-call-arity-1-mlc-codegen-codegen-expr-ml-1102361672) | `mlc/codegen/codegen_expr.ml:12103` | 117 | 102 | 61 | 124 | 5 | 6029.39 | 20.21 |
+| [`mlc.codegen.codegen_expr._qname_parts`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-parts-function-qname-parts-state-ex-mlc-codegen-codegen-expr-ml-617631291) | `mlc/codegen/codegen_expr.ml:12095` | 5 | 4 | 2 | 1 | 1 | 160.54 | 69.04 |
+| [`mlc.codegen.codegen_expr._qname_parts_any`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-parts-any-function-qname-parts-any-expr-mlc-codegen-codegen-expr-ml-1463872372) | `mlc/codegen/codegen_expr.ml:1972` | 19 | 20 | 9 | 12 | 2 | 840.75 | 50.42 |
+| [`mlc.codegen.codegen_expr._qname_with_prefixes`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qname-with-prefixes-function-qname-with-prefixes-state-qname-mlc-codegen-codegen-expr-ml-130025352) | `mlc/codegen/codegen_expr.ml:12238` | 30 | 29 | 15 | 21 | 3 | 1477.8 | 43.57 |
+| [`mlc.codegen.codegen_expr._qualify_dotted`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qualify-dotted-function-qualify-dotted-state-name-mlc-codegen-codegen-expr-ml-2130487099) | `mlc/codegen/codegen_expr.ml:12273` | 3 | 1 | 1 | 0 | 0 | 53.15 | 77.38 |
+| [`mlc.codegen.codegen_expr._qualify_identifier`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-qualify-identifier-function-qualify-identifier-state-name-mlc-codegen-codegen-expr-ml-1704406085) | `mlc/codegen/codegen_expr.ml:1465` | 106 | 103 | 43 | 74 | 4 | 6800.55 | 23.2 |
+| [`mlc.codegen.codegen_expr._resolve_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-resolve-const-value-function-resolve-const-value-state-name-mlc-codegen-codegen-expr-ml-1736193677) | `mlc/codegen/codegen_expr.ml:1720` | 13 | 8 | 4 | 3 | 1 | 366.13 | 57.21 |
+| [`mlc.codegen.codegen_expr._resolve_operator_overload`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-resolve-operator-overload-function-resolve-operator-overload-state-op-symbol-operands-node-strict-mlc-codegen-codegen-expr-ml-1017853369) | `mlc/codegen/codegen_expr.ml:4545` | 8 | 7 | 4 | 4 | 2 | 473.13 | 61.03 |
+| [`mlc.codegen.codegen_expr._resolve_operator_overload_facts`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-resolve-operator-overload-facts-function-resolve-operator-overload-facts-state-op-symbol-facts-node-strict-mlc-codegen-codegen-expr-ml-737130842) | `mlc/codegen/codegen_expr.ml:4489` | 52 | 50 | 23 | 29 | 3 | 2946.86 | 35.18 |
 | [`mlc.codegen.codegen_expr._state_enum_id_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-state-enum-id-get-inline-function-state-enum-id-get-state-key-defaultv-mlc-codegen-codegen-expr-ml-1848184787) | `mlc/codegen/codegen_expr.ml:511` | 7 | 5 | 3 | 3 | 2 | 283.28 | 63.99 |
 | [`mlc.codegen.codegen_expr._state_enum_variants_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-state-enum-variants-get-inline-function-state-enum-variants-get-state-key-mlc-codegen-codegen-expr-ml-562053330) | `mlc/codegen/codegen_expr.ml:548` | 3 | 1 | 1 | 0 | 0 | 87.57 | 75.86 |
 | [`mlc.codegen.codegen_expr._state_named_array_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-state-named-array-get-inline-function-state-named-array-get-index-map-arr-key-mlc-codegen-codegen-expr-ml-1817475941) | `mlc/codegen/codegen_expr.ml:521` | 6 | 3 | 2 | 1 | 1 | 175.69 | 67.04 |
@@ -862,38 +862,38 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.codegen.codegen_expr._state_struct_id_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-state-struct-id-get-inline-function-state-struct-id-get-state-key-defaultv-mlc-codegen-codegen-expr-ml-607185971) | `mlc/codegen/codegen_expr.ml:501` | 7 | 5 | 3 | 3 | 2 | 283.28 | 63.99 |
 | [`mlc.codegen.codegen_expr._state_struct_methods_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-state-struct-methods-get-inline-function-state-struct-methods-get-state-key-mlc-codegen-codegen-expr-ml-1640907056) | `mlc/codegen/codegen_expr.ml:542` | 3 | 1 | 1 | 0 | 0 | 87.57 | 75.86 |
 | [`mlc.codegen.codegen_expr._state_struct_static_methods_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-state-struct-static-methods-get-inline-function-state-struct-static-methods-get-state-key-mlc-codegen-codegen-expr-ml-644259028) | `mlc/codegen/codegen_expr.ml:554` | 3 | 1 | 1 | 0 | 0 | 87.57 | 75.86 |
-| [`mlc.codegen.codegen_expr._stmt_has_this`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-stmt-has-this-function-stmt-has-this-st-mlc-codegen-codegen-expr-ml-1440660948) | `mlc/codegen/codegen_expr.ml:12397` | 127 | 116 | 88 | 219 | 7 | 6821.16 | 15.43 |
-| [`mlc.codegen.codegen_expr._strict_check_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-strict-check-call-function-strict-check-call-state-call-fn-args-implicit-mlc-codegen-codegen-expr-ml-799139262) | `mlc/codegen/codegen_expr.ml:3096` | 12 | 12 | 7 | 8 | 2 | 807.07 | 55.16 |
-| [`mlc.codegen.codegen_expr._strict_contract_check`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-strict-contract-check-function-strict-contract-check-state-value-expected-optional-description-node-mlc-codegen-codegen-expr-ml-1653769343) | `mlc/codegen/codegen_expr.ml:3079` | 14 | 17 | 11 | 10 | 1 | 948.17 | 52.67 |
-| [`mlc.codegen.codegen_expr._strict_primitive_or_array`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-strict-primitive-or-array-function-strict-primitive-or-array-typ-mlc-codegen-codegen-expr-ml-82222520) | `mlc/codegen/codegen_expr.ml:3073` | 3 | 1 | 1 | 0 | 0 | 193.26 | 73.45 |
+| [`mlc.codegen.codegen_expr._stmt_has_this`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-stmt-has-this-function-stmt-has-this-st-mlc-codegen-codegen-expr-ml-1440660948) | `mlc/codegen/codegen_expr.ml:12409` | 127 | 116 | 88 | 219 | 7 | 6821.16 | 15.43 |
+| [`mlc.codegen.codegen_expr._strict_check_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-strict-check-call-function-strict-check-call-state-call-fn-args-implicit-mlc-codegen-codegen-expr-ml-799139262) | `mlc/codegen/codegen_expr.ml:3108` | 12 | 12 | 7 | 8 | 2 | 807.07 | 55.16 |
+| [`mlc.codegen.codegen_expr._strict_contract_check`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-strict-contract-check-function-strict-contract-check-state-value-expected-optional-description-node-mlc-codegen-codegen-expr-ml-1653769343) | `mlc/codegen/codegen_expr.ml:3091` | 14 | 17 | 11 | 10 | 1 | 948.17 | 52.67 |
+| [`mlc.codegen.codegen_expr._strict_primitive_or_array`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-strict-primitive-or-array-function-strict-primitive-or-array-typ-mlc-codegen-codegen-expr-ml-82222520) | `mlc/codegen/codegen_expr.ml:3085` | 3 | 1 | 1 | 0 | 0 | 193.26 | 73.45 |
 | [`mlc.codegen.codegen_expr._strpair_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-strpair-get-inline-function-strpair-get-arr-key-mlc-codegen-codegen-expr-ml-1442572622) | `mlc/codegen/codegen_expr.ml:560` | 20 | 18 | 13 | 19 | 3 | 872.8 | 49.28 |
-| [`mlc.codegen.codegen_expr._try_const_bin`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-try-const-bin-function-try-const-bin-op-lv-rv-mlc-codegen-codegen-expr-ml-847450350) | `mlc/codegen/codegen_expr.ml:1724` | 74 | 67 | 51 | 73 | 3 | 3772.54 | 27.32 |
-| [`mlc.codegen.codegen_expr._try_emit_direct_extern_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-try-emit-direct-extern-call-function-try-emit-direct-extern-call-state-cal-callee-raw-name-call-args-nargs-mlc-codegen-codegen-expr-ml-1409846107) | `mlc/codegen/codegen_expr.ml:11310` | 35 | 30 | 15 | 29 | 4 | 1771.45 | 41.56 |
-| [`mlc.codegen.codegen_expr._try_emit_left_string_concat_chain`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-try-emit-left-string-concat-chain-function-try-emit-left-string-concat-chain-state-expr-mlc-codegen-codegen-expr-ml-45654953) | `mlc/codegen/codegen_expr.ml:5791` | 51 | 46 | 20 | 26 | 3 | 2980.26 | 35.73 |
-| [`mlc.codegen.codegen_expr._type_query_qname`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-type-query-qname-function-type-query-qname-state-expr-mlc-codegen-codegen-expr-ml-2022805707) | `mlc/codegen/codegen_expr.ml:5853` | 10 | 10 | 6 | 7 | 2 | 502.67 | 58.46 |
-| [`mlc.codegen.codegen_expr._typed_array_header`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-typed-array-header-function-typed-array-header-code-mlc-codegen-codegen-expr-ml-1156739788) | `mlc/codegen/codegen_expr.ml:3128` | 5 | 4 | 3 | 2 | 1 | 201.74 | 68.21 |
-| [`mlc.codegen.codegen_expr._typed_store_check_plan`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-typed-store-check-plan-function-typed-store-check-plan-state-stmt-mlc-codegen-codegen-expr-ml-1833914186) | `mlc/codegen/codegen_expr.ml:3111` | 14 | 15 | 4 | 3 | 1 | 925.59 | 53.69 |
-| [`mlc.codegen.codegen_expr._typeof_fold_arg`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-typeof-fold-arg-function-typeof-fold-arg-state-expr-mlc-codegen-codegen-expr-ml-251084117) | `mlc/codegen/codegen_expr.ml:5866` | 44 | 51 | 29 | 43 | 4 | 2906.02 | 36 |
-| [`mlc.codegen.codegen_expr._typeof_fold_literal`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-typeof-fold-literal-function-typeof-fold-literal-expr-mlc-codegen-codegen-expr-ml-832375348) | `mlc/codegen/codegen_expr.ml:5915` | 8 | 10 | 15 | 14 | 1 | 539.27 | 59.15 |
+| [`mlc.codegen.codegen_expr._try_const_bin`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-try-const-bin-function-try-const-bin-op-lv-rv-mlc-codegen-codegen-expr-ml-847450350) | `mlc/codegen/codegen_expr.ml:1736` | 74 | 67 | 51 | 73 | 3 | 3772.54 | 27.32 |
+| [`mlc.codegen.codegen_expr._try_emit_direct_extern_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-try-emit-direct-extern-call-function-try-emit-direct-extern-call-state-cal-callee-raw-name-call-args-nargs-mlc-codegen-codegen-expr-ml-1409846107) | `mlc/codegen/codegen_expr.ml:11322` | 35 | 30 | 15 | 29 | 4 | 1771.45 | 41.56 |
+| [`mlc.codegen.codegen_expr._try_emit_left_string_concat_chain`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-try-emit-left-string-concat-chain-function-try-emit-left-string-concat-chain-state-expr-mlc-codegen-codegen-expr-ml-45654953) | `mlc/codegen/codegen_expr.ml:5803` | 51 | 46 | 20 | 26 | 3 | 2980.26 | 35.73 |
+| [`mlc.codegen.codegen_expr._type_query_qname`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-type-query-qname-function-type-query-qname-state-expr-mlc-codegen-codegen-expr-ml-2022805707) | `mlc/codegen/codegen_expr.ml:5865` | 10 | 10 | 6 | 7 | 2 | 502.67 | 58.46 |
+| [`mlc.codegen.codegen_expr._typed_array_header`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-typed-array-header-function-typed-array-header-code-mlc-codegen-codegen-expr-ml-1156739788) | `mlc/codegen/codegen_expr.ml:3140` | 5 | 4 | 3 | 2 | 1 | 201.74 | 68.21 |
+| [`mlc.codegen.codegen_expr._typed_store_check_plan`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-typed-store-check-plan-function-typed-store-check-plan-state-stmt-mlc-codegen-codegen-expr-ml-1833914186) | `mlc/codegen/codegen_expr.ml:3123` | 14 | 15 | 4 | 3 | 1 | 925.59 | 53.69 |
+| [`mlc.codegen.codegen_expr._typeof_fold_arg`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-typeof-fold-arg-function-typeof-fold-arg-state-expr-mlc-codegen-codegen-expr-ml-251084117) | `mlc/codegen/codegen_expr.ml:5878` | 44 | 51 | 29 | 43 | 4 | 2906.02 | 36 |
+| [`mlc.codegen.codegen_expr._typeof_fold_literal`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-typeof-fold-literal-function-typeof-fold-literal-expr-mlc-codegen-codegen-expr-ml-832375348) | `mlc/codegen/codegen_expr.ml:5927` | 8 | 10 | 15 | 14 | 1 | 539.27 | 59.15 |
 | [`mlc.codegen.codegen_expr._user_function_get`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-user-function-get-function-user-function-get-state-qname-mlc-codegen-codegen-expr-ml-1226066976) | `mlc/codegen/codegen_expr.ml:604` | 18 | 17 | 17 | 21 | 3 | 1065.42 | 49.13 |
-| [`mlc.codegen.codegen_expr._validate_statically_known_index`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-validate-statically-known-index-function-validate-statically-known-index-state-ex-mlc-codegen-codegen-expr-ml-1396725563) | `mlc/codegen/codegen_expr.ml:4808` | 22 | 19 | 11 | 11 | 2 | 1139.47 | 47.83 |
+| [`mlc.codegen.codegen_expr._validate_statically_known_index`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-validate-statically-known-index-function-validate-statically-known-index-state-ex-mlc-codegen-codegen-expr-ml-1396725563) | `mlc/codegen/codegen_expr.ml:4820` | 22 | 19 | 11 | 11 | 2 | 1139.47 | 47.83 |
 | [`mlc.codegen.codegen_expr._variadic_expr_safe`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-variadic-expr-safe-function-variadic-expr-safe-ex-name-allow-direct-mlc-codegen-codegen-expr-ml-1955139858) | `mlc/codegen/codegen_expr.ml:224` | 44 | 50 | 34 | 50 | 4 | 3096 | 35.13 |
 | [`mlc.codegen.codegen_expr._variadic_is_direct_var`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-variadic-is-direct-var-function-variadic-is-direct-var-ex-name-mlc-codegen-codegen-expr-ml-1449843501) | `mlc/codegen/codegen_expr.ml:218` | 3 | 1 | 1 | 0 | 0 | 154.29 | 74.13 |
 | [`mlc.codegen.codegen_expr._variadic_param_stack_safe`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-variadic-param-stack-safe-function-variadic-param-stack-safe-fn-mlc-codegen-codegen-expr-ml-1579967441) | `mlc/codegen/codegen_expr.ml:320` | 12 | 14 | 9 | 8 | 1 | 717.91 | 55.25 |
 | [`mlc.codegen.codegen_expr._variadic_stmts_safe`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-variadic-stmts-safe-function-variadic-stmts-safe-body-name-mlc-codegen-codegen-expr-ml-547146716) | `mlc/codegen/codegen_expr.ml:273` | 44 | 42 | 50 | 96 | 5 | 4072.15 | 32.15 |
-| [`mlc.codegen.codegen_expr.binary_field_layout`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-binary-field-layout-function-binary-field-layout-state-qname-field-mlc-codegen-codegen-expr-ml-980681866) | `mlc/codegen/codegen_expr.ml:2096` | 8 | 7 | 5 | 5 | 2 | 489.62 | 60.79 |
-| [`mlc.codegen.codegen_expr.cg_emit_expr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-cg-emit-expr-function-cg-emit-expr-state-expr-mlc-codegen-codegen-expr-ml-1314099505) | `mlc/codegen/codegen_expr.ml:2300` | 63 | 52 | 25 | 25 | 2 | 2682.18 | 33.38 |
-| [`mlc.codegen.codegen_expr.cg_expr_try_const_decl_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-cg-expr-try-const-decl-value-function-cg-expr-try-const-decl-value-state-expr-mlc-codegen-codegen-expr-ml-579064845) | `mlc/codegen/codegen_expr.ml:2073` | 3 | 1 | 1 | 0 | 0 | 62.27 | 76.89 |
-| [`mlc.codegen.codegen_expr.cg_expr_try_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-cg-expr-try-const-value-function-cg-expr-try-const-value-state-expr-mlc-codegen-codegen-expr-ml-300093649) | `mlc/codegen/codegen_expr.ml:2065` | 3 | 1 | 1 | 0 | 0 | 62.27 | 76.89 |
+| [`mlc.codegen.codegen_expr.binary_field_layout`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-binary-field-layout-function-binary-field-layout-state-qname-field-mlc-codegen-codegen-expr-ml-980681866) | `mlc/codegen/codegen_expr.ml:2108` | 8 | 7 | 5 | 5 | 2 | 489.62 | 60.79 |
+| [`mlc.codegen.codegen_expr.cg_emit_expr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-cg-emit-expr-function-cg-emit-expr-state-expr-mlc-codegen-codegen-expr-ml-1314099505) | `mlc/codegen/codegen_expr.ml:2312` | 63 | 52 | 25 | 25 | 2 | 2682.18 | 33.38 |
+| [`mlc.codegen.codegen_expr.cg_expr_try_const_decl_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-cg-expr-try-const-decl-value-function-cg-expr-try-const-decl-value-state-expr-mlc-codegen-codegen-expr-ml-579064845) | `mlc/codegen/codegen_expr.ml:2085` | 3 | 1 | 1 | 0 | 0 | 62.27 | 76.89 |
+| [`mlc.codegen.codegen_expr.cg_expr_try_const_value`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-cg-expr-try-const-value-function-cg-expr-try-const-value-state-expr-mlc-codegen-codegen-expr-ml-300093649) | `mlc/codegen/codegen_expr.ml:2077` | 3 | 1 | 1 | 0 | 0 | 62.27 | 76.89 |
 | [`mlc.codegen.codegen_expr.dynamic_dispatch_enabled`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-dynamic-dispatch-enabled-function-dynamic-dispatch-enabled-state-mlc-codegen-codegen-expr-ml-1576647580) | `mlc/codegen/codegen_expr.ml:625` | 4 | 1 | 1 | 0 | 0 | 144.95 | 71.6 |
-| [`mlc.codegen.codegen_expr.emit_binary_field_load`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-binary-field-load-function-emit-binary-field-load-state-typ-base-disp-mlc-codegen-codegen-expr-ml-1500463912) | `mlc/codegen/codegen_expr.ml:2132` | 34 | 24 | 12 | 11 | 1 | 2026.06 | 41.83 |
-| [`mlc.codegen.codegen_expr.emit_binary_field_store`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-binary-field-store-function-emit-binary-field-store-state-typ-base-disp-failure-mlc-codegen-codegen-expr-ml-589153681) | `mlc/codegen/codegen_expr.ml:2173` | 92 | 73 | 21 | 34 | 3 | 7308.79 | 27.28 |
-| [`mlc.codegen.codegen_expr.emit_binary_zero_payload`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-binary-zero-payload-function-emit-binary-zero-payload-state-base-size-mlc-codegen-codegen-expr-ml-233659460) | `mlc/codegen/codegen_expr.ml:2118` | 8 | 5 | 2 | 1 | 1 | 218.51 | 63.65 |
-| [`mlc.codegen.codegen_expr.emit_expr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-function-emit-expr-state-ex-mlc-codegen-codegen-expr-ml-1588049625) | `mlc/codegen/codegen_expr.ml:14149` | 3 | 1 | 1 | 0 | 0 | 53.15 | 77.38 |
-| [`mlc.codegen.codegen_expr.emit_extern_stubs`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-stubs-function-emit-extern-stubs-state-mlc-codegen-codegen-expr-ml-162750204) | `mlc/codegen/codegen_expr.ml:14155` | 171 | 161 | 54 | 136 | 5 | 12224.75 | 15.41 |
+| [`mlc.codegen.codegen_expr.emit_binary_field_load`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-binary-field-load-function-emit-binary-field-load-state-typ-base-disp-mlc-codegen-codegen-expr-ml-1500463912) | `mlc/codegen/codegen_expr.ml:2144` | 34 | 24 | 12 | 11 | 1 | 2026.06 | 41.83 |
+| [`mlc.codegen.codegen_expr.emit_binary_field_store`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-binary-field-store-function-emit-binary-field-store-state-typ-base-disp-failure-mlc-codegen-codegen-expr-ml-589153681) | `mlc/codegen/codegen_expr.ml:2185` | 92 | 73 | 21 | 34 | 3 | 7308.79 | 27.28 |
+| [`mlc.codegen.codegen_expr.emit_binary_zero_payload`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-binary-zero-payload-function-emit-binary-zero-payload-state-base-size-mlc-codegen-codegen-expr-ml-233659460) | `mlc/codegen/codegen_expr.ml:2130` | 8 | 5 | 2 | 1 | 1 | 218.51 | 63.65 |
+| [`mlc.codegen.codegen_expr.emit_expr`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-expr-function-emit-expr-state-ex-mlc-codegen-codegen-expr-ml-1588049625) | `mlc/codegen/codegen_expr.ml:14161` | 3 | 1 | 1 | 0 | 0 | 53.15 | 77.38 |
+| [`mlc.codegen.codegen_expr.emit_extern_stubs`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-extern-stubs-function-emit-extern-stubs-state-mlc-codegen-codegen-expr-ml-162750204) | `mlc/codegen/codegen_expr.ml:14167` | 171 | 161 | 54 | 136 | 5 | 12224.75 | 15.41 |
 | [`mlc.codegen.codegen_expr.emit_native_semantic_call`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-emit-native-semantic-call-function-emit-native-semantic-call-state-key-arguments-node-mlc-codegen-codegen-expr-ml-1801753501) | `mlc/codegen/codegen_expr.ml:47` | 40 | 35 | 13 | 14 | 2 | 2863.92 | 39.1 |
 | [`mlc.codegen.codegen_expr.native_semantics_active`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-native-semantics-active-function-native-semantics-active-state-mlc-codegen-codegen-expr-ml-408558900) | `mlc/codegen/codegen_expr.ml:38` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
-| [`mlc.codegen.codegen_expr.validate_modern_constructors`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-validate-modern-constructors-function-validate-modern-constructors-state-program-mlc-codegen-codegen-expr-ml-1046539024) | `mlc/codegen/codegen_expr.ml:14541` | 14 | 13 | 2 | 1 | 1 | 435.97 | 56.25 |
+| [`mlc.codegen.codegen_expr.validate_modern_constructors`](File-mlc-codegen-codegen-expr-ml-59843844.md#function-function-mlc-codegen-codegen-expr-validate-modern-constructors-function-validate-modern-constructors-state-program-mlc-codegen-codegen-expr-ml-1046539024) | `mlc/codegen/codegen_expr.ml:14553` | 14 | 13 | 2 | 1 | 1 | 435.97 | 56.25 |
 | [`mlc.codegen.codegen_memory.__init__`](File-mlc-codegen-codegen-memory-ml-2136639668.md#function-function-mlc-codegen-codegen-memory-init-function-init-state-mlc-codegen-codegen-memory-ml-1566450084) | `mlc/codegen/codegen_memory.ml:287` | 3 | 1 | 1 | 0 | 0 | 25.27 | 79.64 |
 | [`mlc.codegen.codegen_memory._append_unique`](File-mlc-codegen-codegen-memory-ml-2136639668.md#function-function-mlc-codegen-codegen-memory-append-unique-function-append-unique-values-value-mlc-codegen-codegen-memory-ml-484259326) | `mlc/codegen/codegen_memory.ml:100` | 8 | 8 | 5 | 5 | 2 | 323.33 | 62.05 |
 | [`mlc.codegen.codegen_memory._emit_mov_rax_i64_max`](File-mlc-codegen-codegen-memory-ml-2136639668.md#function-function-mlc-codegen-codegen-memory-emit-mov-rax-i64-max-function-emit-mov-rax-i64-max-state-mlc-codegen-codegen-memory-ml-890611964) | `mlc/codegen/codegen_memory.ml:75` | 11 | 8 | 2 | 1 | 1 | 413.68 | 58.69 |
@@ -950,77 +950,77 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.codegen.codegen_opt.scalar_slot`](File-mlc-codegen-codegen-opt-ml-1574478370.md#function-function-mlc-codegen-codegen-opt-scalar-slot-function-scalar-slot-state-target-field-with-contract-false-mlc-codegen-codegen-opt-ml-1639168588) | `mlc/codegen/codegen_opt.ml:210` | 19 | 17 | 11 | 21 | 5 | 1071.12 | 49.41 |
 | [`mlc.codegen.codegen_opt.scalar_uses`](File-mlc-codegen-codegen-opt-ml-1574478370.md#function-function-mlc-codegen-codegen-opt-scalar-uses-function-scalar-uses-records-declaration-index-fields-mlc-codegen-codegen-opt-ml-1870508664) | `mlc/codegen/codegen_opt.ml:185` | 19 | 24 | 19 | 27 | 3 | 1066.79 | 48.35 |
 | [`mlc.codegen.codegen_opt.unused_functions`](File-mlc-codegen-codegen-opt-ml-1574478370.md#function-function-mlc-codegen-codegen-opt-unused-functions-function-unused-functions-state-mlc-codegen-codegen-opt-ml-320904552) | `mlc/codegen/codegen_opt.ml:33` | 52 | 63 | 32 | 58 | 4 | 3648.42 | 33.32 |
-| [`mlc.codegen.codegen_runtime._emit_build_args_linux`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-build-args-linux-function-emit-build-args-linux-state-mlc-codegen-codegen-runtime-ml-745727140) | `mlc/codegen/codegen_runtime.ml:4003` | 79 | 77 | 1 | 0 | 0 | 7824.7 | 31.21 |
-| [`mlc.codegen.codegen_runtime._emit_byte_scan_loop_header`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-byte-scan-loop-header-function-emit-byte-scan-loop-header-state-target-mlc-codegen-codegen-runtime-ml-829747533) | `mlc/codegen/codegen_runtime.ml:573` | 9 | 6 | 2 | 1 | 1 | 475.97 | 60.17 |
-| [`mlc.codegen.codegen_runtime._emit_float_integer_range_guard`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-float-integer-range-guard-function-emit-float-integer-range-guard-state-fallback-mlc-codegen-codegen-runtime-ml-1373943774) | `mlc/codegen/codegen_runtime.ml:144` | 8 | 6 | 1 | 0 | 0 | 405.81 | 61.9 |
-| [`mlc.codegen.codegen_runtime._emit_force_xmm0_to_float_value`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-force-xmm0-to-float-value-function-emit-force-xmm0-to-float-value-state-mlc-codegen-codegen-runtime-ml-26923332) | `mlc/codegen/codegen_runtime.ml:197` | 19 | 17 | 1 | 0 | 0 | 1144.21 | 50.56 |
-| [`mlc.codegen.codegen_runtime._emit_maximal_suffix`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-maximal-suffix-function-emit-maximal-suffix-state-reverse-opposite-order-mlc-codegen-codegen-runtime-ml-2093704362) | `mlc/codegen/codegen_runtime.ml:784` | 53 | 49 | 2 | 1 | 1 | 3997.32 | 36.9 |
+| [`mlc.codegen.codegen_runtime._emit_build_args_linux`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-build-args-linux-function-emit-build-args-linux-state-mlc-codegen-codegen-runtime-ml-745727140) | `mlc/codegen/codegen_runtime.ml:4005` | 79 | 77 | 1 | 0 | 0 | 7824.7 | 31.21 |
+| [`mlc.codegen.codegen_runtime._emit_byte_scan_loop_header`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-byte-scan-loop-header-function-emit-byte-scan-loop-header-state-target-mlc-codegen-codegen-runtime-ml-829747533) | `mlc/codegen/codegen_runtime.ml:575` | 9 | 6 | 2 | 1 | 1 | 475.97 | 60.17 |
+| [`mlc.codegen.codegen_runtime._emit_float_integer_range_guard`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-float-integer-range-guard-function-emit-float-integer-range-guard-state-fallback-mlc-codegen-codegen-runtime-ml-1373943774) | `mlc/codegen/codegen_runtime.ml:146` | 8 | 6 | 1 | 0 | 0 | 405.81 | 61.9 |
+| [`mlc.codegen.codegen_runtime._emit_force_xmm0_to_float_value`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-force-xmm0-to-float-value-function-emit-force-xmm0-to-float-value-state-mlc-codegen-codegen-runtime-ml-26923332) | `mlc/codegen/codegen_runtime.ml:199` | 19 | 17 | 1 | 0 | 0 | 1144.21 | 50.56 |
+| [`mlc.codegen.codegen_runtime._emit_maximal_suffix`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-maximal-suffix-function-emit-maximal-suffix-state-reverse-opposite-order-mlc-codegen-codegen-runtime-ml-2093704362) | `mlc/codegen/codegen_runtime.ml:786` | 53 | 49 | 2 | 1 | 1 | 3997.32 | 36.9 |
 | [`mlc.codegen.codegen_runtime._emit_mov_rax_i64_max`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-mov-rax-i64-max-function-emit-mov-rax-i64-max-state-mlc-codegen-codegen-runtime-ml-2102702944) | `mlc/codegen/codegen_runtime.ml:75` | 11 | 8 | 2 | 1 | 1 | 413.68 | 58.69 |
 | [`mlc.codegen.codegen_runtime._emit_mov_rax_u64_hi_lo`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-mov-rax-u64-hi-lo-function-emit-mov-rax-u64-hi-lo-state-hi32-lo32-mlc-codegen-codegen-runtime-ml-1071085340) | `mlc/codegen/codegen_runtime.ml:63` | 9 | 6 | 2 | 1 | 1 | 385.44 | 60.81 |
-| [`mlc.codegen.codegen_runtime._emit_native_crc_wrapper`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-native-crc-wrapper-function-emit-native-crc-wrapper-state-label-raw-label-mlc-codegen-codegen-runtime-ml-65970373) | `mlc/codegen/codegen_runtime.ml:1335` | 61 | 59 | 1 | 0 | 0 | 5759.18 | 34.59 |
-| [`mlc.codegen.codegen_runtime._emit_normalize_xmm0_to_value`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-normalize-xmm0-to-value-function-emit-normalize-xmm0-to-value-state-mlc-codegen-codegen-runtime-ml-2037712558) | `mlc/codegen/codegen_runtime.ml:155` | 33 | 31 | 1 | 0 | 0 | 2263.3 | 43.25 |
-| [`mlc.codegen.codegen_runtime._emit_search_budget`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-search-budget-function-emit-search-budget-state-mlc-codegen-codegen-runtime-ml-1155602374) | `mlc/codegen/codegen_runtime.ml:999` | 14 | 12 | 1 | 0 | 0 | 844.92 | 54.37 |
-| [`mlc.codegen.codegen_runtime._emit_search_byte`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-search-byte-function-emit-search-byte-state-reg-byte-reg-base-reverse-mlc-codegen-codegen-runtime-ml-1772616314) | `mlc/codegen/codegen_runtime.ml:770` | 8 | 5 | 2 | 1 | 1 | 312.16 | 62.57 |
+| [`mlc.codegen.codegen_runtime._emit_native_crc_wrapper`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-native-crc-wrapper-function-emit-native-crc-wrapper-state-label-raw-label-mlc-codegen-codegen-runtime-ml-65970373) | `mlc/codegen/codegen_runtime.ml:1337` | 61 | 59 | 1 | 0 | 0 | 5759.18 | 34.59 |
+| [`mlc.codegen.codegen_runtime._emit_normalize_xmm0_to_value`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-normalize-xmm0-to-value-function-emit-normalize-xmm0-to-value-state-mlc-codegen-codegen-runtime-ml-2037712558) | `mlc/codegen/codegen_runtime.ml:157` | 33 | 31 | 1 | 0 | 0 | 2263.3 | 43.25 |
+| [`mlc.codegen.codegen_runtime._emit_search_budget`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-search-budget-function-emit-search-budget-state-mlc-codegen-codegen-runtime-ml-1155602374) | `mlc/codegen/codegen_runtime.ml:1001` | 14 | 12 | 1 | 0 | 0 | 844.92 | 54.37 |
+| [`mlc.codegen.codegen_runtime._emit_search_byte`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-search-byte-function-emit-search-byte-state-reg-byte-reg-base-reverse-mlc-codegen-codegen-runtime-ml-1772616314) | `mlc/codegen/codegen_runtime.ml:772` | 8 | 5 | 2 | 1 | 1 | 312.16 | 62.57 |
 | [`mlc.codegen.codegen_runtime._emit_to_double_xmm`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-to-double-xmm-function-emit-to-double-xmm-state-xmm-fail-label-mlc-codegen-codegen-runtime-ml-1880184763) | `mlc/codegen/codegen_runtime.ml:89` | 48 | 40 | 7 | 6 | 1 | 3352.21 | 37.7 |
-| [`mlc.codegen.codegen_runtime._emit_two_way_search`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-two-way-search-function-emit-two-way-search-state-reverse-l-miss-l-return-mlc-codegen-codegen-runtime-ml-113347494) | `mlc/codegen/codegen_runtime.ml:846` | 141 | 133 | 5 | 4 | 1 | 13173.06 | 23.6 |
-| [`mlc.codegen.codegen_runtime._ensure_byte_search_table`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-ensure-byte-search-table-function-ensure-byte-search-table-state-mlc-codegen-codegen-runtime-ml-19967732) | `mlc/codegen/codegen_runtime.ml:557` | 11 | 8 | 4 | 4 | 2 | 385 | 58.64 |
-| [`mlc.codegen.codegen_runtime._ensure_crc_tables`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-ensure-crc-tables-function-ensure-crc-tables-state-mlc-codegen-codegen-runtime-ml-1516024476) | `mlc/codegen/codegen_runtime.ml:1177` | 9 | 5 | 3 | 2 | 1 | 343.38 | 61.03 |
-| [`mlc.codegen.codegen_runtime._make_crc_table`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-make-crc-table-function-make-crc-table-poly-mlc-codegen-codegen-runtime-ml-672147517) | `mlc/codegen/codegen_runtime.ml:1159` | 15 | 13 | 4 | 6 | 3 | 622.67 | 54.24 |
+| [`mlc.codegen.codegen_runtime._emit_two_way_search`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-two-way-search-function-emit-two-way-search-state-reverse-l-miss-l-return-mlc-codegen-codegen-runtime-ml-113347494) | `mlc/codegen/codegen_runtime.ml:848` | 141 | 133 | 5 | 4 | 1 | 13173.06 | 23.6 |
+| [`mlc.codegen.codegen_runtime._ensure_byte_search_table`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-ensure-byte-search-table-function-ensure-byte-search-table-state-mlc-codegen-codegen-runtime-ml-19967732) | `mlc/codegen/codegen_runtime.ml:559` | 11 | 8 | 4 | 4 | 2 | 385 | 58.64 |
+| [`mlc.codegen.codegen_runtime._ensure_crc_tables`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-ensure-crc-tables-function-ensure-crc-tables-state-mlc-codegen-codegen-runtime-ml-1516024476) | `mlc/codegen/codegen_runtime.ml:1179` | 9 | 5 | 3 | 2 | 1 | 343.38 | 61.03 |
+| [`mlc.codegen.codegen_runtime._make_crc_table`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-make-crc-table-function-make-crc-table-poly-mlc-codegen-codegen-runtime-ml-672147517) | `mlc/codegen/codegen_runtime.ml:1161` | 15 | 13 | 4 | 6 | 3 | 622.67 | 54.24 |
 | [`mlc.codegen.codegen_runtime.cg_runtime_init`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-cg-runtime-init-function-cg-runtime-init-state-mlc-codegen-codegen-runtime-ml-2039830360) | `mlc/codegen/codegen_runtime.ml:57` | 3 | 1 | 1 | 0 | 0 | 25.27 | 79.64 |
-| [`mlc.codegen.codegen_runtime.emit_build_args_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-build-args-function-function-emit-build-args-function-state-mlc-codegen-codegen-runtime-ml-534829940) | `mlc/codegen/codegen_runtime.ml:4091` | 126 | 125 | 2 | 1 | 1 | 13212.88 | 25.06 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_copyArray_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-copyarray-function-function-emit-builtin-copyarray-function-state-mlc-codegen-codegen-runtime-ml-1370754338) | `mlc/codegen/codegen_runtime.ml:4440` | 115 | 113 | 1 | 0 | 0 | 11384.68 | 26.51 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_copyBytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-copybytes-function-function-emit-builtin-copybytes-function-state-mlc-codegen-codegen-runtime-ml-367431250) | `mlc/codegen/codegen_runtime.ml:4263` | 91 | 89 | 1 | 0 | 0 | 8685.77 | 29.55 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_copyStringBytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-copystringbytes-function-function-emit-builtin-copystringbytes-function-state-mlc-codegen-codegen-runtime-ml-1181575084) | `mlc/codegen/codegen_runtime.ml:2137` | 91 | 89 | 1 | 0 | 0 | 8711.57 | 29.54 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_fillBytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-fillbytes-function-function-emit-builtin-fillbytes-function-state-mlc-codegen-codegen-runtime-ml-1031161770) | `mlc/codegen/codegen_runtime.ml:4571` | 69 | 67 | 1 | 0 | 0 | 6297.89 | 33.15 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_gc_collect_async_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-gc-collect-async-function-function-emit-builtin-gc-collect-async-function-state-mlc-codegen-codegen-runtime-ml-1097920536) | `mlc/codegen/codegen_runtime.ml:4719` | 12 | 11 | 2 | 1 | 1 | 615 | 56.66 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_gc_collect_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-gc-collect-function-function-emit-builtin-gc-collect-function-state-mlc-codegen-codegen-runtime-ml-1836857400) | `mlc/codegen/codegen_runtime.ml:4802` | 10 | 8 | 1 | 0 | 0 | 478.32 | 59.29 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_gc_frame_step_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-gc-frame-step-function-function-emit-builtin-gc-frame-step-function-state-mlc-codegen-codegen-runtime-ml-1613549632) | `mlc/codegen/codegen_runtime.ml:4734` | 65 | 62 | 5 | 5 | 2 | 6023.67 | 33.31 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_gc_set_limit_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-gc-set-limit-function-function-emit-builtin-gc-set-limit-function-state-mlc-codegen-codegen-runtime-ml-1019220532) | `mlc/codegen/codegen_runtime.ml:4817` | 50 | 48 | 1 | 0 | 0 | 3854.48 | 37.7 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_input_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-input-function-function-emit-builtin-input-function-state-mlc-codegen-codegen-runtime-ml-1368324302) | `mlc/codegen/codegen_runtime.ml:4693` | 19 | 17 | 1 | 0 | 0 | 1063.28 | 50.78 |
-| [`mlc.codegen.codegen_runtime.emit_builtin_len_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-len-function-function-emit-builtin-len-function-state-mlc-codegen-codegen-runtime-ml-919784296) | `mlc/codegen/codegen_runtime.ml:4652` | 32 | 30 | 1 | 0 | 0 | 2457.28 | 43.29 |
-| [`mlc.codegen.codegen_runtime.emit_bytes_compare_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-compare-function-function-emit-bytes-compare-function-state-mlc-codegen-codegen-runtime-ml-170599544) | `mlc/codegen/codegen_runtime.ml:2059` | 66 | 64 | 1 | 0 | 0 | 6272.92 | 33.58 |
-| [`mlc.codegen.codegen_runtime.emit_bytes_constant_time_eq_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-constant-time-eq-function-function-emit-bytes-constant-time-eq-function-state-mlc-codegen-codegen-runtime-ml-1957626140) | `mlc/codegen/codegen_runtime.ml:501` | 53 | 51 | 1 | 0 | 0 | 4636.05 | 36.58 |
-| [`mlc.codegen.codegen_runtime.emit_bytes_endswith_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-endswith-function-function-emit-bytes-endswith-function-state-mlc-codegen-codegen-runtime-ml-619147724) | `mlc/codegen/codegen_runtime.ml:1837` | 50 | 48 | 1 | 0 | 0 | 4346.45 | 37.33 |
-| [`mlc.codegen.codegen_runtime.emit_bytes_hash_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-hash-function-function-emit-bytes-hash-function-state-mlc-codegen-codegen-runtime-ml-1093074800) | `mlc/codegen/codegen_runtime.ml:1693` | 37 | 35 | 1 | 0 | 0 | 3057.31 | 41.25 |
-| [`mlc.codegen.codegen_runtime.emit_bytes_indexof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-indexof-function-function-emit-bytes-indexof-function-state-mlc-codegen-codegen-runtime-ml-2096478812) | `mlc/codegen/codegen_runtime.ml:1896` | 80 | 78 | 1 | 0 | 0 | 7554.28 | 31.2 |
-| [`mlc.codegen.codegen_runtime.emit_bytes_lastindexof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-lastindexof-function-function-emit-bytes-lastindexof-function-state-mlc-codegen-codegen-runtime-ml-1410025644) | `mlc/codegen/codegen_runtime.ml:1989` | 59 | 57 | 1 | 0 | 0 | 5267.17 | 35.18 |
-| [`mlc.codegen.codegen_runtime.emit_bytes_startswith_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-startswith-function-function-emit-bytes-startswith-function-state-mlc-codegen-codegen-runtime-ml-1583047876) | `mlc/codegen/codegen_runtime.ml:1781` | 47 | 45 | 1 | 0 | 0 | 4025.57 | 38.15 |
-| [`mlc.codegen.codegen_runtime.emit_callStats_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-callstats-function-function-emit-callstats-function-state-mlc-codegen-codegen-runtime-ml-1296788652) | `mlc/codegen/codegen_runtime.ml:4883` | 50 | 45 | 10 | 12 | 3 | 4299.17 | 36.15 |
-| [`mlc.codegen.codegen_runtime.emit_copy_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-copy-bytes-function-function-emit-copy-bytes-function-state-mlc-codegen-codegen-runtime-ml-710271692) | `mlc/codegen/codegen_runtime.ml:2249` | 128 | 126 | 1 | 0 | 0 | 12537.41 | 25.2 |
-| [`mlc.codegen.codegen_runtime.emit_cpu_init_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-cpu-init-function-function-emit-cpu-init-function-state-mlc-codegen-codegen-runtime-ml-156433868) | `mlc/codegen/codegen_runtime.ml:222` | 100 | 98 | 1 | 0 | 0 | 9104.32 | 28.51 |
-| [`mlc.codegen.codegen_runtime.emit_crc32_update_raw_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-crc32-update-raw-function-function-emit-crc32-update-raw-function-state-mlc-codegen-codegen-runtime-ml-549775004) | `mlc/codegen/codegen_runtime.ml:1246` | 86 | 84 | 1 | 0 | 0 | 8216.4 | 30.26 |
-| [`mlc.codegen.codegen_runtime.emit_crc32c_update_raw_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-crc32c-update-raw-function-function-emit-crc32c-update-raw-function-state-mlc-codegen-codegen-runtime-ml-1330212860) | `mlc/codegen/codegen_runtime.ml:1189` | 54 | 52 | 1 | 0 | 0 | 4398.14 | 36.56 |
-| [`mlc.codegen.codegen_runtime.emit_fill_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-fill-bytes-function-function-emit-fill-bytes-function-state-mlc-codegen-codegen-runtime-ml-665054572) | `mlc/codegen/codegen_runtime.ml:2505` | 88 | 86 | 1 | 0 | 0 | 7834.92 | 30.18 |
-| [`mlc.codegen.codegen_runtime.emit_fill_qwords_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-fill-qwords-function-function-emit-fill-qwords-function-state-mlc-codegen-codegen-runtime-ml-1398510114) | `mlc/codegen/codegen_runtime.ml:2610` | 38 | 36 | 1 | 0 | 0 | 2928.11 | 41.13 |
-| [`mlc.codegen.codegen_runtime.emit_find_byte_forward_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-find-byte-forward-function-function-emit-find-byte-forward-function-state-mlc-codegen-codegen-runtime-ml-948367850) | `mlc/codegen/codegen_runtime.ml:587` | 87 | 85 | 1 | 0 | 0 | 7691.24 | 30.35 |
-| [`mlc.codegen.codegen_runtime.emit_find_byte_reverse_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-find-byte-reverse-function-function-emit-find-byte-reverse-function-state-mlc-codegen-codegen-runtime-ml-1832090052) | `mlc/codegen/codegen_runtime.ml:677` | 85 | 83 | 1 | 0 | 0 | 7441.56 | 30.67 |
-| [`mlc.codegen.codegen_runtime.emit_init_argvw_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-init-argvw-function-function-emit-init-argvw-function-state-mlc-codegen-codegen-runtime-ml-1233742276) | `mlc/codegen/codegen_runtime.ml:3968` | 25 | 23 | 1 | 0 | 0 | 1599.61 | 46.94 |
-| [`mlc.codegen.codegen_runtime.emit_int_to_dec_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-int-to-dec-function-function-emit-int-to-dec-function-state-mlc-codegen-codegen-runtime-ml-1742139360) | `mlc/codegen/codegen_runtime.ml:2657` | 49 | 47 | 1 | 0 | 0 | 4302 | 37.55 |
+| [`mlc.codegen.codegen_runtime.emit_build_args_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-build-args-function-function-emit-build-args-function-state-mlc-codegen-codegen-runtime-ml-534829940) | `mlc/codegen/codegen_runtime.ml:4093` | 126 | 125 | 2 | 1 | 1 | 13212.88 | 25.06 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_copyArray_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-copyarray-function-function-emit-builtin-copyarray-function-state-mlc-codegen-codegen-runtime-ml-1370754338) | `mlc/codegen/codegen_runtime.ml:4442` | 115 | 113 | 1 | 0 | 0 | 11384.68 | 26.51 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_copyBytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-copybytes-function-function-emit-builtin-copybytes-function-state-mlc-codegen-codegen-runtime-ml-367431250) | `mlc/codegen/codegen_runtime.ml:4265` | 91 | 89 | 1 | 0 | 0 | 8685.77 | 29.55 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_copyStringBytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-copystringbytes-function-function-emit-builtin-copystringbytes-function-state-mlc-codegen-codegen-runtime-ml-1181575084) | `mlc/codegen/codegen_runtime.ml:2139` | 91 | 89 | 1 | 0 | 0 | 8711.57 | 29.54 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_fillBytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-fillbytes-function-function-emit-builtin-fillbytes-function-state-mlc-codegen-codegen-runtime-ml-1031161770) | `mlc/codegen/codegen_runtime.ml:4573` | 69 | 67 | 1 | 0 | 0 | 6297.89 | 33.15 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_gc_collect_async_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-gc-collect-async-function-function-emit-builtin-gc-collect-async-function-state-mlc-codegen-codegen-runtime-ml-1097920536) | `mlc/codegen/codegen_runtime.ml:4721` | 12 | 11 | 2 | 1 | 1 | 615 | 56.66 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_gc_collect_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-gc-collect-function-function-emit-builtin-gc-collect-function-state-mlc-codegen-codegen-runtime-ml-1836857400) | `mlc/codegen/codegen_runtime.ml:4804` | 10 | 8 | 1 | 0 | 0 | 478.32 | 59.29 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_gc_frame_step_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-gc-frame-step-function-function-emit-builtin-gc-frame-step-function-state-mlc-codegen-codegen-runtime-ml-1613549632) | `mlc/codegen/codegen_runtime.ml:4736` | 65 | 62 | 5 | 5 | 2 | 6023.67 | 33.31 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_gc_set_limit_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-gc-set-limit-function-function-emit-builtin-gc-set-limit-function-state-mlc-codegen-codegen-runtime-ml-1019220532) | `mlc/codegen/codegen_runtime.ml:4819` | 50 | 48 | 1 | 0 | 0 | 3854.48 | 37.7 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_input_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-input-function-function-emit-builtin-input-function-state-mlc-codegen-codegen-runtime-ml-1368324302) | `mlc/codegen/codegen_runtime.ml:4695` | 19 | 17 | 1 | 0 | 0 | 1063.28 | 50.78 |
+| [`mlc.codegen.codegen_runtime.emit_builtin_len_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-builtin-len-function-function-emit-builtin-len-function-state-mlc-codegen-codegen-runtime-ml-919784296) | `mlc/codegen/codegen_runtime.ml:4654` | 32 | 30 | 1 | 0 | 0 | 2457.28 | 43.29 |
+| [`mlc.codegen.codegen_runtime.emit_bytes_compare_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-compare-function-function-emit-bytes-compare-function-state-mlc-codegen-codegen-runtime-ml-170599544) | `mlc/codegen/codegen_runtime.ml:2061` | 66 | 64 | 1 | 0 | 0 | 6272.92 | 33.58 |
+| [`mlc.codegen.codegen_runtime.emit_bytes_constant_time_eq_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-constant-time-eq-function-function-emit-bytes-constant-time-eq-function-state-mlc-codegen-codegen-runtime-ml-1957626140) | `mlc/codegen/codegen_runtime.ml:503` | 53 | 51 | 1 | 0 | 0 | 4636.05 | 36.58 |
+| [`mlc.codegen.codegen_runtime.emit_bytes_endswith_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-endswith-function-function-emit-bytes-endswith-function-state-mlc-codegen-codegen-runtime-ml-619147724) | `mlc/codegen/codegen_runtime.ml:1839` | 50 | 48 | 1 | 0 | 0 | 4346.45 | 37.33 |
+| [`mlc.codegen.codegen_runtime.emit_bytes_hash_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-hash-function-function-emit-bytes-hash-function-state-mlc-codegen-codegen-runtime-ml-1093074800) | `mlc/codegen/codegen_runtime.ml:1695` | 37 | 35 | 1 | 0 | 0 | 3057.31 | 41.25 |
+| [`mlc.codegen.codegen_runtime.emit_bytes_indexof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-indexof-function-function-emit-bytes-indexof-function-state-mlc-codegen-codegen-runtime-ml-2096478812) | `mlc/codegen/codegen_runtime.ml:1898` | 80 | 78 | 1 | 0 | 0 | 7554.28 | 31.2 |
+| [`mlc.codegen.codegen_runtime.emit_bytes_lastindexof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-lastindexof-function-function-emit-bytes-lastindexof-function-state-mlc-codegen-codegen-runtime-ml-1410025644) | `mlc/codegen/codegen_runtime.ml:1991` | 59 | 57 | 1 | 0 | 0 | 5267.17 | 35.18 |
+| [`mlc.codegen.codegen_runtime.emit_bytes_startswith_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-bytes-startswith-function-function-emit-bytes-startswith-function-state-mlc-codegen-codegen-runtime-ml-1583047876) | `mlc/codegen/codegen_runtime.ml:1783` | 47 | 45 | 1 | 0 | 0 | 4025.57 | 38.15 |
+| [`mlc.codegen.codegen_runtime.emit_callStats_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-callstats-function-function-emit-callstats-function-state-mlc-codegen-codegen-runtime-ml-1296788652) | `mlc/codegen/codegen_runtime.ml:4885` | 50 | 45 | 10 | 12 | 3 | 4299.17 | 36.15 |
+| [`mlc.codegen.codegen_runtime.emit_copy_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-copy-bytes-function-function-emit-copy-bytes-function-state-mlc-codegen-codegen-runtime-ml-710271692) | `mlc/codegen/codegen_runtime.ml:2251` | 128 | 126 | 1 | 0 | 0 | 12537.41 | 25.2 |
+| [`mlc.codegen.codegen_runtime.emit_cpu_init_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-cpu-init-function-function-emit-cpu-init-function-state-mlc-codegen-codegen-runtime-ml-156433868) | `mlc/codegen/codegen_runtime.ml:224` | 100 | 98 | 1 | 0 | 0 | 9104.32 | 28.51 |
+| [`mlc.codegen.codegen_runtime.emit_crc32_update_raw_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-crc32-update-raw-function-function-emit-crc32-update-raw-function-state-mlc-codegen-codegen-runtime-ml-549775004) | `mlc/codegen/codegen_runtime.ml:1248` | 86 | 84 | 1 | 0 | 0 | 8216.4 | 30.26 |
+| [`mlc.codegen.codegen_runtime.emit_crc32c_update_raw_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-crc32c-update-raw-function-function-emit-crc32c-update-raw-function-state-mlc-codegen-codegen-runtime-ml-1330212860) | `mlc/codegen/codegen_runtime.ml:1191` | 54 | 52 | 1 | 0 | 0 | 4398.14 | 36.56 |
+| [`mlc.codegen.codegen_runtime.emit_fill_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-fill-bytes-function-function-emit-fill-bytes-function-state-mlc-codegen-codegen-runtime-ml-665054572) | `mlc/codegen/codegen_runtime.ml:2507` | 88 | 86 | 1 | 0 | 0 | 7834.92 | 30.18 |
+| [`mlc.codegen.codegen_runtime.emit_fill_qwords_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-fill-qwords-function-function-emit-fill-qwords-function-state-mlc-codegen-codegen-runtime-ml-1398510114) | `mlc/codegen/codegen_runtime.ml:2612` | 38 | 36 | 1 | 0 | 0 | 2928.11 | 41.13 |
+| [`mlc.codegen.codegen_runtime.emit_find_byte_forward_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-find-byte-forward-function-function-emit-find-byte-forward-function-state-mlc-codegen-codegen-runtime-ml-948367850) | `mlc/codegen/codegen_runtime.ml:589` | 87 | 85 | 1 | 0 | 0 | 7691.24 | 30.35 |
+| [`mlc.codegen.codegen_runtime.emit_find_byte_reverse_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-find-byte-reverse-function-function-emit-find-byte-reverse-function-state-mlc-codegen-codegen-runtime-ml-1832090052) | `mlc/codegen/codegen_runtime.ml:679` | 85 | 83 | 1 | 0 | 0 | 7441.56 | 30.67 |
+| [`mlc.codegen.codegen_runtime.emit_init_argvw_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-init-argvw-function-function-emit-init-argvw-function-state-mlc-codegen-codegen-runtime-ml-1233742276) | `mlc/codegen/codegen_runtime.ml:3970` | 25 | 23 | 1 | 0 | 0 | 1599.61 | 46.94 |
+| [`mlc.codegen.codegen_runtime.emit_int_to_dec_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-int-to-dec-function-function-emit-int-to-dec-function-state-mlc-codegen-codegen-runtime-ml-1742139360) | `mlc/codegen/codegen_runtime.ml:2659` | 49 | 47 | 1 | 0 | 0 | 4302 | 37.55 |
 | [`mlc.codegen.codegen_runtime.emit_make_error_const_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-make-error-const-function-function-emit-make-error-const-function-state-mlc-codegen-codegen-runtime-ml-2096214464) | `mlc/codegen/codegen_runtime.ml:30` | 25 | 23 | 1 | 0 | 0 | 2049.24 | 46.18 |
-| [`mlc.codegen.codegen_runtime.emit_mem_eq_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-mem-eq-bytes-function-function-emit-mem-eq-bytes-function-state-mlc-codegen-codegen-runtime-ml-261482808) | `mlc/codegen/codegen_runtime.ml:400` | 86 | 84 | 1 | 0 | 0 | 7575.07 | 30.5 |
-| [`mlc.codegen.codegen_runtime.emit_mem_indexof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-mem-indexof-function-function-emit-mem-indexof-function-state-mlc-codegen-codegen-runtime-ml-148236232) | `mlc/codegen/codegen_runtime.ml:1018` | 72 | 70 | 1 | 0 | 0 | 6799.52 | 32.51 |
-| [`mlc.codegen.codegen_runtime.emit_mem_lastindexof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-mem-lastindexof-function-function-emit-mem-lastindexof-function-state-mlc-codegen-codegen-runtime-ml-263126932) | `mlc/codegen/codegen_runtime.ml:1093` | 63 | 61 | 1 | 0 | 0 | 5677.29 | 34.33 |
-| [`mlc.codegen.codegen_runtime.emit_move_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-move-bytes-function-function-emit-move-bytes-function-state-mlc-codegen-codegen-runtime-ml-435740628) | `mlc/codegen/codegen_runtime.ml:2395` | 95 | 93 | 1 | 0 | 0 | 8463.39 | 29.22 |
-| [`mlc.codegen.codegen_runtime.emit_native_crc32_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-native-crc32-function-function-emit-native-crc32-function-state-mlc-codegen-codegen-runtime-ml-296402724) | `mlc/codegen/codegen_runtime.ml:1405` | 3 | 1 | 1 | 0 | 0 | 55.35 | 77.25 |
-| [`mlc.codegen.codegen_runtime.emit_native_crc32c_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-native-crc32c-function-function-emit-native-crc32c-function-state-mlc-codegen-codegen-runtime-ml-581375542) | `mlc/codegen/codegen_runtime.ml:1399` | 3 | 1 | 1 | 0 | 0 | 55.35 | 77.25 |
-| [`mlc.codegen.codegen_runtime.emit_runtime_cpu_active_features_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-runtime-cpu-active-features-function-function-emit-runtime-cpu-active-features-function-state-mlc-codegen-codegen-runtime-ml-698579582) | `mlc/codegen/codegen_runtime.ml:349` | 8 | 6 | 1 | 0 | 0 | 352.3 | 62.33 |
-| [`mlc.codegen.codegen_runtime.emit_runtime_cpu_features_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-runtime-cpu-features-function-function-emit-runtime-cpu-features-function-state-mlc-codegen-codegen-runtime-ml-1281190268) | `mlc/codegen/codegen_runtime.ml:338` | 8 | 6 | 1 | 0 | 0 | 352.3 | 62.33 |
-| [`mlc.codegen.codegen_runtime.emit_runtime_cpu_set_mask_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-runtime-cpu-set-mask-function-function-emit-runtime-cpu-set-mask-function-state-mlc-codegen-codegen-runtime-ml-1204335896) | `mlc/codegen/codegen_runtime.ml:360` | 37 | 35 | 1 | 0 | 0 | 2788.4 | 41.53 |
-| [`mlc.codegen.codegen_runtime.emit_scan_byte2_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-scan-byte2-bytes-function-function-emit-scan-byte2-bytes-function-state-mlc-codegen-codegen-runtime-ml-339157064) | `mlc/codegen/codegen_runtime.ml:1504` | 77 | 75 | 1 | 0 | 0 | 6883.08 | 31.84 |
-| [`mlc.codegen.codegen_runtime.emit_scan_nul_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-scan-nul-bytes-function-function-emit-scan-nul-bytes-function-state-mlc-codegen-codegen-runtime-ml-1043760700) | `mlc/codegen/codegen_runtime.ml:1411` | 80 | 78 | 1 | 0 | 0 | 6979.83 | 31.44 |
-| [`mlc.codegen.codegen_runtime.emit_scan_nul_wchars_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-scan-nul-wchars-function-function-emit-scan-nul-wchars-function-state-mlc-codegen-codegen-runtime-ml-831721098) | `mlc/codegen/codegen_runtime.ml:1593` | 87 | 85 | 1 | 0 | 0 | 7706.12 | 30.34 |
-| [`mlc.codegen.codegen_runtime.emit_string_eq_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-string-eq-function-function-emit-string-eq-function-state-mlc-codegen-codegen-runtime-ml-2116402438) | `mlc/codegen/codegen_runtime.ml:3294` | 30 | 28 | 1 | 0 | 0 | 2155.95 | 44.3 |
-| [`mlc.codegen.codegen_runtime.emit_string_hash_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-string-hash-function-function-emit-string-hash-function-state-mlc-codegen-codegen-runtime-ml-325949198) | `mlc/codegen/codegen_runtime.ml:1737` | 37 | 35 | 1 | 0 | 0 | 3057.31 | 41.25 |
-| [`mlc.codegen.codegen_runtime.emit_strlen_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-strlen-function-function-emit-strlen-function-state-mlc-codegen-codegen-runtime-ml-1167218460) | `mlc/codegen/codegen_runtime.ml:3273` | 17 | 15 | 1 | 0 | 0 | 1033.99 | 51.92 |
-| [`mlc.codegen.codegen_runtime.emit_toFloat_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-tofloat-function-function-emit-tofloat-function-state-mlc-codegen-codegen-runtime-ml-1619213004) | `mlc/codegen/codegen_runtime.ml:2913` | 22 | 20 | 1 | 0 | 0 | 1334.52 | 48.7 |
-| [`mlc.codegen.codegen_runtime.emit_toNumber_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-tonumber-function-function-emit-tonumber-function-state-mlc-codegen-codegen-runtime-ml-612955968) | `mlc/codegen/codegen_runtime.ml:2718` | 166 | 164 | 1 | 0 | 0 | 16355.83 | 21.93 |
-| [`mlc.codegen.codegen_runtime.emit_typed_array_element_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-typed-array-element-function-function-emit-typed-array-element-function-state-mlc-codegen-codegen-runtime-ml-1819255596) | `mlc/codegen/codegen_runtime.ml:4371` | 66 | 64 | 1 | 0 | 0 | 5614.63 | 33.92 |
-| [`mlc.codegen.codegen_runtime.emit_typeName_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-typename-function-function-emit-typename-function-state-mlc-codegen-codegen-runtime-ml-604461264) | `mlc/codegen/codegen_runtime.ml:3074` | 178 | 176 | 37 | 102 | 5 | 15738.48 | 16.55 |
-| [`mlc.codegen.codegen_runtime.emit_typeof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-typeof-function-function-emit-typeof-function-state-mlc-codegen-codegen-runtime-ml-884885964) | `mlc/codegen/codegen_runtime.ml:2941` | 111 | 109 | 1 | 0 | 0 | 9666.81 | 27.34 |
-| [`mlc.codegen.codegen_runtime.emit_unhandled_error_exit_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-unhandled-error-exit-function-function-emit-unhandled-error-exit-function-state-mlc-codegen-codegen-runtime-ml-856176908) | `mlc/codegen/codegen_runtime.ml:3812` | 115 | 100 | 1 | 0 | 0 | 10837.09 | 26.66 |
-| [`mlc.codegen.codegen_runtime.emit_unhandled_error_exit_function.local._emit_writefile`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#nested_function-nested-function-mlc-codegen-codegen-runtime-emit-unhandled-error-exit-function-local-emit-writefile-function-emit-writefile-state2-lbl-ln-mlc-codegen-codegen-runtime-ml-54962409) | `mlc/codegen/codegen_runtime.ml:3829` | 5 | 3 | 1 | 0 | 0 | 179.85 | 68.83 |
-| [`mlc.codegen.codegen_runtime.emit_unhandled_error_exit_function.local._emit_writefile_ptr_len`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#nested_function-nested-function-mlc-codegen-codegen-runtime-emit-unhandled-error-exit-function-local-emit-writefile-ptr-len-function-emit-writefile-ptr-len-state2-mlc-codegen-codegen-runtime-ml-338525475) | `mlc/codegen/codegen_runtime.ml:3818` | 8 | 6 | 1 | 0 | 0 | 338.21 | 62.46 |
-| [`mlc.codegen.codegen_runtime.emit_value_eq_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-value-eq-function-function-emit-value-eq-function-state-mlc-codegen-codegen-runtime-ml-183796344) | `mlc/codegen/codegen_runtime.ml:3336` | 386 | 384 | 1 | 0 | 0 | 46481.41 | 10.76 |
+| [`mlc.codegen.codegen_runtime.emit_mem_eq_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-mem-eq-bytes-function-function-emit-mem-eq-bytes-function-state-mlc-codegen-codegen-runtime-ml-261482808) | `mlc/codegen/codegen_runtime.ml:402` | 86 | 84 | 1 | 0 | 0 | 7575.07 | 30.5 |
+| [`mlc.codegen.codegen_runtime.emit_mem_indexof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-mem-indexof-function-function-emit-mem-indexof-function-state-mlc-codegen-codegen-runtime-ml-148236232) | `mlc/codegen/codegen_runtime.ml:1020` | 72 | 70 | 1 | 0 | 0 | 6799.52 | 32.51 |
+| [`mlc.codegen.codegen_runtime.emit_mem_lastindexof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-mem-lastindexof-function-function-emit-mem-lastindexof-function-state-mlc-codegen-codegen-runtime-ml-263126932) | `mlc/codegen/codegen_runtime.ml:1095` | 63 | 61 | 1 | 0 | 0 | 5677.29 | 34.33 |
+| [`mlc.codegen.codegen_runtime.emit_move_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-move-bytes-function-function-emit-move-bytes-function-state-mlc-codegen-codegen-runtime-ml-435740628) | `mlc/codegen/codegen_runtime.ml:2397` | 95 | 93 | 1 | 0 | 0 | 8463.39 | 29.22 |
+| [`mlc.codegen.codegen_runtime.emit_native_crc32_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-native-crc32-function-function-emit-native-crc32-function-state-mlc-codegen-codegen-runtime-ml-296402724) | `mlc/codegen/codegen_runtime.ml:1407` | 3 | 1 | 1 | 0 | 0 | 55.35 | 77.25 |
+| [`mlc.codegen.codegen_runtime.emit_native_crc32c_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-native-crc32c-function-function-emit-native-crc32c-function-state-mlc-codegen-codegen-runtime-ml-581375542) | `mlc/codegen/codegen_runtime.ml:1401` | 3 | 1 | 1 | 0 | 0 | 55.35 | 77.25 |
+| [`mlc.codegen.codegen_runtime.emit_runtime_cpu_active_features_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-runtime-cpu-active-features-function-function-emit-runtime-cpu-active-features-function-state-mlc-codegen-codegen-runtime-ml-698579582) | `mlc/codegen/codegen_runtime.ml:351` | 8 | 6 | 1 | 0 | 0 | 352.3 | 62.33 |
+| [`mlc.codegen.codegen_runtime.emit_runtime_cpu_features_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-runtime-cpu-features-function-function-emit-runtime-cpu-features-function-state-mlc-codegen-codegen-runtime-ml-1281190268) | `mlc/codegen/codegen_runtime.ml:340` | 8 | 6 | 1 | 0 | 0 | 352.3 | 62.33 |
+| [`mlc.codegen.codegen_runtime.emit_runtime_cpu_set_mask_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-runtime-cpu-set-mask-function-function-emit-runtime-cpu-set-mask-function-state-mlc-codegen-codegen-runtime-ml-1204335896) | `mlc/codegen/codegen_runtime.ml:362` | 37 | 35 | 1 | 0 | 0 | 2788.4 | 41.53 |
+| [`mlc.codegen.codegen_runtime.emit_scan_byte2_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-scan-byte2-bytes-function-function-emit-scan-byte2-bytes-function-state-mlc-codegen-codegen-runtime-ml-339157064) | `mlc/codegen/codegen_runtime.ml:1506` | 77 | 75 | 1 | 0 | 0 | 6883.08 | 31.84 |
+| [`mlc.codegen.codegen_runtime.emit_scan_nul_bytes_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-scan-nul-bytes-function-function-emit-scan-nul-bytes-function-state-mlc-codegen-codegen-runtime-ml-1043760700) | `mlc/codegen/codegen_runtime.ml:1413` | 80 | 78 | 1 | 0 | 0 | 6979.83 | 31.44 |
+| [`mlc.codegen.codegen_runtime.emit_scan_nul_wchars_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-scan-nul-wchars-function-function-emit-scan-nul-wchars-function-state-mlc-codegen-codegen-runtime-ml-831721098) | `mlc/codegen/codegen_runtime.ml:1595` | 87 | 85 | 1 | 0 | 0 | 7706.12 | 30.34 |
+| [`mlc.codegen.codegen_runtime.emit_string_eq_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-string-eq-function-function-emit-string-eq-function-state-mlc-codegen-codegen-runtime-ml-2116402438) | `mlc/codegen/codegen_runtime.ml:3296` | 30 | 28 | 1 | 0 | 0 | 2155.95 | 44.3 |
+| [`mlc.codegen.codegen_runtime.emit_string_hash_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-string-hash-function-function-emit-string-hash-function-state-mlc-codegen-codegen-runtime-ml-325949198) | `mlc/codegen/codegen_runtime.ml:1739` | 37 | 35 | 1 | 0 | 0 | 3057.31 | 41.25 |
+| [`mlc.codegen.codegen_runtime.emit_strlen_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-strlen-function-function-emit-strlen-function-state-mlc-codegen-codegen-runtime-ml-1167218460) | `mlc/codegen/codegen_runtime.ml:3275` | 17 | 15 | 1 | 0 | 0 | 1033.99 | 51.92 |
+| [`mlc.codegen.codegen_runtime.emit_toFloat_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-tofloat-function-function-emit-tofloat-function-state-mlc-codegen-codegen-runtime-ml-1619213004) | `mlc/codegen/codegen_runtime.ml:2915` | 22 | 20 | 1 | 0 | 0 | 1334.52 | 48.7 |
+| [`mlc.codegen.codegen_runtime.emit_toNumber_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-tonumber-function-function-emit-tonumber-function-state-mlc-codegen-codegen-runtime-ml-612955968) | `mlc/codegen/codegen_runtime.ml:2720` | 166 | 164 | 1 | 0 | 0 | 16355.83 | 21.93 |
+| [`mlc.codegen.codegen_runtime.emit_typed_array_element_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-typed-array-element-function-function-emit-typed-array-element-function-state-mlc-codegen-codegen-runtime-ml-1819255596) | `mlc/codegen/codegen_runtime.ml:4373` | 66 | 64 | 1 | 0 | 0 | 5614.63 | 33.92 |
+| [`mlc.codegen.codegen_runtime.emit_typeName_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-typename-function-function-emit-typename-function-state-mlc-codegen-codegen-runtime-ml-604461264) | `mlc/codegen/codegen_runtime.ml:3076` | 178 | 176 | 37 | 102 | 5 | 15738.48 | 16.55 |
+| [`mlc.codegen.codegen_runtime.emit_typeof_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-typeof-function-function-emit-typeof-function-state-mlc-codegen-codegen-runtime-ml-884885964) | `mlc/codegen/codegen_runtime.ml:2943` | 111 | 109 | 1 | 0 | 0 | 9666.81 | 27.34 |
+| [`mlc.codegen.codegen_runtime.emit_unhandled_error_exit_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-unhandled-error-exit-function-function-emit-unhandled-error-exit-function-state-mlc-codegen-codegen-runtime-ml-856176908) | `mlc/codegen/codegen_runtime.ml:3814` | 115 | 100 | 1 | 0 | 0 | 10837.09 | 26.66 |
+| [`mlc.codegen.codegen_runtime.emit_unhandled_error_exit_function.local._emit_writefile`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#nested_function-nested-function-mlc-codegen-codegen-runtime-emit-unhandled-error-exit-function-local-emit-writefile-function-emit-writefile-state2-lbl-ln-mlc-codegen-codegen-runtime-ml-54962409) | `mlc/codegen/codegen_runtime.ml:3831` | 5 | 3 | 1 | 0 | 0 | 179.85 | 68.83 |
+| [`mlc.codegen.codegen_runtime.emit_unhandled_error_exit_function.local._emit_writefile_ptr_len`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#nested_function-nested-function-mlc-codegen-codegen-runtime-emit-unhandled-error-exit-function-local-emit-writefile-ptr-len-function-emit-writefile-ptr-len-state2-mlc-codegen-codegen-runtime-ml-338525475) | `mlc/codegen/codegen_runtime.ml:3820` | 8 | 6 | 1 | 0 | 0 | 338.21 | 62.46 |
+| [`mlc.codegen.codegen_runtime.emit_value_eq_function`](File-mlc-codegen-codegen-runtime-ml-1845689217.md#function-function-mlc-codegen-codegen-runtime-emit-value-eq-function-function-emit-value-eq-function-state-mlc-codegen-codegen-runtime-ml-183796344) | `mlc/codegen/codegen_runtime.ml:3338` | 386 | 384 | 1 | 0 | 0 | 46481.41 | 10.76 |
 | [`mlc.codegen.codegen_scope._add_binding_to_current_scope`](File-mlc-codegen-codegen-scope-ml-1124416197.md#function-function-mlc-codegen-codegen-scope-add-binding-to-current-scope-function-add-binding-to-current-scope-state-b-mlc-codegen-codegen-scope-ml-1481177074) | `mlc/codegen/codegen_scope.ml:965` | 3 | 1 | 1 | 0 | 0 | 53.15 | 77.38 |
 | [`mlc.codegen.codegen_scope._append_unique`](File-mlc-codegen-codegen-scope-ml-1124416197.md#function-function-mlc-codegen-codegen-scope-append-unique-function-append-unique-items-value-mlc-codegen-codegen-scope-ml-873548608) | `mlc/codegen/codegen_scope.ml:262` | 18 | 14 | 9 | 17 | 4 | 646.29 | 51.73 |
 | [`mlc.codegen.codegen_scope._arr_has`](File-mlc-codegen-codegen-scope-ml-1124416197.md#function-function-mlc-codegen-codegen-scope-arr-has-inline-function-arr-has-arr-value-mlc-codegen-codegen-scope-ml-625151476) | `mlc/codegen/codegen_scope.ml:283` | 7 | 6 | 5 | 5 | 2 | 274.79 | 63.81 |
@@ -1383,41 +1383,41 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.codegen.codegen_stmt.stmt_list`](File-mlc-codegen-codegen-stmt-ml-1158291323.md#function-function-mlc-codegen-codegen-stmt-stmt-list-function-stmt-list-state-stmts-mlc-codegen-codegen-stmt-ml-1329412459) | `mlc/codegen/codegen_stmt.ml:12728` | 3 | 1 | 1 | 0 | 0 | 53.15 | 77.38 |
 | [`mlc.codegen.codegen_threads._append_unique`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-append-unique-function-append-unique-values-value-mlc-codegen-codegen-threads-ml-1480911850) | `mlc/codegen/codegen_threads.ml:116` | 8 | 8 | 5 | 5 | 2 | 323.33 | 62.05 |
 | [`mlc.codegen.codegen_threads._concurrent_context_extra`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-concurrent-context-extra-function-concurrent-context-extra-state-mlc-codegen-codegen-threads-ml-539628742) | `mlc/codegen/codegen_threads.ml:134` | 5 | 5 | 3 | 2 | 1 | 174.17 | 68.66 |
-| [`mlc.codegen.codegen_threads._emit_managed_thread_count_delta`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-managed-thread-count-delta-function-emit-managed-thread-count-delta-state-delta-mlc-codegen-codegen-threads-ml-956712758) | `mlc/codegen/codegen_threads.ml:323` | 16 | 12 | 2 | 1 | 1 | 796.17 | 53.15 |
+| [`mlc.codegen.codegen_threads._emit_managed_thread_count_delta`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-managed-thread-count-delta-function-emit-managed-thread-count-delta-state-delta-mlc-codegen-codegen-threads-ml-956712758) | `mlc/codegen/codegen_threads.ml:331` | 16 | 12 | 2 | 1 | 1 | 796.17 | 53.15 |
 | [`mlc.codegen.codegen_threads._has_label`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-has-label-function-has-label-labels-name-mlc-codegen-codegen-threads-ml-923041515) | `mlc/codegen/codegen_threads.ml:106` | 7 | 6 | 5 | 5 | 2 | 279.69 | 63.76 |
 | [`mlc.codegen.codegen_threads._new_label_id`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-new-label-id-function-new-label-id-state-mlc-codegen-codegen-threads-ml-1951519124) | `mlc/codegen/codegen_threads.ml:127` | 4 | 2 | 1 | 0 | 0 | 71.7 | 73.74 |
-| [`mlc.codegen.codegen_threads.emit_gc_managed_exit_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-managed-exit-function-function-emit-gc-managed-exit-function-state-mlc-codegen-codegen-threads-ml-363662000) | `mlc/codegen/codegen_threads.ml:490` | 26 | 24 | 1 | 0 | 0 | 2453.63 | 45.26 |
-| [`mlc.codegen.codegen_threads.emit_gc_native_enter_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-native-enter-function-function-emit-gc-native-enter-function-state-mlc-codegen-codegen-threads-ml-1448965312) | `mlc/codegen/codegen_threads.ml:406` | 33 | 31 | 1 | 0 | 0 | 2251.9 | 43.27 |
-| [`mlc.codegen.codegen_threads.emit_gc_native_leave_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-native-leave-function-function-emit-gc-native-leave-function-state-mlc-codegen-codegen-threads-ml-2055070818) | `mlc/codegen/codegen_threads.ml:442` | 45 | 43 | 1 | 0 | 0 | 3463.55 | 39.02 |
-| [`mlc.codegen.codegen_threads.emit_gc_safepoint_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-safepoint-function-function-emit-gc-safepoint-function-state-mlc-codegen-codegen-threads-ml-380093628) | `mlc/codegen/codegen_threads.ml:342` | 57 | 55 | 1 | 0 | 0 | 4239.37 | 36.16 |
-| [`mlc.codegen.codegen_threads.emit_gc_safepoint_poll`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-safepoint-poll-function-emit-gc-safepoint-poll-state-mlc-codegen-codegen-threads-ml-330151080) | `mlc/codegen/codegen_threads.ml:285` | 12 | 11 | 2 | 1 | 1 | 620.67 | 56.63 |
-| [`mlc.codegen.codegen_threads.emit_gc_world_resume_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-world-resume-function-function-emit-gc-world-resume-function-state-mlc-codegen-codegen-threads-ml-1826587852) | `mlc/codegen/codegen_threads.ml:719` | 20 | 18 | 1 | 0 | 0 | 1275.25 | 49.74 |
-| [`mlc.codegen.codegen_threads.emit_gc_world_stop_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-world-stop-function-function-emit-gc-world-stop-function-state-mlc-codegen-codegen-threads-ml-1429773454) | `mlc/codegen/codegen_threads.ml:655` | 61 | 59 | 1 | 0 | 0 | 4842.13 | 35.12 |
-| [`mlc.codegen.codegen_threads.emit_heap_enter_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-heap-enter-function-function-emit-heap-enter-function-state-mlc-codegen-codegen-threads-ml-1367045632) | `mlc/codegen/codegen_threads.ml:521` | 97 | 92 | 4 | 3 | 1 | 8367.61 | 28.66 |
-| [`mlc.codegen.codegen_threads.emit_heap_leave_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-heap-leave-function-function-emit-heap-leave-function-state-mlc-codegen-codegen-threads-ml-1998760952) | `mlc/codegen/codegen_threads.ml:621` | 31 | 28 | 2 | 1 | 1 | 2286.49 | 43.68 |
-| [`mlc.codegen.codegen_threads.emit_sync_enter_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-sync-enter-function-function-emit-sync-enter-function-state-mlc-codegen-codegen-threads-ml-1105104072) | `mlc/codegen/codegen_threads.ml:742` | 16 | 14 | 1 | 0 | 0 | 885 | 52.96 |
+| [`mlc.codegen.codegen_threads.emit_gc_managed_exit_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-managed-exit-function-function-emit-gc-managed-exit-function-state-mlc-codegen-codegen-threads-ml-363662000) | `mlc/codegen/codegen_threads.ml:498` | 26 | 24 | 1 | 0 | 0 | 2453.63 | 45.26 |
+| [`mlc.codegen.codegen_threads.emit_gc_native_enter_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-native-enter-function-function-emit-gc-native-enter-function-state-mlc-codegen-codegen-threads-ml-1448965312) | `mlc/codegen/codegen_threads.ml:414` | 33 | 31 | 1 | 0 | 0 | 2251.9 | 43.27 |
+| [`mlc.codegen.codegen_threads.emit_gc_native_leave_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-native-leave-function-function-emit-gc-native-leave-function-state-mlc-codegen-codegen-threads-ml-2055070818) | `mlc/codegen/codegen_threads.ml:450` | 45 | 43 | 1 | 0 | 0 | 3463.55 | 39.02 |
+| [`mlc.codegen.codegen_threads.emit_gc_safepoint_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-safepoint-function-function-emit-gc-safepoint-function-state-mlc-codegen-codegen-threads-ml-380093628) | `mlc/codegen/codegen_threads.ml:350` | 57 | 55 | 1 | 0 | 0 | 4239.37 | 36.16 |
+| [`mlc.codegen.codegen_threads.emit_gc_safepoint_poll`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-safepoint-poll-function-emit-gc-safepoint-poll-state-mlc-codegen-codegen-threads-ml-330151080) | `mlc/codegen/codegen_threads.ml:293` | 12 | 11 | 2 | 1 | 1 | 620.67 | 56.63 |
+| [`mlc.codegen.codegen_threads.emit_gc_world_resume_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-world-resume-function-function-emit-gc-world-resume-function-state-mlc-codegen-codegen-threads-ml-1826587852) | `mlc/codegen/codegen_threads.ml:727` | 20 | 18 | 1 | 0 | 0 | 1275.25 | 49.74 |
+| [`mlc.codegen.codegen_threads.emit_gc_world_stop_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-gc-world-stop-function-function-emit-gc-world-stop-function-state-mlc-codegen-codegen-threads-ml-1429773454) | `mlc/codegen/codegen_threads.ml:663` | 61 | 59 | 1 | 0 | 0 | 4842.13 | 35.12 |
+| [`mlc.codegen.codegen_threads.emit_heap_enter_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-heap-enter-function-function-emit-heap-enter-function-state-mlc-codegen-codegen-threads-ml-1367045632) | `mlc/codegen/codegen_threads.ml:529` | 97 | 92 | 4 | 3 | 1 | 8367.61 | 28.66 |
+| [`mlc.codegen.codegen_threads.emit_heap_leave_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-heap-leave-function-function-emit-heap-leave-function-state-mlc-codegen-codegen-threads-ml-1998760952) | `mlc/codegen/codegen_threads.ml:629` | 31 | 28 | 2 | 1 | 1 | 2286.49 | 43.68 |
+| [`mlc.codegen.codegen_threads.emit_sync_enter_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-sync-enter-function-function-emit-sync-enter-function-state-mlc-codegen-codegen-threads-ml-1105104072) | `mlc/codegen/codegen_threads.ml:750` | 16 | 14 | 1 | 0 | 0 | 885 | 52.96 |
 | [`mlc.codegen.codegen_threads.emit_sync_init`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-sync-init-function-emit-sync-init-state-mlc-codegen-codegen-threads-ml-304841148) | `mlc/codegen/codegen_threads.ml:173` | 69 | 59 | 11 | 16 | 4 | 5937.55 | 31.99 |
-| [`mlc.codegen.codegen_threads.emit_sync_leave_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-sync-leave-function-function-emit-sync-leave-function-state-mlc-codegen-codegen-threads-ml-88544024) | `mlc/codegen/codegen_threads.ml:761` | 14 | 12 | 1 | 0 | 0 | 743.27 | 54.76 |
-| [`mlc.codegen.codegen_threads.emit_thread_alive_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-alive-function-function-emit-thread-alive-function-state-mlc-codegen-codegen-threads-ml-2003955440) | `mlc/codegen/codegen_threads.ml:1058` | 20 | 18 | 1 | 0 | 0 | 1285.74 | 49.71 |
-| [`mlc.codegen.codegen_threads.emit_thread_alloc_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-alloc-function-function-emit-thread-alloc-function-state-mlc-codegen-codegen-threads-ml-1525487468) | `mlc/codegen/codegen_threads.ml:1305` | 6 | 4 | 1 | 0 | 0 | 204.33 | 66.71 |
-| [`mlc.codegen.codegen_threads.emit_thread_cancellation_poll`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-cancellation-poll-function-emit-thread-cancellation-poll-state-mlc-codegen-codegen-threads-ml-1629970156) | `mlc/codegen/codegen_threads.ml:300` | 20 | 21 | 5 | 4 | 1 | 1429.75 | 48.85 |
-| [`mlc.codegen.codegen_threads.emit_thread_close_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-close-function-function-emit-thread-close-function-state-mlc-codegen-codegen-threads-ml-1564354248) | `mlc/codegen/codegen_threads.ml:1178` | 91 | 88 | 2 | 1 | 1 | 8951.79 | 29.33 |
-| [`mlc.codegen.codegen_threads.emit_thread_current_logical_id_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-current-logical-id-function-function-emit-thread-current-logical-id-function-state-mlc-codegen-codegen-threads-ml-710568386) | `mlc/codegen/codegen_threads.ml:1134` | 7 | 5 | 1 | 0 | 0 | 280.93 | 64.29 |
-| [`mlc.codegen.codegen_threads.emit_thread_entry_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-entry-function-function-emit-thread-entry-function-state-mlc-codegen-codegen-threads-ml-411978532) | `mlc/codegen/codegen_threads.ml:1314` | 78 | 75 | 2 | 1 | 1 | 7112.25 | 31.49 |
-| [`mlc.codegen.codegen_threads.emit_thread_id_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-id-function-function-emit-thread-id-function-state-mlc-codegen-codegen-threads-ml-460353190) | `mlc/codegen/codegen_threads.ml:1081` | 8 | 6 | 1 | 0 | 0 | 366.41 | 62.21 |
-| [`mlc.codegen.codegen_threads.emit_thread_join_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-join-function-function-emit-thread-join-function-state-mlc-codegen-codegen-threads-ml-168611108) | `mlc/codegen/codegen_threads.ml:962` | 89 | 87 | 1 | 0 | 0 | 8245.17 | 29.92 |
-| [`mlc.codegen.codegen_threads.emit_thread_logical_id_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-logical-id-function-function-emit-thread-logical-id-function-state-mlc-codegen-codegen-threads-ml-2085745974) | `mlc/codegen/codegen_threads.ml:1092` | 6 | 4 | 1 | 0 | 0 | 225.14 | 66.42 |
-| [`mlc.codegen.codegen_threads.emit_thread_new_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-new-function-function-emit-thread-new-function-state-mlc-codegen-codegen-threads-ml-855205780) | `mlc/codegen/codegen_threads.ml:778` | 67 | 64 | 2 | 1 | 1 | 7580.46 | 32.73 |
-| [`mlc.codegen.codegen_threads.emit_thread_result_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-result-function-function-emit-thread-result-function-state-mlc-codegen-codegen-threads-ml-991759054) | `mlc/codegen/codegen_threads.ml:1125` | 6 | 4 | 1 | 0 | 0 | 225.14 | 66.42 |
-| [`mlc.codegen.codegen_threads.emit_thread_set_logical_id_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-set-logical-id-function-function-emit-thread-set-logical-id-function-state-mlc-codegen-codegen-threads-ml-149940160) | `mlc/codegen/codegen_threads.ml:1101` | 21 | 19 | 1 | 0 | 0 | 1444.36 | 48.9 |
-| [`mlc.codegen.codegen_threads.emit_thread_start_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-start-function-function-emit-thread-start-function-state-mlc-codegen-codegen-threads-ml-1457904124) | `mlc/codegen/codegen_threads.ml:854` | 65 | 63 | 1 | 0 | 0 | 6038.92 | 33.84 |
-| [`mlc.codegen.codegen_threads.emit_thread_status_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-status-function-function-emit-thread-status-function-state-mlc-codegen-codegen-threads-ml-1292778052) | `mlc/codegen/codegen_threads.ml:1144` | 31 | 25 | 5 | 5 | 2 | 2262.65 | 43.31 |
-| [`mlc.codegen.codegen_threads.emit_thread_stop_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-stop-function-function-emit-thread-stop-function-state-mlc-codegen-codegen-threads-ml-1794962392) | `mlc/codegen/codegen_threads.ml:924` | 35 | 33 | 1 | 0 | 0 | 2452.46 | 42.45 |
-| [`mlc.codegen.codegen_threads.emit_thread_stop_requested_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-stop-requested-function-function-emit-thread-stop-requested-function-state-mlc-codegen-codegen-threads-ml-1119595898) | `mlc/codegen/codegen_threads.ml:1282` | 20 | 18 | 1 | 0 | 0 | 1303.87 | 49.67 |
-| [`mlc.codegen.codegen_threads.emit_win_host_callback_enter`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-win-host-callback-enter-function-emit-win-host-callback-enter-state-frame-failed-running-mlc-codegen-codegen-threads-ml-1950113819) | `mlc/codegen/codegen_threads.ml:249` | 19 | 17 | 1 | 0 | 0 | 1400.42 | 49.94 |
-| [`mlc.codegen.codegen_threads.emit_win_host_callback_leave`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-win-host-callback-leave-function-emit-win-host-callback-leave-state-frame-restored-mlc-codegen-codegen-threads-ml-308637951) | `mlc/codegen/codegen_threads.ml:270` | 12 | 10 | 1 | 0 | 0 | 807.53 | 55.97 |
+| [`mlc.codegen.codegen_threads.emit_sync_leave_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-sync-leave-function-function-emit-sync-leave-function-state-mlc-codegen-codegen-threads-ml-88544024) | `mlc/codegen/codegen_threads.ml:769` | 14 | 12 | 1 | 0 | 0 | 743.27 | 54.76 |
+| [`mlc.codegen.codegen_threads.emit_thread_alive_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-alive-function-function-emit-thread-alive-function-state-mlc-codegen-codegen-threads-ml-2003955440) | `mlc/codegen/codegen_threads.ml:1066` | 20 | 18 | 1 | 0 | 0 | 1285.74 | 49.71 |
+| [`mlc.codegen.codegen_threads.emit_thread_alloc_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-alloc-function-function-emit-thread-alloc-function-state-mlc-codegen-codegen-threads-ml-1525487468) | `mlc/codegen/codegen_threads.ml:1313` | 6 | 4 | 1 | 0 | 0 | 204.33 | 66.71 |
+| [`mlc.codegen.codegen_threads.emit_thread_cancellation_poll`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-cancellation-poll-function-emit-thread-cancellation-poll-state-mlc-codegen-codegen-threads-ml-1629970156) | `mlc/codegen/codegen_threads.ml:308` | 20 | 21 | 5 | 4 | 1 | 1429.75 | 48.85 |
+| [`mlc.codegen.codegen_threads.emit_thread_close_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-close-function-function-emit-thread-close-function-state-mlc-codegen-codegen-threads-ml-1564354248) | `mlc/codegen/codegen_threads.ml:1186` | 91 | 88 | 2 | 1 | 1 | 8951.79 | 29.33 |
+| [`mlc.codegen.codegen_threads.emit_thread_current_logical_id_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-current-logical-id-function-function-emit-thread-current-logical-id-function-state-mlc-codegen-codegen-threads-ml-710568386) | `mlc/codegen/codegen_threads.ml:1142` | 7 | 5 | 1 | 0 | 0 | 280.93 | 64.29 |
+| [`mlc.codegen.codegen_threads.emit_thread_entry_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-entry-function-function-emit-thread-entry-function-state-mlc-codegen-codegen-threads-ml-411978532) | `mlc/codegen/codegen_threads.ml:1322` | 78 | 75 | 2 | 1 | 1 | 7112.25 | 31.49 |
+| [`mlc.codegen.codegen_threads.emit_thread_id_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-id-function-function-emit-thread-id-function-state-mlc-codegen-codegen-threads-ml-460353190) | `mlc/codegen/codegen_threads.ml:1089` | 8 | 6 | 1 | 0 | 0 | 366.41 | 62.21 |
+| [`mlc.codegen.codegen_threads.emit_thread_join_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-join-function-function-emit-thread-join-function-state-mlc-codegen-codegen-threads-ml-168611108) | `mlc/codegen/codegen_threads.ml:970` | 89 | 87 | 1 | 0 | 0 | 8245.17 | 29.92 |
+| [`mlc.codegen.codegen_threads.emit_thread_logical_id_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-logical-id-function-function-emit-thread-logical-id-function-state-mlc-codegen-codegen-threads-ml-2085745974) | `mlc/codegen/codegen_threads.ml:1100` | 6 | 4 | 1 | 0 | 0 | 225.14 | 66.42 |
+| [`mlc.codegen.codegen_threads.emit_thread_new_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-new-function-function-emit-thread-new-function-state-mlc-codegen-codegen-threads-ml-855205780) | `mlc/codegen/codegen_threads.ml:786` | 67 | 64 | 2 | 1 | 1 | 7580.46 | 32.73 |
+| [`mlc.codegen.codegen_threads.emit_thread_result_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-result-function-function-emit-thread-result-function-state-mlc-codegen-codegen-threads-ml-991759054) | `mlc/codegen/codegen_threads.ml:1133` | 6 | 4 | 1 | 0 | 0 | 225.14 | 66.42 |
+| [`mlc.codegen.codegen_threads.emit_thread_set_logical_id_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-set-logical-id-function-function-emit-thread-set-logical-id-function-state-mlc-codegen-codegen-threads-ml-149940160) | `mlc/codegen/codegen_threads.ml:1109` | 21 | 19 | 1 | 0 | 0 | 1444.36 | 48.9 |
+| [`mlc.codegen.codegen_threads.emit_thread_start_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-start-function-function-emit-thread-start-function-state-mlc-codegen-codegen-threads-ml-1457904124) | `mlc/codegen/codegen_threads.ml:862` | 65 | 63 | 1 | 0 | 0 | 6038.92 | 33.84 |
+| [`mlc.codegen.codegen_threads.emit_thread_status_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-status-function-function-emit-thread-status-function-state-mlc-codegen-codegen-threads-ml-1292778052) | `mlc/codegen/codegen_threads.ml:1152` | 31 | 25 | 5 | 5 | 2 | 2262.65 | 43.31 |
+| [`mlc.codegen.codegen_threads.emit_thread_stop_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-stop-function-function-emit-thread-stop-function-state-mlc-codegen-codegen-threads-ml-1794962392) | `mlc/codegen/codegen_threads.ml:932` | 35 | 33 | 1 | 0 | 0 | 2452.46 | 42.45 |
+| [`mlc.codegen.codegen_threads.emit_thread_stop_requested_function`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-thread-stop-requested-function-function-emit-thread-stop-requested-function-state-mlc-codegen-codegen-threads-ml-1119595898) | `mlc/codegen/codegen_threads.ml:1290` | 20 | 18 | 1 | 0 | 0 | 1303.87 | 49.67 |
+| [`mlc.codegen.codegen_threads.emit_win_host_callback_enter`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-win-host-callback-enter-function-emit-win-host-callback-enter-state-frame-failed-running-mlc-codegen-codegen-threads-ml-1950113819) | `mlc/codegen/codegen_threads.ml:254` | 19 | 17 | 1 | 0 | 0 | 1400.42 | 49.94 |
+| [`mlc.codegen.codegen_threads.emit_win_host_callback_leave`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-emit-win-host-callback-leave-function-emit-win-host-callback-leave-state-frame-restored-mlc-codegen-codegen-threads-ml-308637951) | `mlc/codegen/codegen_threads.ml:278` | 12 | 10 | 1 | 0 | 0 | 807.53 | 55.97 |
 | [`mlc.codegen.codegen_threads.ensure_thread_data`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-ensure-thread-data-function-ensure-thread-data-state-mlc-codegen-codegen-threads-ml-14057176) | `mlc/codegen/codegen_threads.ml:142` | 28 | 19 | 8 | 7 | 1 | 1610.59 | 44.9 |
-| [`mlc.codegen.codegen_threads.uses_win_host_tls`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-uses-win-host-tls-function-uses-win-host-tls-state-mlc-codegen-codegen-threads-ml-746064764) | `mlc/codegen/codegen_threads.ml:244` | 3 | 1 | 1 | 0 | 0 | 85.95 | 75.91 |
+| [`mlc.codegen.codegen_threads.uses_win_host_tls`](File-mlc-codegen-codegen-threads-ml-1261658982.md#function-function-mlc-codegen-codegen-threads-uses-win-host-tls-function-uses-win-host-tls-state-mlc-codegen-codegen-threads-ml-746064764) | `mlc/codegen/codegen_threads.ml:245` | 3 | 1 | 1 | 0 | 0 | 85.95 | 75.91 |
 | [`mlc.compiler._abi_param_type_supported`](File-mlc-compiler-ml-344018962.md#function-function-mlc-compiler-abi-param-type-supported-function-abi-param-type-supported-ty-mlc-compiler-ml-692046171) | `mlc/compiler.ml:6133` | 4 | 2 | 1 | 0 | 0 | 562.62 | 67.48 |
 | [`mlc.compiler._abi_return_type_supported`](File-mlc-compiler-ml-344018962.md#function-function-mlc-compiler-abi-return-type-supported-function-abi-return-type-supported-ty-mlc-compiler-ml-855809217) | `mlc/compiler.ml:6140` | 4 | 2 | 1 | 0 | 0 | 440 | 68.22 |
 | [`mlc.compiler._add_diag`](File-mlc-compiler-ml-344018962.md#function-function-mlc-compiler-add-diag-function-add-diag-diags-kind-filename-pos-message-mlc-compiler-ml-1139238326) | `mlc/compiler.ml:1515` | 3 | 1 | 1 | 0 | 0 | 120 | 74.9 |
@@ -1909,13 +1909,13 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.minilang_parser._constructor_name`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-constructor-name-function-constructor-name-owner-visibility-index-mlc-minilang-parser-ml-1337303613) | `mlc/minilang_parser.ml:8003` | 3 | 1 | 1 | 0 | 0 | 85.11 | 75.94 |
 | [`mlc.minilang_parser._contains`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-contains-function-contains-arr-value-mlc-minilang-parser-ml-2103954146) | `mlc/minilang_parser.ml:3336` | 7 | 6 | 4 | 4 | 2 | 222.91 | 64.59 |
 | [`mlc.minilang_parser._containsDot`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-containsdot-function-containsdot-text-mlc-minilang-parser-ml-1728333545) | `mlc/minilang_parser.ml:2818` | 7 | 6 | 4 | 4 | 2 | 210.91 | 64.75 |
-| [`mlc.minilang_parser._ctor_assign`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-assign-function-ctor-assign-name-value-mlc-minilang-parser-ml-426607946) | `mlc/minilang_parser.ml:8256` | 3 | 1 | 1 | 0 | 0 | 157.17 | 74.08 |
-| [`mlc.minilang_parser._ctor_choice`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-choice-function-ctor-choice-index-mlc-minilang-parser-ml-845099234) | `mlc/minilang_parser.ml:8261` | 3 | 1 | 1 | 0 | 0 | 178.41 | 73.69 |
-| [`mlc.minilang_parser._ctor_default`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-default-function-ctor-default-ty-optional-mlc-minilang-parser-ml-694589155) | `mlc/minilang_parser.ml:8239` | 9 | 12 | 9 | 8 | 1 | 834.06 | 57.52 |
-| [`mlc.minilang_parser._ctor_dispatch`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-dispatch-function-ctor-dispatch-qname-st-methods-arity-access-mlc-minilang-parser-ml-1764945944) | `mlc/minilang_parser.ml:8267` | 76 | 68 | 21 | 48 | 5 | 5846.68 | 29.77 |
-| [`mlc.minilang_parser._ctor_error`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-error-function-ctor-error-message-mlc-minilang-parser-ml-1389070165) | `mlc/minilang_parser.ml:8250` | 4 | 2 | 1 | 0 | 0 | 332.84 | 69.07 |
-| [`mlc.minilang_parser._ctor_literal_type`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-literal-type-function-ctor-literal-type-expr-context-mlc-minilang-parser-ml-1821521596) | `mlc/minilang_parser.ml:8034` | 15 | 18 | 14 | 16 | 3 | 930.28 | 51.68 |
-| [`mlc.minilang_parser._ctor_rank`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-rank-function-ctor-rank-method-indices-mlc-minilang-parser-ml-1552945244) | `mlc/minilang_parser.ml:8052` | 10 | 7 | 4 | 6 | 3 | 330.69 | 60.01 |
+| [`mlc.minilang_parser._ctor_assign`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-assign-function-ctor-assign-name-value-mlc-minilang-parser-ml-426607946) | `mlc/minilang_parser.ml:8263` | 3 | 1 | 1 | 0 | 0 | 157.17 | 74.08 |
+| [`mlc.minilang_parser._ctor_choice`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-choice-function-ctor-choice-index-mlc-minilang-parser-ml-845099234) | `mlc/minilang_parser.ml:8268` | 3 | 1 | 1 | 0 | 0 | 178.41 | 73.69 |
+| [`mlc.minilang_parser._ctor_default`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-default-function-ctor-default-ty-optional-mlc-minilang-parser-ml-694589155) | `mlc/minilang_parser.ml:8246` | 9 | 12 | 9 | 8 | 1 | 834.06 | 57.52 |
+| [`mlc.minilang_parser._ctor_dispatch`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-dispatch-function-ctor-dispatch-qname-st-methods-arity-access-mlc-minilang-parser-ml-1764945944) | `mlc/minilang_parser.ml:8274` | 76 | 68 | 21 | 48 | 5 | 5846.68 | 29.77 |
+| [`mlc.minilang_parser._ctor_error`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-error-function-ctor-error-message-mlc-minilang-parser-ml-1389070165) | `mlc/minilang_parser.ml:8257` | 4 | 2 | 1 | 0 | 0 | 332.84 | 69.07 |
+| [`mlc.minilang_parser._ctor_literal_type`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-literal-type-function-ctor-literal-type-expr-context-mlc-minilang-parser-ml-1821521596) | `mlc/minilang_parser.ml:8037` | 15 | 18 | 14 | 16 | 3 | 930.28 | 51.68 |
+| [`mlc.minilang_parser._ctor_rank`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-ctor-rank-function-ctor-rank-method-indices-mlc-minilang-parser-ml-1552945244) | `mlc/minilang_parser.ml:8055` | 10 | 7 | 4 | 6 | 3 | 330.69 | 60.01 |
 | [`mlc.minilang_parser._decode_string_raw`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-decode-string-raw-function-decode-string-raw-raw-pos-mlc-minilang-parser-ml-1493201470) | `mlc/minilang_parser.ml:2135` | 73 | 95 | 32 | 66 | 4 | 3873.72 | 29.93 |
 | [`mlc.minilang_parser._decode_string_token`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-decode-string-token-function-decode-string-token-tok-mlc-minilang-parser-ml-445520760) | `mlc/minilang_parser.ml:2229` | 9 | 6 | 2 | 1 | 1 | 272.63 | 61.86 |
 | [`mlc.minilang_parser._event_members`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-event-members-function-event-members-name-parsed-pos-mlc-minilang-parser-ml-2069179310) | `mlc/minilang_parser.ml:3537` | 45 | 33 | 6 | 6 | 2 | 4123.46 | 37.82 |
@@ -1972,7 +1972,7 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.minilang_parser._lang_lower_lazy_iterator`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-lower-lazy-iterator-function-lang-lower-lazy-iterator-fn-mlc-minilang-parser-ml-1036584840) | `mlc/minilang_parser.ml:6408` | 45 | 40 | 11 | 15 | 3 | 3727.32 | 37.45 |
 | [`mlc.minilang_parser._lang_lower_method_overloads`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-lower-method-overloads-function-lang-lower-method-overloads-mlc-minilang-parser-ml-1890346586) | `mlc/minilang_parser.ml:7568` | 111 | 110 | 46 | 112 | 5 | 6169.5 | 22.66 |
 | [`mlc.minilang_parser._lang_lower_stmt`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-lower-stmt-function-lang-lower-stmt-st-function-depth-mlc-minilang-parser-ml-1800530555) | `mlc/minilang_parser.ml:6722` | 150 | 124 | 54 | 115 | 6 | 8592.17 | 17.72 |
-| [`mlc.minilang_parser._lang_make_class_factories`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-make-class-factories-function-lang-make-class-factories-mlc-minilang-parser-ml-1743427430) | `mlc/minilang_parser.ml:8414` | 113 | 95 | 31 | 88 | 5 | 6759.73 | 24.23 |
+| [`mlc.minilang_parser._lang_make_class_factories`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-make-class-factories-function-lang-make-class-factories-mlc-minilang-parser-ml-1743427430) | `mlc/minilang_parser.ml:8421` | 113 | 95 | 31 | 88 | 5 | 6759.73 | 24.23 |
 | [`mlc.minilang_parser._lang_mangle_classes`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-mangle-classes-function-lang-mangle-classes-mlc-minilang-parser-ml-25771846) | `mlc/minilang_parser.ml:7973` | 27 | 23 | 16 | 34 | 4 | 1559.92 | 44.27 |
 | [`mlc.minilang_parser._lang_member_qname`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-member-qname-function-lang-member-qname-expr-mlc-minilang-parser-ml-77403697) | `mlc/minilang_parser.ml:7233` | 9 | 8 | 5 | 5 | 2 | 326.9 | 60.91 |
 | [`mlc.minilang_parser._lang_method_receivers`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-method-receivers-function-lang-method-receivers-method-current-has-this-true-mlc-minilang-parser-ml-2114660154) | `mlc/minilang_parser.ml:7148` | 39 | 40 | 21 | 58 | 5 | 2149.46 | 39.13 |
@@ -1982,7 +1982,7 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.minilang_parser._lang_receiver_get`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-receiver-get-function-lang-receiver-get-pairs-name-mlc-minilang-parser-ml-229832680) | `mlc/minilang_parser.ml:7097` | 7 | 6 | 5 | 5 | 2 | 307.67 | 63.47 |
 | [`mlc.minilang_parser._lang_receiver_set`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-receiver-set-function-lang-receiver-set-pairs-name-qname-mlc-minilang-parser-ml-2012244876) | `mlc/minilang_parser.ml:7111` | 8 | 6 | 4 | 6 | 3 | 320.43 | 62.22 |
 | [`mlc.minilang_parser._lang_receiver_type`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-receiver-type-function-lang-receiver-type-name-mlc-minilang-parser-ml-1144396101) | `mlc/minilang_parser.ml:7105` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
-| [`mlc.minilang_parser._lang_remove_interfaces`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-remove-interfaces-function-lang-remove-interfaces-body-mlc-minilang-parser-ml-1622339556) | `mlc/minilang_parser.ml:8530` | 11 | 11 | 6 | 7 | 2 | 478.22 | 57.71 |
+| [`mlc.minilang_parser._lang_remove_interfaces`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-remove-interfaces-function-lang-remove-interfaces-body-mlc-minilang-parser-ml-1622339556) | `mlc/minilang_parser.ml:8537` | 11 | 11 | 6 | 7 | 2 | 478.22 | 57.71 |
 | [`mlc.minilang_parser._lang_resolve_class_type`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-resolve-class-type-function-lang-resolve-class-type-raw-current-mlc-minilang-parser-ml-1961496897) | `mlc/minilang_parser.ml:7083` | 11 | 11 | 8 | 8 | 2 | 581.39 | 56.85 |
 | [`mlc.minilang_parser._lang_resolve_import_alias`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-resolve-import-alias-function-lang-resolve-import-alias-name-mlc-minilang-parser-ml-2119537265) | `mlc/minilang_parser.ml:6955` | 16 | 17 | 9 | 13 | 3 | 763.37 | 52.34 |
 | [`mlc.minilang_parser._lang_rewrite_yields`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-lang-rewrite-yields-function-lang-rewrite-yields-body-fn-names-mlc-minilang-parser-ml-1323349854) | `mlc/minilang_parser.ml:5998` | 42 | 33 | 18 | 33 | 4 | 1953.04 | 39.13 |
@@ -1996,41 +1996,41 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.minilang_parser._match_kind`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-match-kind-function-match-kind-kind-mlc-minilang-parser-ml-1282613646) | `mlc/minilang_parser.ml:2045` | 6 | 5 | 2 | 1 | 1 | 118.54 | 68.24 |
 | [`mlc.minilang_parser._match_value`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-match-value-function-match-value-kind-value-mlc-minilang-parser-ml-1343077697) | `mlc/minilang_parser.ml:2054` | 7 | 7 | 3 | 2 | 1 | 185.84 | 65.27 |
 | [`mlc.minilang_parser._method_dispatch`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-method-dispatch-function-method-dispatch-name-methods-arity-direct-origin-static-method-mlc-minilang-parser-ml-1080617385) | `mlc/minilang_parser.ml:7425` | 85 | 76 | 26 | 55 | 5 | 6962.15 | 27.51 |
-| [`mlc.minilang_parser._modern_abi_type`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-abi-type-function-modern-abi-type-mlc-minilang-parser-ml-665602246) | `mlc/minilang_parser.ml:9749` | 5 | 5 | 3 | 2 | 1 | 188.87 | 68.41 |
-| [`mlc.minilang_parser._modern_assignment`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-assignment-function-modern-assignment-start-require-semicolon-true-mlc-minilang-parser-ml-1780987808) | `mlc/minilang_parser.ml:9048` | 47 | 58 | 27 | 40 | 3 | 2529.67 | 36.07 |
-| [`mlc.minilang_parser._modern_binding`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-binding-function-modern-binding-start-result-marker-require-semicolon-true-mlc-minilang-parser-ml-300635479) | `mlc/minilang_parser.ml:9015` | 16 | 19 | 8 | 8 | 2 | 787.65 | 52.38 |
-| [`mlc.minilang_parser._modern_body`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-body-function-modern-body-namespace-body-false-mlc-minilang-parser-ml-1214526966) | `mlc/minilang_parser.ml:8893` | 30 | 32 | 14 | 25 | 3 | 1490.48 | 43.68 |
-| [`mlc.minilang_parser._modern_cfor`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-cfor-function-modern-cfor-start-mlc-minilang-parser-ml-909737994) | `mlc/minilang_parser.ml:9165` | 28 | 34 | 9 | 8 | 1 | 1941.07 | 44.2 |
-| [`mlc.minilang_parser._modern_condition`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-condition-function-modern-condition-mlc-minilang-parser-ml-566486430) | `mlc/minilang_parser.ml:8870` | 8 | 8 | 3 | 2 | 1 | 152 | 64.62 |
-| [`mlc.minilang_parser._modern_contract`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-contract-function-modern-contract-mlc-minilang-parser-ml-1531463886) | `mlc/minilang_parser.ml:8719` | 7 | 4 | 3 | 2 | 1 | 178.38 | 65.4 |
-| [`mlc.minilang_parser._modern_enum`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-enum-function-modern-enum-start-mlc-minilang-parser-ml-141295858) | `mlc/minilang_parser.ml:9713` | 33 | 32 | 14 | 31 | 4 | 1053.67 | 43.83 |
-| [`mlc.minilang_parser._modern_extern`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-extern-function-modern-extern-start-mlc-minilang-parser-ml-1592257506) | `mlc/minilang_parser.ml:9757` | 64 | 77 | 27 | 51 | 4 | 3024 | 32.6 |
-| [`mlc.minilang_parser._modern_for_initializers`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-for-initializers-function-modern-for-initializers-mlc-minilang-parser-ml-2108464918) | `mlc/minilang_parser.ml:9119` | 38 | 39 | 14 | 22 | 3 | 1254.41 | 41.96 |
-| [`mlc.minilang_parser._modern_for_statements`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-for-statements-function-modern-for-statements-terminator-mlc-minilang-parser-ml-1446634419) | `mlc/minilang_parser.ml:9100` | 16 | 15 | 6 | 8 | 2 | 480.56 | 54.15 |
-| [`mlc.minilang_parser._modern_function`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-function-function-modern-function-start-modifiers-result-name-method-false-signature-false-constructor-false-mlc-minilang-parser-ml-2038666409) | `mlc/minilang_parser.ml:8954` | 58 | 66 | 36 | 53 | 3 | 3314.68 | 32.04 |
-| [`mlc.minilang_parser._modern_increment`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-increment-function-modern-increment-start-target-op-symbol-mlc-minilang-parser-ml-1925761041) | `mlc/minilang_parser.ml:9034` | 11 | 9 | 3 | 2 | 1 | 498.55 | 57.99 |
-| [`mlc.minilang_parser._modern_interface`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-interface-function-modern-interface-start-mlc-minilang-parser-ml-2006378178) | `mlc/minilang_parser.ml:9454` | 34 | 42 | 15 | 26 | 3 | 1476.75 | 42.38 |
-| [`mlc.minilang_parser._modern_lambda_ahead`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-lambda-ahead-function-modern-lambda-ahead-mlc-minilang-parser-ml-1366284062) | `mlc/minilang_parser.ml:8753` | 18 | 20 | 11 | 15 | 2 | 743.27 | 51.03 |
-| [`mlc.minilang_parser._modern_lazy_modifier_ahead`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-lazy-modifier-ahead-function-modern-lazy-modifier-ahead-mlc-minilang-parser-ml-1430030776) | `mlc/minilang_parser.ml:8926` | 10 | 9 | 7 | 8 | 2 | 312.48 | 59.78 |
-| [`mlc.minilang_parser._modern_match_ahead`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-match-ahead-function-modern-match-ahead-mlc-minilang-parser-ml-1806936702) | `mlc/minilang_parser.ml:9387` | 13 | 11 | 5 | 8 | 3 | 366.63 | 57.07 |
-| [`mlc.minilang_parser._modern_modifiers`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-modifiers-function-modern-modifiers-mlc-minilang-parser-ml-2060850424) | `mlc/minilang_parser.ml:8939` | 12 | 12 | 4 | 5 | 2 | 767.78 | 55.72 |
-| [`mlc.minilang_parser._modern_operator`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-operator-function-modern-operator-start-owner-result-modifiers-methods-mlc-minilang-parser-ml-1546793476) | `mlc/minilang_parser.ml:9666` | 44 | 65 | 34 | 47 | 5 | 3877.31 | 34.45 |
-| [`mlc.minilang_parser._modern_option_parts`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-option-parts-function-modern-option-parts-argument-filename-pos-mlc-minilang-parser-ml-2015819594) | `mlc/minilang_parser.ml:9900` | 14 | 13 | 12 | 11 | 1 | 1134.49 | 51.99 |
-| [`mlc.minilang_parser._modern_parameters`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-parameters-function-modern-parameters-mlc-minilang-parser-ml-191178134) | `mlc/minilang_parser.ml:8774` | 42 | 49 | 16 | 30 | 3 | 1676.55 | 39.86 |
-| [`mlc.minilang_parser._modern_parse_asm`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-parse-asm-function-modern-parse-asm-mlc-minilang-parser-ml-1162466462) | `mlc/minilang_parser.ml:9824` | 73 | 96 | 40 | 74 | 4 | 4714.01 | 28.25 |
-| [`mlc.minilang_parser._modern_parse_lambda`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-parse-lambda-function-modern-parse-lambda-mlc-minilang-parser-ml-593359406) | `mlc/minilang_parser.ml:8819` | 19 | 26 | 10 | 10 | 2 | 1288.76 | 48.98 |
-| [`mlc.minilang_parser._modern_parse_new`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-parse-new-function-modern-parse-new-mlc-minilang-parser-ml-1764988748) | `mlc/minilang_parser.ml:8841` | 20 | 21 | 6 | 6 | 2 | 787.28 | 50.53 |
-| [`mlc.minilang_parser._modern_require_type_close`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-require-type-close-function-modern-require-type-close-mlc-minilang-parser-ml-1876476170) | `mlc/minilang_parser.ml:8704` | 3 | 2 | 2 | 1 | 1 | 101.58 | 75.27 |
-| [`mlc.minilang_parser._modern_semicolon`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-semicolon-function-modern-semicolon-mlc-minilang-parser-ml-1541512414) | `mlc/minilang_parser.ml:8864` | 3 | 1 | 1 | 0 | 0 | 28.07 | 79.32 |
-| [`mlc.minilang_parser._modern_statement`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-statement-function-modern-statement-mlc-minilang-parser-ml-977746794) | `mlc/minilang_parser.ml:9198` | 185 | 218 | 108 | 171 | 4 | 10736.21 | 7.79 |
-| [`mlc.minilang_parser._modern_struct`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-struct-function-modern-struct-start-mlc-minilang-parser-ml-1756732170) | `mlc/minilang_parser.ml:9491` | 172 | 197 | 82 | 168 | 4 | 9916.14 | 12.22 |
-| [`mlc.minilang_parser._modern_switch`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-switch-function-modern-switch-start-mlc-minilang-parser-ml-606865418) | `mlc/minilang_parser.ml:9403` | 48 | 54 | 18 | 39 | 4 | 1783.88 | 38.14 |
-| [`mlc.minilang_parser._modern_sync`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-sync-function-modern-sync-mlc-minilang-parser-ml-288040106) | `mlc/minilang_parser.ml:8881` | 9 | 10 | 8 | 11 | 2 | 413.64 | 59.79 |
-| [`mlc.minilang_parser._modern_type_close`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-type-close-function-modern-type-close-mlc-minilang-parser-ml-1399011766) | `mlc/minilang_parser.ml:8688` | 10 | 8 | 4 | 3 | 1 | 252.17 | 60.83 |
-| [`mlc.minilang_parser._modern_type_end`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-type-end-function-modern-type-end-index-mlc-minilang-parser-ml-28286022) | `mlc/minilang_parser.ml:8730` | 20 | 22 | 17 | 20 | 2 | 956.44 | 48.46 |
-| [`mlc.minilang_parser._modern_type_token`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-type-token-function-modern-type-token-tok-mlc-minilang-parser-ml-459620868) | `mlc/minilang_parser.ml:8710` | 6 | 6 | 3 | 2 | 1 | 243 | 65.92 |
-| [`mlc.minilang_parser._modern_word`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-word-function-modern-word-word-mlc-minilang-parser-ml-1853648918) | `mlc/minilang_parser.ml:8679` | 6 | 5 | 2 | 1 | 1 | 201.74 | 66.62 |
-| [`mlc.minilang_parser._named_factories`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-named-factories-function-named-factories-qname-st-methods-mlc-minilang-parser-ml-415379877) | `mlc/minilang_parser.ml:8347` | 63 | 58 | 20 | 46 | 5 | 4484.31 | 32.49 |
+| [`mlc.minilang_parser._modern_abi_type`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-abi-type-function-modern-abi-type-mlc-minilang-parser-ml-665602246) | `mlc/minilang_parser.ml:9756` | 5 | 5 | 3 | 2 | 1 | 188.87 | 68.41 |
+| [`mlc.minilang_parser._modern_assignment`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-assignment-function-modern-assignment-start-require-semicolon-true-mlc-minilang-parser-ml-1780987808) | `mlc/minilang_parser.ml:9055` | 47 | 58 | 27 | 40 | 3 | 2529.67 | 36.07 |
+| [`mlc.minilang_parser._modern_binding`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-binding-function-modern-binding-start-result-marker-require-semicolon-true-mlc-minilang-parser-ml-300635479) | `mlc/minilang_parser.ml:9022` | 16 | 19 | 8 | 8 | 2 | 787.65 | 52.38 |
+| [`mlc.minilang_parser._modern_body`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-body-function-modern-body-namespace-body-false-mlc-minilang-parser-ml-1214526966) | `mlc/minilang_parser.ml:8900` | 30 | 32 | 14 | 25 | 3 | 1490.48 | 43.68 |
+| [`mlc.minilang_parser._modern_cfor`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-cfor-function-modern-cfor-start-mlc-minilang-parser-ml-909737994) | `mlc/minilang_parser.ml:9172` | 28 | 34 | 9 | 8 | 1 | 1941.07 | 44.2 |
+| [`mlc.minilang_parser._modern_condition`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-condition-function-modern-condition-mlc-minilang-parser-ml-566486430) | `mlc/minilang_parser.ml:8877` | 8 | 8 | 3 | 2 | 1 | 152 | 64.62 |
+| [`mlc.minilang_parser._modern_contract`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-contract-function-modern-contract-mlc-minilang-parser-ml-1531463886) | `mlc/minilang_parser.ml:8726` | 7 | 4 | 3 | 2 | 1 | 178.38 | 65.4 |
+| [`mlc.minilang_parser._modern_enum`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-enum-function-modern-enum-start-mlc-minilang-parser-ml-141295858) | `mlc/minilang_parser.ml:9720` | 33 | 32 | 14 | 31 | 4 | 1053.67 | 43.83 |
+| [`mlc.minilang_parser._modern_extern`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-extern-function-modern-extern-start-mlc-minilang-parser-ml-1592257506) | `mlc/minilang_parser.ml:9764` | 64 | 77 | 27 | 51 | 4 | 3024 | 32.6 |
+| [`mlc.minilang_parser._modern_for_initializers`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-for-initializers-function-modern-for-initializers-mlc-minilang-parser-ml-2108464918) | `mlc/minilang_parser.ml:9126` | 38 | 39 | 14 | 22 | 3 | 1254.41 | 41.96 |
+| [`mlc.minilang_parser._modern_for_statements`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-for-statements-function-modern-for-statements-terminator-mlc-minilang-parser-ml-1446634419) | `mlc/minilang_parser.ml:9107` | 16 | 15 | 6 | 8 | 2 | 480.56 | 54.15 |
+| [`mlc.minilang_parser._modern_function`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-function-function-modern-function-start-modifiers-result-name-method-false-signature-false-constructor-false-mlc-minilang-parser-ml-2038666409) | `mlc/minilang_parser.ml:8961` | 58 | 66 | 36 | 53 | 3 | 3314.68 | 32.04 |
+| [`mlc.minilang_parser._modern_increment`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-increment-function-modern-increment-start-target-op-symbol-mlc-minilang-parser-ml-1925761041) | `mlc/minilang_parser.ml:9041` | 11 | 9 | 3 | 2 | 1 | 498.55 | 57.99 |
+| [`mlc.minilang_parser._modern_interface`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-interface-function-modern-interface-start-mlc-minilang-parser-ml-2006378178) | `mlc/minilang_parser.ml:9461` | 34 | 42 | 15 | 26 | 3 | 1476.75 | 42.38 |
+| [`mlc.minilang_parser._modern_lambda_ahead`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-lambda-ahead-function-modern-lambda-ahead-mlc-minilang-parser-ml-1366284062) | `mlc/minilang_parser.ml:8760` | 18 | 20 | 11 | 15 | 2 | 743.27 | 51.03 |
+| [`mlc.minilang_parser._modern_lazy_modifier_ahead`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-lazy-modifier-ahead-function-modern-lazy-modifier-ahead-mlc-minilang-parser-ml-1430030776) | `mlc/minilang_parser.ml:8933` | 10 | 9 | 7 | 8 | 2 | 312.48 | 59.78 |
+| [`mlc.minilang_parser._modern_match_ahead`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-match-ahead-function-modern-match-ahead-mlc-minilang-parser-ml-1806936702) | `mlc/minilang_parser.ml:9394` | 13 | 11 | 5 | 8 | 3 | 366.63 | 57.07 |
+| [`mlc.minilang_parser._modern_modifiers`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-modifiers-function-modern-modifiers-mlc-minilang-parser-ml-2060850424) | `mlc/minilang_parser.ml:8946` | 12 | 12 | 4 | 5 | 2 | 767.78 | 55.72 |
+| [`mlc.minilang_parser._modern_operator`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-operator-function-modern-operator-start-owner-result-modifiers-methods-mlc-minilang-parser-ml-1546793476) | `mlc/minilang_parser.ml:9673` | 44 | 65 | 34 | 47 | 5 | 3877.31 | 34.45 |
+| [`mlc.minilang_parser._modern_option_parts`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-option-parts-function-modern-option-parts-argument-filename-pos-mlc-minilang-parser-ml-2015819594) | `mlc/minilang_parser.ml:9907` | 14 | 13 | 12 | 11 | 1 | 1134.49 | 51.99 |
+| [`mlc.minilang_parser._modern_parameters`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-parameters-function-modern-parameters-mlc-minilang-parser-ml-191178134) | `mlc/minilang_parser.ml:8781` | 42 | 49 | 16 | 30 | 3 | 1676.55 | 39.86 |
+| [`mlc.minilang_parser._modern_parse_asm`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-parse-asm-function-modern-parse-asm-mlc-minilang-parser-ml-1162466462) | `mlc/minilang_parser.ml:9831` | 73 | 96 | 40 | 74 | 4 | 4714.01 | 28.25 |
+| [`mlc.minilang_parser._modern_parse_lambda`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-parse-lambda-function-modern-parse-lambda-mlc-minilang-parser-ml-593359406) | `mlc/minilang_parser.ml:8826` | 19 | 26 | 10 | 10 | 2 | 1288.76 | 48.98 |
+| [`mlc.minilang_parser._modern_parse_new`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-parse-new-function-modern-parse-new-mlc-minilang-parser-ml-1764988748) | `mlc/minilang_parser.ml:8848` | 20 | 21 | 6 | 6 | 2 | 787.28 | 50.53 |
+| [`mlc.minilang_parser._modern_require_type_close`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-require-type-close-function-modern-require-type-close-mlc-minilang-parser-ml-1876476170) | `mlc/minilang_parser.ml:8711` | 3 | 2 | 2 | 1 | 1 | 101.58 | 75.27 |
+| [`mlc.minilang_parser._modern_semicolon`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-semicolon-function-modern-semicolon-mlc-minilang-parser-ml-1541512414) | `mlc/minilang_parser.ml:8871` | 3 | 1 | 1 | 0 | 0 | 28.07 | 79.32 |
+| [`mlc.minilang_parser._modern_statement`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-statement-function-modern-statement-mlc-minilang-parser-ml-977746794) | `mlc/minilang_parser.ml:9205` | 185 | 218 | 108 | 171 | 4 | 10736.21 | 7.79 |
+| [`mlc.minilang_parser._modern_struct`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-struct-function-modern-struct-start-mlc-minilang-parser-ml-1756732170) | `mlc/minilang_parser.ml:9498` | 172 | 197 | 82 | 168 | 4 | 9916.14 | 12.22 |
+| [`mlc.minilang_parser._modern_switch`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-switch-function-modern-switch-start-mlc-minilang-parser-ml-606865418) | `mlc/minilang_parser.ml:9410` | 48 | 54 | 18 | 39 | 4 | 1783.88 | 38.14 |
+| [`mlc.minilang_parser._modern_sync`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-sync-function-modern-sync-mlc-minilang-parser-ml-288040106) | `mlc/minilang_parser.ml:8888` | 9 | 10 | 8 | 11 | 2 | 413.64 | 59.79 |
+| [`mlc.minilang_parser._modern_type_close`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-type-close-function-modern-type-close-mlc-minilang-parser-ml-1399011766) | `mlc/minilang_parser.ml:8695` | 10 | 8 | 4 | 3 | 1 | 252.17 | 60.83 |
+| [`mlc.minilang_parser._modern_type_end`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-type-end-function-modern-type-end-index-mlc-minilang-parser-ml-28286022) | `mlc/minilang_parser.ml:8737` | 20 | 22 | 17 | 20 | 2 | 956.44 | 48.46 |
+| [`mlc.minilang_parser._modern_type_token`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-type-token-function-modern-type-token-tok-mlc-minilang-parser-ml-459620868) | `mlc/minilang_parser.ml:8717` | 6 | 6 | 3 | 2 | 1 | 243 | 65.92 |
+| [`mlc.minilang_parser._modern_word`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-modern-word-function-modern-word-word-mlc-minilang-parser-ml-1853648918) | `mlc/minilang_parser.ml:8686` | 6 | 5 | 2 | 1 | 1 | 201.74 | 66.62 |
+| [`mlc.minilang_parser._named_factories`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-named-factories-function-named-factories-qname-st-methods-mlc-minilang-parser-ml-415379877) | `mlc/minilang_parser.ml:8354` | 63 | 58 | 20 | 46 | 5 | 4484.31 | 32.49 |
 | [`mlc.minilang_parser._new_function_node`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-new-function-node-function-new-function-node-name-params-body-is-static-is-inline-is-synchronized-param-types-param-optional-param-defaults-variadic-index-return-type-return-optional-is-async-is-iterator-pos-filename-mlc-minilang-parser-ml-1740795503) | `mlc/minilang_parser.ml:1001` | 3 | 1 | 1 | 0 | 0 | 525.04 | 70.41 |
 | [`mlc.minilang_parser._overload_signature`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-overload-signature-function-overload-signature-method-mlc-minilang-parser-ml-613189595) | `mlc/minilang_parser.ml:7410` | 12 | 10 | 5 | 9 | 3 | 432.43 | 57.33 |
 | [`mlc.minilang_parser._parse_array_type_suffix`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-array-type-suffix-function-parse-array-type-suffix-name-mlc-minilang-parser-ml-685424973) | `mlc/minilang_parser.ml:2628` | 20 | 20 | 7 | 6 | 1 | 755.42 | 50.52 |
@@ -2089,7 +2089,7 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.minilang_parser._peek3`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-peek3-function-peek3-mlc-minilang-parser-ml-1307291770) | `mlc/minilang_parser.ml:2217` | 7 | 7 | 3 | 2 | 1 | 191.76 | 65.18 |
 | [`mlc.minilang_parser._peek_non_nl`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-peek-non-nl-function-peek-non-nl-mlc-minilang-parser-ml-267832150) | `mlc/minilang_parser.ml:3111` | 11 | 7 | 4 | 3 | 1 | 246.12 | 60 |
 | [`mlc.minilang_parser._precedence`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-precedence-function-precedence-op-mlc-minilang-parser-ml-311473671) | `mlc/minilang_parser.ml:2273` | 14 | 23 | 22 | 21 | 1 | 813.46 | 51.66 |
-| [`mlc.minilang_parser._prepare_constructor_chains`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-prepare-constructor-chains-function-prepare-constructor-chains-st-qname-base-mlc-minilang-parser-ml-292714434) | `mlc/minilang_parser.ml:8125` | 109 | 107 | 46 | 115 | 7 | 7181.78 | 22.37 |
+| [`mlc.minilang_parser._prepare_constructor_chains`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-prepare-constructor-chains-function-prepare-constructor-chains-st-qname-base-mlc-minilang-parser-ml-292714434) | `mlc/minilang_parser.ml:8132` | 109 | 107 | 46 | 115 | 7 | 7181.78 | 22.37 |
 | [`mlc.minilang_parser._record_error`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-record-error-function-record-error-err-mlc-minilang-parser-ml-104933803) | `mlc/minilang_parser.ml:3346` | 6 | 6 | 3 | 2 | 1 | 178.38 | 66.86 |
 | [`mlc.minilang_parser._repeat`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-repeat-function-repeat-text-n-mlc-minilang-parser-ml-457637029) | `mlc/minilang_parser.ml:1788` | 8 | 6 | 4 | 3 | 1 | 199.69 | 63.65 |
 | [`mlc.minilang_parser._replaceDotsWithSlash`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-replacedotswithslash-function-replacedotswithslash-name-mlc-minilang-parser-ml-1287845457) | `mlc/minilang_parser.ml:5009` | 12 | 8 | 4 | 4 | 2 | 290.05 | 58.68 |
@@ -2122,29 +2122,29 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.minilang_parser.apply_local_binding_contracts`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-apply-local-binding-contracts-function-apply-local-binding-contracts-fn-inherited-consume-declarations-false-mlc-minilang-parser-ml-1761458815) | `mlc/minilang_parser.ml:6585` | 26 | 20 | 10 | 15 | 3 | 1404.87 | 45.75 |
 | [`mlc.minilang_parser.apply_module_binding_contracts`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-apply-module-binding-contracts-function-apply-module-binding-contracts-program-mlc-minilang-parser-ml-420962422) | `mlc/minilang_parser.ml:6628` | 3 | 1 | 1 | 0 | 0 | 106.61 | 75.26 |
 | [`mlc.minilang_parser.binding_type_key`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-binding-type-key-function-binding-type-key-name-mlc-minilang-parser-ml-1828433865) | `mlc/minilang_parser.ml:6457` | 11 | 12 | 18 | 17 | 1 | 589.87 | 55.46 |
-| [`mlc.minilang_parser.constructor_access`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-constructor-access-function-constructor-access-method-mlc-minilang-parser-ml-883899099) | `mlc/minilang_parser.ml:8027` | 5 | 5 | 3 | 2 | 1 | 174.17 | 68.66 |
-| [`mlc.minilang_parser.constructor_signatures`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-constructor-signatures-function-constructor-signatures-st-mlc-minilang-parser-ml-18804333) | `mlc/minilang_parser.ml:8017` | 8 | 5 | 2 | 1 | 1 | 443.91 | 61.49 |
+| [`mlc.minilang_parser.constructor_access`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-constructor-access-function-constructor-access-method-mlc-minilang-parser-ml-883899099) | `mlc/minilang_parser.ml:8030` | 5 | 5 | 3 | 2 | 1 | 174.17 | 68.66 |
+| [`mlc.minilang_parser.constructor_signatures`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-constructor-signatures-function-constructor-signatures-st-mlc-minilang-parser-ml-18804333) | `mlc/minilang_parser.ml:8019` | 8 | 5 | 2 | 1 | 1 | 443.91 | 61.49 |
 | [`mlc.minilang_parser.declares_binding_type`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-declares-binding-type-function-declares-binding-type-st-mlc-minilang-parser-ml-319379957) | `mlc/minilang_parser.ml:6496` | 3 | 1 | 1 | 0 | 0 | 143.06 | 74.36 |
 | [`mlc.minilang_parser.enable_native_import_contracts`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-enable-native-import-contracts-function-enable-native-import-contracts-mlc-minilang-parser-ml-1072900902) | `mlc/minilang_parser.ml:6619` | 6 | 4 | 1 | 0 | 0 | 60.94 | 70.39 |
 | [`mlc.minilang_parser.format_error`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-format-error-function-format-error-source-filename-pos-message-kind-mlc-minilang-parser-ml-307693077) | `mlc/minilang_parser.ml:1826` | 24 | 21 | 10 | 12 | 3 | 1168.59 | 47.07 |
 | [`mlc.minilang_parser.guard_binding_write`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-guard-binding-write-function-guard-binding-write-st-contract-qualify-false-mlc-minilang-parser-ml-1182567172) | `mlc/minilang_parser.ml:6471` | 22 | 20 | 12 | 14 | 2 | 1123.14 | 47.74 |
-| [`mlc.minilang_parser.has_modern_constructors`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-has-modern-constructors-function-has-modern-constructors-mlc-minilang-parser-ml-1352751710) | `mlc/minilang_parser.ml:9966` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
+| [`mlc.minilang_parser.has_modern_constructors`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-has-modern-constructors-function-has-modern-constructors-mlc-minilang-parser-ml-1352751710) | `mlc/minilang_parser.ml:9973` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
 | [`mlc.minilang_parser.has_typed_arrays`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-has-typed-arrays-function-has-typed-arrays-mlc-minilang-parser-ml-524225278) | `mlc/minilang_parser.ml:2675` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
 | [`mlc.minilang_parser.has_typed_binding_declarations`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-has-typed-binding-declarations-function-has-typed-binding-declarations-mlc-minilang-parser-ml-1142996226) | `mlc/minilang_parser.ml:6614` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
 | [`mlc.minilang_parser.is_interface_method`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-is-interface-method-function-is-interface-method-name-arity-mlc-minilang-parser-ml-1656279802) | `mlc/minilang_parser.ml:7803` | 8 | 5 | 5 | 7 | 3 | 240.37 | 62.96 |
 | [`mlc.minilang_parser.language_interface_names`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-language-interface-names-function-language-interface-names-mlc-minilang-parser-ml-1521223754) | `mlc/minilang_parser.ml:7790` | 9 | 5 | 3 | 3 | 2 | 214.05 | 62.46 |
-| [`mlc.minilang_parser.named_constructors`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-named-constructors-function-named-constructors-st-mlc-minilang-parser-ml-1472659625) | `mlc/minilang_parser.ml:8008` | 7 | 5 | 3 | 3 | 2 | 199.69 | 65.05 |
+| [`mlc.minilang_parser.named_constructors`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-named-constructors-function-named-constructors-st-mlc-minilang-parser-ml-1472659625) | `mlc/minilang_parser.ml:8009` | 7 | 5 | 3 | 3 | 2 | 199.69 | 65.05 |
 | [`mlc.minilang_parser.newParseError`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-newparseerror-function-newparseerror-message-pos-filename-mlc-minilang-parser-ml-282004966) | `mlc/minilang_parser.ml:995` | 3 | 1 | 1 | 0 | 0 | 69.19 | 76.57 |
 | [`mlc.minilang_parser.newToken`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-newtoken-function-newtoken-kind-value-pos-mlc-minilang-parser-ml-1173034097) | `mlc/minilang_parser.ml:987` | 3 | 1 | 1 | 0 | 0 | 69.19 | 76.57 |
 | [`mlc.minilang_parser.operator_method_name`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-operator-method-name-function-operator-method-name-op-symbol-arity-mlc-minilang-parser-ml-311626071) | `mlc/minilang_parser.ml:2290` | 27 | 45 | 23 | 26 | 2 | 1202.77 | 44.12 |
 | [`mlc.minilang_parser.parse_expression`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-expression-function-parse-expression-source-filename-modern-false-mlc-minilang-parser-ml-92800041) | `mlc/minilang_parser.ml:5028` | 18 | 15 | 5 | 4 | 1 | 621.48 | 52.39 |
-| [`mlc.minilang_parser.parse_modern_program_tokens`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-modern-program-tokens-function-parse-modern-program-tokens-source-filename-tokens-collect-errors-false-max-errors-50-mlc-minilang-parser-ml-1110898046) | `mlc/minilang_parser.ml:9923` | 39 | 39 | 15 | 25 | 3 | 1615.54 | 40.81 |
-| [`mlc.minilang_parser.parse_program`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-program-function-parse-program-source-filename-mlc-minilang-parser-ml-1849808790) | `mlc/minilang_parser.ml:8597` | 4 | 2 | 1 | 0 | 0 | 88.81 | 73.09 |
-| [`mlc.minilang_parser.parse_program_keepgoing`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-program-keepgoing-function-parse-program-keepgoing-source-filename-max-errors-mlc-minilang-parser-ml-2140012046) | `mlc/minilang_parser.ml:8633` | 36 | 26 | 11 | 15 | 3 | 1225.34 | 42.95 |
-| [`mlc.minilang_parser.parse_program_tokens`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-program-tokens-function-parse-program-tokens-source-filename-toks-mlc-minilang-parser-ml-957410717) | `mlc/minilang_parser.ml:8606` | 22 | 18 | 7 | 8 | 2 | 774.83 | 49.54 |
-| [`mlc.minilang_parser.prepare_language_features`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-prepare-language-features-function-prepare-language-features-program-import-aliases-void-mlc-minilang-parser-ml-2023055255) | `mlc/minilang_parser.ml:8545` | 43 | 47 | 9 | 8 | 1 | 2319.79 | 39.59 |
+| [`mlc.minilang_parser.parse_modern_program_tokens`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-modern-program-tokens-function-parse-modern-program-tokens-source-filename-tokens-collect-errors-false-max-errors-50-mlc-minilang-parser-ml-1110898046) | `mlc/minilang_parser.ml:9930` | 39 | 39 | 15 | 25 | 3 | 1615.54 | 40.81 |
+| [`mlc.minilang_parser.parse_program`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-program-function-parse-program-source-filename-mlc-minilang-parser-ml-1849808790) | `mlc/minilang_parser.ml:8604` | 4 | 2 | 1 | 0 | 0 | 88.81 | 73.09 |
+| [`mlc.minilang_parser.parse_program_keepgoing`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-program-keepgoing-function-parse-program-keepgoing-source-filename-max-errors-mlc-minilang-parser-ml-2140012046) | `mlc/minilang_parser.ml:8640` | 36 | 26 | 11 | 15 | 3 | 1225.34 | 42.95 |
+| [`mlc.minilang_parser.parse_program_tokens`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-parse-program-tokens-function-parse-program-tokens-source-filename-toks-mlc-minilang-parser-ml-957410717) | `mlc/minilang_parser.ml:8613` | 22 | 18 | 7 | 8 | 2 | 774.83 | 49.54 |
+| [`mlc.minilang_parser.prepare_language_features`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-prepare-language-features-function-prepare-language-features-program-import-aliases-void-mlc-minilang-parser-ml-2023055255) | `mlc/minilang_parser.ml:8552` | 43 | 47 | 9 | 8 | 1 | 2319.79 | 39.59 |
 | [`mlc.minilang_parser.preprocess_compile_directives`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-preprocess-compile-directives-function-preprocess-compile-directives-code-filename-modern-false-mlc-minilang-parser-ml-110797123) | `mlc/minilang_parser.ml:5506` | 135 | 145 | 54 | 159 | 5 | 9908.96 | 18.29 |
-| [`mlc.minilang_parser.resolve_constructor`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-resolve-constructor-function-resolve-constructor-methods-call-access-context-void-mlc-minilang-parser-ml-394862574) | `mlc/minilang_parser.ml:8065` | 56 | 54 | 33 | 71 | 6 | 2782.45 | 33.31 |
+| [`mlc.minilang_parser.resolve_constructor`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-resolve-constructor-function-resolve-constructor-methods-call-access-context-void-mlc-minilang-parser-ml-394862574) | `mlc/minilang_parser.ml:8072` | 56 | 54 | 33 | 71 | 6 | 2782.45 | 33.31 |
 | [`mlc.minilang_parser.set_compile_defines`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-set-compile-defines-function-set-compile-defines-specs-mlc-minilang-parser-ml-651058748) | `mlc/minilang_parser.ml:5331` | 27 | 26 | 10 | 21 | 4 | 1306.33 | 45.61 |
 | [`mlc.minilang_parser.set_compile_target`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-set-compile-target-function-set-compile-target-target-mlc-minilang-parser-ml-1786509371) | `mlc/minilang_parser.ml:5131` | 20 | 17 | 9 | 9 | 2 | 558.8 | 51.17 |
 | [`mlc.minilang_parser.token_cache_export`](File-mlc-minilang-parser-ml-1485036712.md#function-function-mlc-minilang-parser-token-cache-export-function-token-cache-export-tokens-mlc-minilang-parser-ml-586210556) | `mlc/minilang_parser.ml:1761` | 6 | 4 | 3 | 2 | 1 | 430 | 64.18 |
@@ -2244,26 +2244,26 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`mlc.native_packing.isMinuxElf`](File-mlc-native-packing-ml-215987304.md#function-function-mlc-native-packing-isminuxelf-function-isminuxelf-image-mlc-native-packing-ml-420752295) | `mlc/native_packing.ml:306` | 9 | 9 | 8 | 8 | 2 | 526.35 | 59.05 |
 | [`mlc.native_packing.packImage`](File-mlc-native-packing-ml-215987304.md#function-function-mlc-native-packing-packimage-function-packimage-original-mlc-native-packing-ml-1001617017) | `mlc/native_packing.ml:720` | 43 | 44 | 19 | 20 | 2 | 3249.09 | 37.22 |
 | [`mlc.native_packing.unpackImage`](File-mlc-native-packing-ml-215987304.md#function-function-mlc-native-packing-unpackimage-function-unpackimage-image-mlc-native-packing-ml-580444269) | `mlc/native_packing.ml:624` | 92 | 100 | 63 | 113 | 5 | 7495.2 | 21.56 |
-| [`mlc.native_semantics._add`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-add-function-add-keys-key-mlc-native-semantics-ml-1454271433) | `mlc/native_semantics.ml:151` | 3 | 1 | 1 | 0 | 0 | 108 | 75.22 |
+| [`mlc.native_semantics._add`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-add-function-add-keys-key-mlc-native-semantics-ml-1454271433) | `mlc/native_semantics.ml:152` | 3 | 1 | 1 | 0 | 0 | 108 | 75.22 |
 | [`mlc.native_semantics._arity`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-arity-function-arity-text-mlc-native-semantics-ml-323774585) | `mlc/native_semantics.ml:72` | 11 | 12 | 8 | 9 | 2 | 442.61 | 57.68 |
-| [`mlc.native_semantics._declarations`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-declarations-function-declarations-body-prefix-inherited-file-packages-keys-mlc-native-semantics-ml-502785560) | `mlc/native_semantics.ml:161` | 69 | 52 | 35 | 102 | 7 | 3559.14 | 30.31 |
+| [`mlc.native_semantics._declarations`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-declarations-function-declarations-body-prefix-inherited-file-packages-keys-mlc-native-semantics-ml-502785560) | `mlc/native_semantics.ml:162` | 69 | 52 | 35 | 102 | 7 | 3559.14 | 30.31 |
 | [`mlc.native_semantics._identifier`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-identifier-function-identifier-name-qualified-mlc-native-semantics-ml-1693018541) | `mlc/native_semantics.ml:53` | 16 | 14 | 11 | 15 | 3 | 627.83 | 52.66 |
-| [`mlc.native_semantics._key_less`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-key-less-function-key-less-left-right-mlc-native-semantics-ml-2022460707) | `mlc/native_semantics.ml:308` | 13 | 12 | 6 | 10 | 3 | 485.8 | 56.08 |
+| [`mlc.native_semantics._key_less`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-key-less-function-key-less-left-right-mlc-native-semantics-ml-2022460707) | `mlc/native_semantics.ml:309` | 13 | 12 | 6 | 10 | 3 | 485.8 | 56.08 |
 | [`mlc.native_semantics._member_name`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-member-name-function-member-name-name-mlc-native-semantics-ml-1889230801) | `mlc/native_semantics.ml:86` | 6 | 6 | 3 | 2 | 1 | 375 | 64.6 |
-| [`mlc.native_semantics._overload_internal`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-overload-internal-function-overload-internal-name-mlc-native-semantics-ml-1796724985) | `mlc/native_semantics.ml:94` | 3 | 1 | 1 | 0 | 0 | 132.83 | 74.59 |
-| [`mlc.native_semantics._type_name`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-type-name-function-type-name-state-kind-local-id-mlc-native-semantics-ml-1468442) | `mlc/native_semantics.ml:412` | 9 | 9 | 8 | 9 | 2 | 448.01 | 59.54 |
-| [`mlc.native_semantics._uses`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-uses-function-uses-node-keys-mlc-native-semantics-ml-1318646986) | `mlc/native_semantics.ml:234` | 70 | 121 | 57 | 67 | 3 | 6899.9 | 25.2 |
+| [`mlc.native_semantics._overload_internal`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-overload-internal-function-overload-internal-name-mlc-native-semantics-ml-1796724985) | `mlc/native_semantics.ml:95` | 3 | 1 | 1 | 0 | 0 | 132.83 | 74.59 |
+| [`mlc.native_semantics._type_name`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-type-name-function-type-name-state-kind-local-id-mlc-native-semantics-ml-1468442) | `mlc/native_semantics.ml:413` | 9 | 9 | 8 | 9 | 2 | 448.01 | 59.54 |
+| [`mlc.native_semantics._uses`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-uses-function-uses-node-keys-mlc-native-semantics-ml-1318646986) | `mlc/native_semantics.ml:235` | 70 | 121 | 57 | 67 | 3 | 6899.9 | 25.2 |
 | [`mlc.native_semantics.active`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-active-function-active-state-type-slot-only-false-mlc-native-semantics-ml-1146202675) | `mlc/native_semantics.ml:38` | 11 | 9 | 9 | 11 | 3 | 766.53 | 55.88 |
-| [`mlc.native_semantics.binary_builtin`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-binary-builtin-function-binary-builtin-operation-mlc-native-semantics-ml-965539567) | `mlc/native_semantics.ml:100` | 7 | 9 | 5 | 4 | 1 | 191.16 | 64.92 |
-| [`mlc.native_semantics.describe_key`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-describe-key-function-describe-key-key-mlc-native-semantics-ml-853091485) | `mlc/native_semantics.ml:110` | 25 | 26 | 22 | 30 | 3 | 1832.93 | 43.7 |
-| [`mlc.native_semantics.emit_enum`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-emit-enum-function-emit-enum-state-qname-local-id-variant-mlc-native-semantics-ml-750233655) | `mlc/native_semantics.ml:501` | 14 | 11 | 2 | 1 | 1 | 841.14 | 54.25 |
+| [`mlc.native_semantics.binary_builtin`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-binary-builtin-function-binary-builtin-operation-mlc-native-semantics-ml-965539567) | `mlc/native_semantics.ml:101` | 7 | 9 | 5 | 4 | 1 | 191.16 | 64.92 |
+| [`mlc.native_semantics.describe_key`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-describe-key-function-describe-key-key-mlc-native-semantics-ml-853091485) | `mlc/native_semantics.ml:111` | 25 | 26 | 22 | 30 | 3 | 1832.93 | 43.7 |
+| [`mlc.native_semantics.emit_enum`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-emit-enum-function-emit-enum-state-qname-local-id-variant-mlc-native-semantics-ml-750233655) | `mlc/native_semantics.ml:502` | 14 | 11 | 2 | 1 | 1 | 841.14 | 54.25 |
 | [`mlc.native_semantics.encoded_key`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-encoded-key-function-encoded-key-key-mlc-native-semantics-ml-193156305) | `mlc/native_semantics.ml:19` | 9 | 6 | 2 | 1 | 1 | 227.55 | 62.41 |
 | [`mlc.native_semantics.function_name`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-function-name-function-function-name-key-mlc-native-semantics-ml-1893593553) | `mlc/native_semantics.ml:31` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
-| [`mlc.native_semantics.prepare`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-prepare-function-prepare-program-requested-keys-mlc-native-semantics-ml-101771876) | `mlc/native_semantics.ml:325` | 82 | 66 | 21 | 40 | 4 | 5440.01 | 29.27 |
-| [`mlc.native_semantics.request`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-request-function-request-state-key-mlc-native-semantics-ml-2085558634) | `mlc/native_semantics.ml:139` | 8 | 8 | 3 | 2 | 1 | 425 | 61.49 |
-| [`mlc.native_semantics.type_cmp`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-type-cmp-function-type-cmp-state-register-kind-local-id-qname-width-32-mlc-native-semantics-ml-1040599590) | `mlc/native_semantics.ml:448` | 24 | 19 | 6 | 6 | 2 | 1139.52 | 47.68 |
-| [`mlc.native_semantics.type_slot`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-type-slot-function-type-slot-state-kind-local-id-qname-mlc-native-semantics-ml-297579359) | `mlc/native_semantics.ml:427` | 13 | 14 | 8 | 7 | 1 | 955.39 | 53.76 |
-| [`mlc.native_semantics.type_store`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-type-store-function-type-store-state-base-offset-kind-local-id-qname-mlc-native-semantics-ml-2023068911) | `mlc/native_semantics.ml:480` | 15 | 13 | 3 | 2 | 1 | 811.68 | 53.57 |
+| [`mlc.native_semantics.prepare`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-prepare-function-prepare-program-requested-keys-mlc-native-semantics-ml-101771876) | `mlc/native_semantics.ml:326` | 82 | 66 | 21 | 40 | 4 | 5440.01 | 29.27 |
+| [`mlc.native_semantics.request`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-request-function-request-state-key-mlc-native-semantics-ml-2085558634) | `mlc/native_semantics.ml:140` | 8 | 8 | 3 | 2 | 1 | 425 | 61.49 |
+| [`mlc.native_semantics.type_cmp`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-type-cmp-function-type-cmp-state-register-kind-local-id-qname-width-32-mlc-native-semantics-ml-1040599590) | `mlc/native_semantics.ml:449` | 24 | 19 | 6 | 6 | 2 | 1139.52 | 47.68 |
+| [`mlc.native_semantics.type_slot`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-type-slot-function-type-slot-state-kind-local-id-qname-mlc-native-semantics-ml-297579359) | `mlc/native_semantics.ml:428` | 13 | 14 | 8 | 7 | 1 | 955.39 | 53.76 |
+| [`mlc.native_semantics.type_store`](File-mlc-native-semantics-ml-395883774.md#function-function-mlc-native-semantics-type-store-function-type-store-state-base-offset-kind-local-id-qname-mlc-native-semantics-ml-2023068911) | `mlc/native_semantics.ml:481` | 15 | 13 | 3 | 2 | 1 | 811.68 | 53.57 |
 | [`mlc.pack_loader_bytes.linux`](File-mlc-pack-loader-bytes-ml-1442657874.md#function-function-mlc-pack-loader-bytes-linux-function-linux-mlc-pack-loader-bytes-ml-16190598) | `mlc/pack_loader_bytes.ml:16` | 3 | 1 | 1 | 0 | 0 | 33 | 78.82 |
 | [`mlc.pack_loader_bytes.minux`](File-mlc-pack-loader-bytes-ml-1442657874.md#function-function-mlc-pack-loader-bytes-minux-function-minux-mlc-pack-loader-bytes-ml-664625172) | `mlc/pack_loader_bytes.ml:22` | 3 | 1 | 1 | 0 | 0 | 33 | 78.82 |
 | [`mlc.pack_loader_bytes.shared`](File-mlc-pack-loader-bytes-ml-1442657874.md#function-function-mlc-pack-loader-bytes-shared-function-shared-mlc-pack-loader-bytes-ml-820784798) | `mlc/pack_loader_bytes.ml:28` | 3 | 1 | 1 | 0 | 0 | 33 | 78.82 |
@@ -2774,7 +2774,7 @@ Found 1326 clone group(s). At most 200 groups are shown.
 - [`mlc/asm.ml:145`](File-mlc-asm-ml-1368648960.md)
 - [`mlc/codegen/codegen.ml:42`](File-mlc-codegen-codegen-ml-1154886880.md)
 - [`mlc/codegen/codegen_core.ml:1926`](File-mlc-codegen-codegen-core-ml-528695596.md)
-- [`mlc/codegen/codegen_expr.ml:1348`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1360`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 - [`mlc/codegen/codegen_scope.ml:284`](File-mlc-codegen-codegen-scope-ml-1124416197.md)
 - [`mlc/codegen/codegen_stmt.ml:6261`](File-mlc-codegen-codegen-stmt-ml-1158291323.md)
 
@@ -3160,12 +3160,12 @@ Found 1326 clone group(s). At most 200 groups are shown.
 
 - [`mlc/codegen/codegen_builtins_alloc.ml:1274`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:1297`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_expr.ml:11178`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:11694`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:11845`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:11892`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:11927`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:9767`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:11190`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:11706`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:11857`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:11904`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:11939`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:9779`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 - [`mlc/codegen/codegen_runtime.ml:44`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
@@ -3362,8 +3362,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 - [`mlc/codegen/codegen_builtins_alloc.ml:2261`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2337`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2414`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1910`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:2001`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1912`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:2003`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -3433,8 +3433,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 
 - [`mlc/codegen/codegen_builtins_alloc.ml:1861`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:1952`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1920`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:2011`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1922`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:2013`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -3481,8 +3481,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 - [`mlc/codegen/codegen_builtins_alloc.ml:2010`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2067`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2865`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1791`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:1847`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1793`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1849`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -3499,8 +3499,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 - [`mlc/codegen/codegen_builtins_alloc.ml:2011`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2068`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2866`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1792`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:1848`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1794`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1850`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -3517,8 +3517,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 - [`mlc/codegen/codegen_builtins_alloc.ml:2012`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2069`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2867`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1793`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:1849`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1795`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1851`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -3535,8 +3535,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 - [`mlc/codegen/codegen_builtins_alloc.ml:2013`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2070`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2868`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1794`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:1850`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1796`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1852`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -3553,8 +3553,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 - [`mlc/codegen/codegen_builtins_alloc.ml:2014`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2071`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2869`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1795`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:1851`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1797`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1853`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -3571,8 +3571,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 - [`mlc/codegen/codegen_builtins_alloc.ml:2015`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2072`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2870`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1796`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:1852`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1798`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1854`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -3669,8 +3669,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 
 - [`mlc/codegen/codegen_builtins_alloc.ml:2030`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2087`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1810`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:1866`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1812`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1868`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -3686,7 +3686,7 @@ Found 1326 clone group(s). At most 200 groups are shown.
 
 - [`mlc/codegen/codegen_builtins_alloc.ml:2031`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:2088`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_runtime.ml:1811`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:1813`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -4224,7 +4224,7 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . push_reg ( state . asm , "r15" )
 
 - [`mlc/codegen/codegen_builtins_alloc.ml:584`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_expr.ml:1200`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1212`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -4255,7 +4255,7 @@ Found 1326 clone group(s). At most 200 groups are shown.
 
 - [`mlc/codegen/codegen_builtins_alloc.ml:815`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
 - [`mlc/codegen/codegen_builtins_alloc.ml:826`](File-mlc-codegen-codegen-builtins-alloc-ml-1763349803.md)
-- [`mlc/codegen/codegen_expr.ml:1264`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1276`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -4694,8 +4694,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
 
 - [`mlc/codegen/codegen_core.ml:1691`](File-mlc-codegen-codegen-core-ml-528695596.md)
 - [`mlc/codegen/codegen_core.ml:1741`](File-mlc-codegen-codegen-core-ml-528695596.md)
-- [`mlc/codegen/codegen_runtime.ml:178`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
-- [`mlc/codegen/codegen_runtime.ml:203`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:180`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
+- [`mlc/codegen/codegen_runtime.ml:205`](File-mlc-codegen-codegen-runtime-ml-1845689217.md)
 
 </details>
 
@@ -4888,8 +4888,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if typeof ( p . value ) == "string" then return p . value end if
     end if
 
-- [`mlc/codegen/codegen_expr.ml:1286`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:1299`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1298`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1311`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -4903,8 +4903,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     end if
     end for
 
-- [`mlc/codegen/codegen_expr.ml:1287`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:1300`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1299`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1312`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -4918,8 +4918,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     end for
     return ""
 
-- [`mlc/codegen/codegen_expr.ml:1288`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:1301`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1300`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1313`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -4933,8 +4933,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     return ""
     end function
 
-- [`mlc/codegen/codegen_expr.ml:1289`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:1302`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1301`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:1314`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -4948,8 +4948,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if op == "mov" then
     dword_store = _ia_dword_memory ( dst )
 
-- [`mlc/codegen/codegen_expr.ml:2695`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:2856`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2707`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2868`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -4963,8 +4963,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     dword_store = _ia_dword_memory ( dst )
     dword_load = _ia_dword_memory ( src )
 
-- [`mlc/codegen/codegen_expr.ml:2696`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:2857`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2708`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2869`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -4978,8 +4978,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     dword_load = _ia_dword_memory ( src )
     end if
 
-- [`mlc/codegen/codegen_expr.ml:2697`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:2858`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2709`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2870`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -4993,8 +4993,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     end if
     if len ( dword_store ) == 2 or len ( dword_load ) == 2 then
 
-- [`mlc/codegen/codegen_expr.ml:2698`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:2859`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2710`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2871`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5008,8 +5008,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if len ( dword_store ) == 2 or len ( dword_load ) == 2 then
     parts = dword_load
 
-- [`mlc/codegen/codegen_expr.ml:2699`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:2860`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2711`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2872`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5023,8 +5023,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     parts = dword_load
     if len ( dword_store ) == 2 then parts = dword_store end if
 
-- [`mlc/codegen/codegen_expr.ml:2700`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:2861`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2712`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2873`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5038,8 +5038,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if len ( dword_store ) == 2 then parts = dword_store end if
     buf = _ia_sym ( expr , parts [ 0 ] )
 
-- [`mlc/codegen/codegen_expr.ml:2701`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:2862`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2713`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2874`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5053,8 +5053,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if op == "movzx" then loadparts = _ia_byte_store ( src ) end if
     if len ( loadparts ) == 2 then
 
-- [`mlc/codegen/codegen_expr.ml:2720`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:2877`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2732`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:2889`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5068,8 +5068,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state = core . free_expr_temps ( state , 8 )
     return state
 
-- [`mlc/codegen/codegen_expr.ml:2993`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:3017`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3005`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3029`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5083,8 +5083,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     return state
     end function
 
-- [`mlc/codegen/codegen_expr.ml:2994`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:3018`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3006`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3030`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5098,8 +5098,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if try ( layout . is_binary ) == true and _state_struct_id_get ( state , layout . qname , - 1 ) == record [ 0 ] then skip_binary = true break end if
     end for
 
-- [`mlc/codegen/codegen_expr.ml:3223`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 - [`mlc/codegen/codegen_expr.ml:3235`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3247`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5113,8 +5113,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     end for
     end if
 
-- [`mlc/codegen/codegen_expr.ml:3224`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 - [`mlc/codegen/codegen_expr.ml:3236`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3248`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5128,8 +5128,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     end if
     if skip_binary then continue end if
 
-- [`mlc/codegen/codegen_expr.ml:3225`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 - [`mlc/codegen/codegen_expr.ml:3237`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3249`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5143,8 +5143,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if canonical == "integer" then canonical = "int" end if
     if canonical == "boolean" then canonical = "bool" end if
 
-- [`mlc/codegen/codegen_expr.ml:3288`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5946`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3300`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5958`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5158,8 +5158,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if canonical == "boolean" then canonical = "bool" end if
     if canonical == "str" then canonical = "string" end if
 
-- [`mlc/codegen/codegen_expr.ml:3289`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5947`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3301`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5959`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5173,8 +5173,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if canonical == "str" then canonical = "string" end if
     end if
 
-- [`mlc/codegen/codegen_expr.ml:3290`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5948`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:3302`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5960`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5188,8 +5188,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . add_rax_imm8 ( state . asm , 8 )
     state . asm = a . movzx_r32_membase_disp ( state . asm , "eax" , "rax" , 0 )
 
-- [`mlc/codegen/codegen_expr.ml:4091`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:4108`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:4103`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:4120`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5203,8 +5203,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if op == "|" then
     state . asm = a . or_r64_r64 ( state . asm , "rax" , "r11" )
 
-- [`mlc/codegen/codegen_expr.ml:5119`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6987`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5131`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6999`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5218,9 +5218,9 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . subsd_xmm_xmm ( state . asm , "xmm3" , "xmm2" )
     state . asm = a . movapd_xmm_xmm ( state . asm , "xmm0" , "xmm3" )
 
-- [`mlc/codegen/codegen_expr.ml:5234`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6875`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:7239`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5246`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6887`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:7251`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5234,9 +5234,9 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . movapd_xmm_xmm ( state . asm , "xmm0" , "xmm3" )
     end if
 
-- [`mlc/codegen/codegen_expr.ml:5235`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6876`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:7240`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5247`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6888`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:7252`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5250,9 +5250,9 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . xor_r8_imm8 ( state . asm , "dl" , 1 )
     state . asm = a . and_r8_r8 ( state . asm , "al" , "dl" )
 
-- [`mlc/codegen/codegen_expr.ml:5244`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5442`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6319`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5256`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5454`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6331`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5266,8 +5266,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . and_r8_r8 ( state . asm , "al" , "dl" )
     else
 
-- [`mlc/codegen/codegen_expr.ml:5245`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6320`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5257`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6332`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5281,8 +5281,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     cc = "b"
     if op == "<=" then cc = "be" end if
 
-- [`mlc/codegen/codegen_expr.ml:5252`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5449`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5264`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5461`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5296,8 +5296,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if op == "<=" then cc = "be" end if
     if op == ">" then cc = "a" end if
 
-- [`mlc/codegen/codegen_expr.ml:5253`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5450`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5265`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5462`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5311,8 +5311,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if op == ">" then cc = "a" end if
     if op == ">=" then cc = "ae" end if
 
-- [`mlc/codegen/codegen_expr.ml:5254`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5451`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5266`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5463`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5326,8 +5326,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if op == ">=" then cc = "ae" end if
     state . asm = a . setcc_al ( state . asm , cc )
 
-- [`mlc/codegen/codegen_expr.ml:5255`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5452`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5267`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5464`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5341,8 +5341,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . setcc_al ( state . asm , cc )
     state . asm = a . setcc_r8 ( state . asm , "p" , "dl" )
 
-- [`mlc/codegen/codegen_expr.ml:5256`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5453`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5268`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5465`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5356,8 +5356,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . setcc_r8 ( state . asm , "p" , "dl" )
     state . asm = a . xor_r8_imm8 ( state . asm , "dl" , 1 )
 
-- [`mlc/codegen/codegen_expr.ml:5257`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5454`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5269`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5466`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5371,8 +5371,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . xor_r8_imm8 ( state . asm , "dl" , 1 )
     state . asm = a . and_r8_r8 ( state . asm , "al" , "dl" )
 
-- [`mlc/codegen/codegen_expr.ml:5258`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5455`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5270`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5467`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5386,8 +5386,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . and_r8_r8 ( state . asm , "al" , "dl" )
     end if
 
-- [`mlc/codegen/codegen_expr.ml:5259`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5456`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5271`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5468`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5401,8 +5401,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if t . ast_name ( earlier ) == t . ast_name ( leaf ) then present = true ; break end if
     end for
 
-- [`mlc/codegen/codegen_expr.ml:5312`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5405`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5324`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5417`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5416,8 +5416,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     end for
     if present == false then leaves = leaves + [ leaf ] end if
 
-- [`mlc/codegen/codegen_expr.ml:5313`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5406`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5325`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5418`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5431,8 +5431,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     if present == false then leaves = leaves + [ leaf ] end if
     end for
 
-- [`mlc/codegen/codegen_expr.ml:5314`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5407`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5326`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5419`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5446,8 +5446,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . mov_r32_membase_disp ( state . asm , "edx" , "rax" , 0 )
     state . asm = a . cmp_r32_imm ( state . asm , "edx" , c . OBJ_FLOAT )
 
-- [`mlc/codegen/codegen_expr.ml:5429`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5598`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5441`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5610`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5461,8 +5461,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . cmp_r32_imm ( state . asm , "edx" , c . OBJ_FLOAT )
     state . asm = a . jcc ( state . asm , "ne" , l_slow )
 
-- [`mlc/codegen/codegen_expr.ml:5430`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:5599`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5442`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:5611`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5476,9 +5476,9 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state = core . emit_to_double_xmm ( state , 1 , l_cmp_fail )
     state . asm = a . ucomisd_xmm_xmm ( state . asm , "xmm0" , "xmm1" )
 
-- [`mlc/codegen/codegen_expr.ml:6314`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6920`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:7281`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6326`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6932`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:7293`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5492,9 +5492,9 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . shl_rax_imm8 ( state . asm , 3 )
     state . asm = a . or_rax_imm8 ( state . asm , c . TAG_BOOL )
 
-- [`mlc/codegen/codegen_expr.ml:6372`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6385`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6476`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6384`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6397`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6488`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5508,8 +5508,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . or_rax_imm8 ( state . asm , c . TAG_BOOL )
     state . asm = a . jmp ( state . asm , l_done_eq )
 
-- [`mlc/codegen/codegen_expr.ml:6373`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6386`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6385`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6398`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5523,8 +5523,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . movzx_eax_al ( state . asm )
     state . asm = a . shl_rax_imm8 ( state . asm , 3 )
 
-- [`mlc/codegen/codegen_expr.ml:6396`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6420`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6408`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6432`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5538,8 +5538,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . shl_rax_imm8 ( state . asm , 3 )
     state . asm = a . or_rax_imm8 ( state . asm , c . TAG_BOOL )
 
-- [`mlc/codegen/codegen_expr.ml:6397`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6421`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6409`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6433`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5553,9 +5553,9 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . or_rax_imm8 ( state . asm , c . TAG_BOOL )
     state . asm = a . jmp ( state . asm , l_done_eq )
 
-- [`mlc/codegen/codegen_expr.ml:6398`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 - [`mlc/codegen/codegen_expr.ml:6410`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 - [`mlc/codegen/codegen_expr.ml:6422`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6434`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5586,8 +5586,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . mov_r32_membase_disp ( state . asm , "edx" , "rax" , 0 )
     state . asm = a . cmp_r32_imm ( state . asm , "edx" , c . OBJ_STRING )
 
-- [`mlc/codegen/codegen_expr.ml:6609`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6620`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6621`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6632`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5601,8 +5601,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . cmp_r32_imm ( state . asm , "edx" , c . OBJ_STRING )
     state . asm = a . jcc ( state . asm , "e" , l_nvoid )
 
-- [`mlc/codegen/codegen_expr.ml:6610`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6621`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6622`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6633`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 
@@ -5616,8 +5616,8 @@ Found 1326 clone group(s). At most 200 groups are shown.
     state . asm = a . jcc ( state . asm , "e" , l_nvoid )
     state . asm = a . jmp ( state . asm , l_isvoid )
 
-- [`mlc/codegen/codegen_expr.ml:6611`](File-mlc-codegen-codegen-expr-ml-59843844.md)
-- [`mlc/codegen/codegen_expr.ml:6622`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6623`](File-mlc-codegen-codegen-expr-ml-59843844.md)
+- [`mlc/codegen/codegen_expr.ml:6634`](File-mlc-codegen-codegen-expr-ml-59843844.md)
 
 </details>
 

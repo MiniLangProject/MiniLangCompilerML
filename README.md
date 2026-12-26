@@ -277,20 +277,14 @@ behavior. Generated [compiler API](docs/api/compiler/markdown/README.md) and
 [`std` API](docs/api/std/markdown/README.md) documentation are checked in.
 
 The documentation site hosts the searchable [compiler API](https://minilangproject.github.io/MiniLangCompilerML/api/compiler/html/) and [standard-library API](https://minilangproject.github.io/MiniLangCompilerML/api/std/html/).
-The references include the Classic and Modern frontend modules. With
-[MiniDoc 0.5.0](https://github.com/MiniLangProject/MiniDoc/releases/tag/v0.5.0)
-on your executable search path, regenerate both references from the repository
-root:
+The references include the Classic and Modern frontend modules. Build [MiniDoc from source](https://github.com/MiniLangProject/MiniDoc/tree/251481d841dd031c8861dd9953f59e9071d882db) and run both commands from the repository root.
 
 ```sh
-minidoc --config minidoc.toml
-minidoc --config minidoc-std.toml
+minidoc --config minidoc.toml --strict
+minidoc --config minidoc-std.toml --strict
 ```
 
-Both profiles generate HTML and Markdown, keep strict documentation validation
-enabled, and omit timestamps for reproducible output.
-The generator writes both references before reporting documentation warnings.
-See the diagnostics for the [compiler API](https://minilangproject.github.io/MiniLangCompilerML/api/compiler/html/diagnostics.html) and the [standard library](https://minilangproject.github.io/MiniLangCompilerML/api/std/html/diagnostics.html).
+Both profiles generate HTML and Markdown and omit timestamps for reproducible builds.
 
 ## Compile a project
 

@@ -846,6 +846,9 @@ function _native_signature(expr, callback)
 end function
 
 /// Validate that a native scalar fits the declared ABI and MiniLang representation.
+/// @param state Code-generation state with the converted scalar in RAX.
+/// @param ty Scalar ABI type declared by the native signature.
+/// @param invalid Label reached when the scalar is outside the supported range.
 function _emit_native_scalar_check(state, ty, invalid)
   if ty == "u32" then
     state.asm = a.mov_r32_r32(state.asm, "r11d", "eax")
@@ -868,6 +871,9 @@ function _emit_native_scalar_check(state, ty, invalid)
 end function
 
 /// Emit an indirect call while retaining the original managed argument roots.
+/// @param state Code-generation state for the call site.
+/// @param args AST arguments containing the address, signature and native arguments.
+/// @param pos Source offset used when reporting argument conversion failures.
 function _emit_native_call(state, args, pos)
   sig = void
   if len(args) >= 2 then sig = _native_signature(args[1], false) end if
@@ -995,6 +1001,9 @@ function _emit_native_call(state, args, pos)
   return _emit_auto_errprop(state)
 end function
 
+/// Resolve a callback expression to a qualified user-function name.
+/// @param state Code-generation state with the current namespace and import aliases.
+/// @param ex AST expression naming the callback function.
 function _native_callback_resolve_user_fn(state, ex)
   qn = _expr_to_qualname(state, ex)
   if qn == "" then return "" end if
@@ -1168,6 +1177,9 @@ function _emit_typed_native_callback(state, fn_qn, sig)
   return state
 end function
 
+/// Emit a Windows window-procedure bridge for a managed callback.
+/// @param state Code-generation state for the bridge.
+/// @param fn_qn Qualified name of the managed callback.
 function _emit_native_callback_wndproc(state, fn_qn)
   fn = _user_function_get(state, fn_qn)
   if typeof(fn) != "struct" then

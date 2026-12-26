@@ -785,7 +785,7 @@ function _ctor_assign(name, value)
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8256)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8263)
 
 <a id="function-function-mlc-minilang-parser-ctor-choice-function-ctor-choice-index-mlc-minilang-parser-ml-845099234"></a>
 ### _ctor_choice
@@ -799,7 +799,7 @@ function _ctor_choice(index)
 | `index` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8261)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8268)
 
 <a id="function-function-mlc-minilang-parser-ctor-default-function-ctor-default-ty-optional-mlc-minilang-parser-ml-694589155"></a>
 ### _ctor_default
@@ -814,7 +814,7 @@ function _ctor_default(ty, optional)
 | `optional` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8239)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8246)
 
 <a id="function-function-mlc-minilang-parser-ctor-dispatch-function-ctor-dispatch-qname-st-methods-arity-access-mlc-minilang-parser-ml-1764945944"></a>
 ### _ctor_dispatch
@@ -834,7 +834,7 @@ Class values and dynamic calls evaluate arguments once before type selection.
 | `access` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8267)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8274)
 
 <a id="function-function-mlc-minilang-parser-ctor-error-function-ctor-error-message-mlc-minilang-parser-ml-1389070165"></a>
 ### _ctor_error
@@ -848,7 +848,7 @@ function _ctor_error(message)
 | `message` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8250)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8257)
 
 <a id="function-function-mlc-minilang-parser-ctor-literal-type-function-ctor-literal-type-expr-context-mlc-minilang-parser-ml-1821521596"></a>
 ### _ctor_literal_type
@@ -863,7 +863,7 @@ function _ctor_literal_type(expr, context)
 | `context` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8034)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8037)
 
 <a id="function-function-mlc-minilang-parser-ctor-rank-function-ctor-rank-method-indices-mlc-minilang-parser-ml-1552945244"></a>
 ### _ctor_rank
@@ -880,7 +880,7 @@ Typed parameters beat dynamic ones. Prefer fewer defaults on a tie.
 | `indices` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8052)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8055)
 
 <a id="function-function-mlc-minilang-parser-decode-string-raw-function-decode-string-raw-raw-pos-mlc-minilang-parser-ml-1493201470"></a>
 ### _decode_string_raw
@@ -1878,7 +1878,7 @@ function _lang_make_class_factories()
 Generate one constructor body and fixed-arity entry points for class values.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8414)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8421)
 
 <a id="function-function-mlc-minilang-parser-lang-mangle-classes-function-lang-mangle-classes-mlc-minilang-parser-ml-25771846"></a>
 ### _lang_mangle_classes
@@ -2039,7 +2039,7 @@ Parse or represent lang remove interfaces in the MiniLang front end.
 | `body` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8530)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8537)
 
 <a id="function-function-mlc-minilang-parser-lang-resolve-class-type-function-lang-resolve-class-type-raw-current-mlc-minilang-parser-ml-1961496897"></a>
 ### _lang_resolve_class_type
@@ -2502,7 +2502,7 @@ function _modern_abi_type()
 Read an identifier or keyword spelling for a foreign-function ABI type.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9749)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9756)
 
 <a id="function-function-mlc-minilang-parser-modern-assignment-function-modern-assignment-start-require-semicolon-true-mlc-minilang-parser-ml-1780987808"></a>
 ### _modern_assignment
@@ -2519,7 +2519,7 @@ Parse assignments, calls and increments with an optional statement terminator.
 | `require_semicolon` | `dynamic` | <code>true</code> |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9048)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9055)
 
 <a id="function-function-mlc-minilang-parser-modern-binding-function-modern-binding-start-result-marker-require-semicolon-true-mlc-minilang-parser-ml-300635479"></a>
 ### _modern_binding
@@ -2538,7 +2538,7 @@ Build an assignment carrying its one-write or persistent type-contract marker.
 | `require_semicolon` | `dynamic` | <code>true</code> |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9015)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9022)
 
 <a id="function-function-mlc-minilang-parser-modern-body-function-modern-body-namespace-body-false-mlc-minilang-parser-ml-1214526966"></a>
 ### _modern_body
@@ -2554,7 +2554,7 @@ Collect brace-delimited statements, enforcing namespace restrictions and recover
 | `namespace_body` | `dynamic` | <code>false</code> |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8893)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8900)
 
 <a id="function-function-mlc-minilang-parser-modern-cfor-function-modern-cfor-start-mlc-minilang-parser-ml-909737994"></a>
 ### _modern_cfor
@@ -2570,7 +2570,7 @@ A three-clause loop is lowered directly to existing scoped If/While nodes. The f
 | `start` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9165)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9172)
 
 <a id="function-function-mlc-minilang-parser-modern-condition-function-modern-condition-mlc-minilang-parser-ml-566486430"></a>
 ### _modern_condition
@@ -2582,7 +2582,7 @@ function _modern_condition()
 Parse an expression enclosed by the required condition parentheses.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8870)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8877)
 
 <a id="global-global-mlc-minilang-parser-modern-constructor-syntax-seen-modern-constructor-syntax-seen-mlc-minilang-parser-ml-871604098"></a>
 ### _modern_constructor_syntax_seen
@@ -2606,7 +2606,7 @@ function _modern_contract()
 Parse a type contract or map dynamic to an unconstrained binding.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8719)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8726)
 
 <a id="function-function-mlc-minilang-parser-modern-enum-function-modern-enum-start-mlc-minilang-parser-ml-141295858"></a>
 ### _modern_enum
@@ -2622,7 +2622,7 @@ Preserve enum variant names and explicit value expressions in an EnumDef node.
 | `start` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9713)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9720)
 
 <a id="function-function-mlc-minilang-parser-modern-extern-function-modern-extern-start-mlc-minilang-parser-ml-1592257506"></a>
 ### _modern_extern
@@ -2638,7 +2638,7 @@ Parse foreign function signatures or native struct field layouts.
 | `start` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9757)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9764)
 
 <a id="global-global-mlc-minilang-parser-modern-for-id-modern-for-id-mlc-minilang-parser-ml-791953762"></a>
 ### _modern_for_id
@@ -2662,7 +2662,7 @@ function _modern_for_initializers()
 Read a loop initializer as shared-contract declarations or ordinary header statements.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9119)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9126)
 
 <a id="function-function-mlc-minilang-parser-modern-for-statements-function-modern-for-statements-terminator-mlc-minilang-parser-ml-1446634419"></a>
 ### _modern_for_statements
@@ -2678,7 +2678,7 @@ Header clauses share ordinary MiniLang assignments/calls; a comma sequences comp
 | `terminator` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9100)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9107)
 
 <a id="function-function-mlc-minilang-parser-modern-function-function-modern-function-start-modifiers-result-name-method-false-signature-false-constructor-false-mlc-minilang-parser-ml-2038666409"></a>
 ### _modern_function
@@ -2700,7 +2700,7 @@ Build function or method declarations with parameter contracts and modifier chec
 | `constructor` | `dynamic` | <code>false</code> |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8954)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8961)
 
 <a id="function-function-mlc-minilang-parser-modern-increment-function-modern-increment-start-target-op-symbol-mlc-minilang-parser-ml-1925761041"></a>
 ### _modern_increment
@@ -2718,7 +2718,7 @@ Lower variable-only increment and decrement statements to ordinary assignments.
 | `op_symbol` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9034)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9041)
 
 <a id="function-function-mlc-minilang-parser-modern-interface-function-modern-interface-start-mlc-minilang-parser-ml-2006378178"></a>
 ### _modern_interface
@@ -2734,7 +2734,7 @@ Parse inherited interfaces and type-first method signatures at declaration scope
 | `start` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9454)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9461)
 
 <a id="function-function-mlc-minilang-parser-modern-lambda-ahead-function-modern-lambda-ahead-mlc-minilang-parser-ml-1366284062"></a>
 ### _modern_lambda_ahead
@@ -2746,7 +2746,7 @@ function _modern_lambda_ahead()
 Distinguish typed lambda headers from ordinary parenthesized expressions.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8753)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8760)
 
 <a id="function-function-mlc-minilang-parser-modern-lazy-modifier-ahead-function-modern-lazy-modifier-ahead-mlc-minilang-parser-ml-1430030776"></a>
 ### _modern_lazy_modifier_ahead
@@ -2758,7 +2758,7 @@ function _modern_lazy_modifier_ahead()
 Check whether following modifiers establish a lazy iterator declaration.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8926)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8933)
 
 <a id="function-function-mlc-minilang-parser-modern-match-ahead-function-modern-match-ahead-mlc-minilang-parser-ml-1806936702"></a>
 ### _modern_match_ahead
@@ -2770,7 +2770,7 @@ function _modern_match_ahead()
 Distinguish a match statement from a call by its following brace-delimited body.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9387)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9394)
 
 <a id="global-global-mlc-minilang-parser-modern-mode-modern-mode-mlc-minilang-parser-ml-863382338"></a>
 ### _modern_mode
@@ -2794,7 +2794,7 @@ function _modern_modifiers()
 Collect unescaped declaration modifiers and reject duplicate spellings.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8939)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8946)
 
 <a id="function-function-mlc-minilang-parser-modern-operator-function-modern-operator-start-owner-result-modifiers-methods-mlc-minilang-parser-ml-1546793476"></a>
 ### _modern_operator
@@ -2814,7 +2814,7 @@ Validate typed operator signatures and create uniquely named static method nodes
 | `methods` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9666)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9673)
 
 <a id="function-function-mlc-minilang-parser-modern-option-parts-function-modern-option-parts-argument-filename-pos-mlc-minilang-parser-ml-2015819594"></a>
 ### _modern_option_parts
@@ -2832,7 +2832,7 @@ Split a type-first compile option into its name, declared type and default expre
 | `pos` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9900)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9907)
 
 <a id="function-function-mlc-minilang-parser-modern-parameters-function-modern-parameters-mlc-minilang-parser-ml-191178134"></a>
 ### _modern_parameters
@@ -2844,7 +2844,7 @@ function _modern_parameters()
 Collect type-first parameters and enforce default and variadic ordering.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8774)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8781)
 
 <a id="function-function-mlc-minilang-parser-modern-parse-asm-function-modern-parse-asm-mlc-minilang-parser-ml-1162466462"></a>
 ### _modern_parse_asm
@@ -2856,7 +2856,7 @@ function _modern_parse_asm()
 Collect Modern x64 assembly operands, result contracts and instruction records.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9824)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9831)
 
 <a id="function-function-mlc-minilang-parser-modern-parse-lambda-function-modern-parse-lambda-mlc-minilang-parser-ml-593359406"></a>
 ### _modern_parse_lambda
@@ -2868,7 +2868,7 @@ function _modern_parse_lambda()
 Build a shared Lambda node from a Modern expression-bodied declaration.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8819)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8826)
 
 <a id="function-function-mlc-minilang-parser-modern-parse-new-function-modern-parse-new-mlc-minilang-parser-ml-1764988748"></a>
 ### _modern_parse_new
@@ -2880,7 +2880,7 @@ function _modern_parse_new()
 Mark a qualified constructor call for later static constructor validation.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8841)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8848)
 
 <a id="global-global-mlc-minilang-parser-modern-pending-close-modern-pending-close-mlc-minilang-parser-ml-1479680190"></a>
 ### _modern_pending_close
@@ -2904,7 +2904,7 @@ function _modern_require_type_close()
 Require a closing angle bracket and report its source position when missing.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8704)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8711)
 
 <a id="function-function-mlc-minilang-parser-modern-semicolon-function-modern-semicolon-mlc-minilang-parser-ml-1541512414"></a>
 ### _modern_semicolon
@@ -2916,7 +2916,7 @@ function _modern_semicolon()
 Require the statement terminator used by the Modern grammar.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8864)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8871)
 
 <a id="global-global-mlc-minilang-parser-modern-split-index-modern-split-index-mlc-minilang-parser-ml-1244046666"></a>
 ### _modern_split_index
@@ -2940,7 +2940,7 @@ function _modern_statement()
 Dispatch Modern declarations and control flow into the shared statement AST.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9198)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9205)
 
 <a id="function-function-mlc-minilang-parser-modern-struct-function-modern-struct-start-mlc-minilang-parser-ml-1756732170"></a>
 ### _modern_struct
@@ -2956,7 +2956,7 @@ Collect struct or class members, inheritance, layout and visibility metadata.
 | `start` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9491)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9498)
 
 <a id="function-function-mlc-minilang-parser-modern-switch-function-modern-switch-start-mlc-minilang-parser-ml-606865418"></a>
 ### _modern_switch
@@ -2972,7 +2972,7 @@ Collect value or inclusive-range cases and a default block into a Switch node.
 | `start` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9403)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9410)
 
 <a id="function-function-mlc-minilang-parser-modern-sync-function-modern-sync-mlc-minilang-parser-ml-288040106"></a>
 ### _modern_sync
@@ -2984,7 +2984,7 @@ function _modern_sync()
 Skip an invalid statement to a semicolon or enclosing brace boundary.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8881)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8888)
 
 <a id="function-function-mlc-minilang-parser-modern-type-close-function-modern-type-close-mlc-minilang-parser-ml-1399011766"></a>
 ### _modern_type_close
@@ -2996,7 +2996,7 @@ function _modern_type_close()
 Consume a type-closing angle bracket, virtually splitting a nested >> token.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8688)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8695)
 
 <a id="function-function-mlc-minilang-parser-modern-type-end-function-modern-type-end-index-mlc-minilang-parser-ml-28286022"></a>
 ### _modern_type_end
@@ -3012,7 +3012,7 @@ Pure, non-mutating lookahead. No op_symbol table or speculative AST is needed. L
 | `index` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8730)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8737)
 
 <a id="function-function-mlc-minilang-parser-modern-type-token-function-modern-type-token-tok-mlc-minilang-parser-ml-459620868"></a>
 ### _modern_type_token
@@ -3028,7 +3028,7 @@ Recognize identifier and keyword tokens accepted as Modern type names.
 | `tok` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8710)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8717)
 
 <a id="function-function-mlc-minilang-parser-modern-word-function-modern-word-word-mlc-minilang-parser-ml-1853648918"></a>
 ### _modern_word
@@ -3044,7 +3044,7 @@ Modern surface grammar. These routines create the same AST nodes as the Classic 
 | `word` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8679)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8686)
 
 <a id="function-function-mlc-minilang-parser-named-factories-function-named-factories-qname-st-methods-mlc-minilang-parser-ml-415379877"></a>
 ### _named_factories
@@ -3062,7 +3062,7 @@ Construct the raw instance once, then invoke the selected body.
 | `methods` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8347)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8354)
 
 <a id="function-function-mlc-minilang-parser-new-function-node-function-new-function-node-name-params-body-is-static-is-inline-is-synchronized-param-types-param-optional-param-defaults-variadic-index-return-type-return-optional-is-async-is-iterator-pos-filename-mlc-minilang-parser-ml-1740795503"></a>
 ### _new_function_node
@@ -4038,7 +4038,7 @@ Bind delegation before ordinary super/member resolution. Constructors call anoth
 | `base` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8125)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8132)
 
 <a id="function-function-mlc-minilang-parser-record-error-function-record-error-err-mlc-minilang-parser-ml-104933803"></a>
 ### _record_error
@@ -4664,10 +4664,10 @@ Visibility level required to select the constructor body.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `method` | `dynamic` | — |  |
+| `method` | `dynamic` | — | Lowered constructor method with its encoded visibility. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8027)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8030)
 
 <a id="function-function-mlc-minilang-parser-constructor-signatures-function-constructor-signatures-st-mlc-minilang-parser-ml-18804333"></a>
 ### constructor_signatures
@@ -4680,10 +4680,10 @@ Preserve source signatures before codegen hoists methods and inserts this.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `st` | `dynamic` | — |  |
+| `st` | `dynamic` | — | Class declaration whose constructor signatures are copied. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8017)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8019)
 
 - [mlc.minilang_parser.Continue](Type-mlc-minilang-parser-continue-985699467.md) — struct
 <a id="function-function-mlc-minilang-parser-declares-binding-type-function-declares-binding-type-st-mlc-minilang-parser-ml-319379957"></a>
@@ -4775,7 +4775,7 @@ Report constructor syntax requiring validation before optimization.
 Returns whether Modern new syntax has been encountered by the parser.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9966)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9973)
 
 <a id="function-function-mlc-minilang-parser-has-typed-arrays-function-has-typed-arrays-mlc-minilang-parser-ml-524225278"></a>
 ### has_typed_arrays
@@ -4849,10 +4849,10 @@ Collect only constructors declared on this class, excluding inherited methods.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `st` | `dynamic` | — |  |
+| `st` | `dynamic` | — | Class declaration whose own constructors are collected. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8008)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8009)
 
 - [mlc.minilang_parser.NamespaceDecl](Type-mlc-minilang-parser-namespacedecl-283089097.md) — struct
 - [mlc.minilang_parser.NamespaceDef](Type-mlc-minilang-parser-namespacedef-1316150784.md) — struct
@@ -4951,7 +4951,7 @@ Returns a statement array or first ParseError, or a ParseKeepResult in recovery 
 | `max_errors` | `dynamic` | <code>50</code> | Diagnostic limit in recovery mode; invalid or non-positive values use 50. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9923)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L9930)
 
 <a id="function-function-mlc-minilang-parser-parse-program-function-parse-program-source-filename-mlc-minilang-parser-ml-1849808790"></a>
 ### parse_program
@@ -4968,7 +4968,7 @@ Returns parse program.
 | `filename` | `dynamic` | — | Value supplied for `filename`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8597)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8604)
 
 <a id="function-function-mlc-minilang-parser-parse-program-keepgoing-function-parse-program-keepgoing-source-filename-max-errors-mlc-minilang-parser-ml-2140012046"></a>
 ### parse_program_keepgoing
@@ -4986,7 +4986,7 @@ Returns parse program keepgoing.
 | `max_errors` | `dynamic` | — | Value supplied for `max_errors`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8633)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8640)
 
 <a id="function-function-mlc-minilang-parser-parse-program-tokens-function-parse-program-tokens-source-filename-toks-mlc-minilang-parser-ml-957410717"></a>
 ### parse_program_tokens
@@ -5004,7 +5004,7 @@ Parse caller-supplied tokens, used by the persistent lexer cache.
 | `toks` | `dynamic` | — | Token arena supplied by the lexer cache. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8606)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8613)
 
 - [mlc.minilang_parser.ParseError](Type-mlc-minilang-parser-parseerror-782081393.md) — struct
 - [mlc.minilang_parser.ParseKeepResult](Type-mlc-minilang-parser-parsekeepresult-1025636913.md) — struct
@@ -5025,7 +5025,7 @@ Parse or represent prepare language features in the MiniLang front end.
 | `import_aliases` | `dynamic` | <code>void</code> | Alias entries mapping import prefixes to their real targets. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8545)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8552)
 
 <a id="function-function-mlc-minilang-parser-preprocess-compile-directives-function-preprocess-compile-directives-code-filename-modern-false-mlc-minilang-parser-ml-110797123"></a>
 ### preprocess_compile_directives
@@ -5059,13 +5059,13 @@ Match arguments without evaluating them. A void target with no diagnostic reques
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `methods` | `dynamic` | — |  |
-| `call` | `dynamic` | — |  |
-| `access` | `dynamic` | — |  |
-| `context` | `dynamic` | <code>void</code> |  |
+| `methods` | `dynamic` | — | Candidate constructor signatures. |
+| `call` | `dynamic` | — | Constructor call AST with positional and named arguments. |
+| `access` | `dynamic` | — | Maximum visibility level available to the caller. |
+| `context` | `dynamic` | <code>void</code> | Optional class context used to resolve the types of member arguments. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8065)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L8072)
 
 - [mlc.minilang_parser.Return](Type-mlc-minilang-parser-return-1467374892.md) — struct
 - [mlc.minilang_parser.SafeMember](Type-mlc-minilang-parser-safemember-1978010909.md) — struct

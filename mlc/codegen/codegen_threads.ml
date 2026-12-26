@@ -241,11 +241,16 @@ function emit_sync_init(state)
 end function
 
 /// Whether executable callbacks require a private Windows TLS slot.
+/// @param state Code-generation state describing the target and output mode.
 function uses_win_host_tls(state)
   return state.target == "windows-x64" and state.native_threads_possible and not state.library_mode
 end function
 
 /// Find this runtime's context even while a DLL owns the GS slot.
+/// @param state Code-generation state for the Windows callback bridge.
+/// @param frame Stack offset for the interrupted context and previous GC state.
+/// @param failed Label reached when the host runtime has no thread context.
+/// @param running Label reached after the host context is ready to run managed code.
 function emit_win_host_callback_enter(state, frame, failed, running)
   state.used_helpers = _append_unique(state.used_helpers, "fn_gc_native_enter")
   state.used_helpers = _append_unique(state.used_helpers, "fn_gc_native_leave")
@@ -267,6 +272,9 @@ function emit_win_host_callback_enter(state, frame, failed, running)
 end function
 
 /// Restore the interrupted runtime and GC state after a Windows callback.
+/// @param state Code-generation state for the Windows callback bridge.
+/// @param frame Stack offset for the saved context, GC state and return value.
+/// @param restored Label reached once any previous native GC state is restored.
 function emit_win_host_callback_leave(state, frame, restored)
   state.asm = a.mov_membase_disp_r64(state.asm, "rsp", frame + 16, "rax")
   state.asm = a.mov_r32_membase_disp(state.asm, "eax", "rsp", frame + 8)

@@ -8005,6 +8005,7 @@ function _constructor_name(owner, visibility, index)
 end function
 
 /// Collect only constructors declared on this class, excluding inherited methods.
+/// @param st Class declaration whose own constructors are collected.
 function named_constructors(st)
   result = []
   for each method in st.methods
@@ -8014,6 +8015,7 @@ function named_constructors(st)
 end function
 
 /// Preserve source signatures before codegen hoists methods and inserts this.
+/// @param st Class declaration whose constructor signatures are copied.
 function constructor_signatures(st)
   result = []
   for each method in named_constructors(st)
@@ -8024,6 +8026,7 @@ function constructor_signatures(st)
 end function
 
 /// Visibility level required to select the constructor body.
+/// @param method Lowered constructor method with its encoded visibility.
 function constructor_access(method)
   if s.startsWith(method.name, "__ml_new$private$") then return 2 end if
   if s.startsWith(method.name, "__ml_new$protected$") then return 1 end if
@@ -8062,6 +8065,10 @@ end function
 
 /// Match arguments without evaluating them. A void target with no diagnostic
 /// requests the fixed-arity runtime dispatcher for dynamic arguments.
+/// @param methods Candidate constructor signatures.
+/// @param call Constructor call AST with positional and named arguments.
+/// @param access Maximum visibility level available to the caller.
+/// @param context Optional class context used to resolve the types of member arguments.
 function resolve_constructor(methods, call, access, context = void)
   count = 0
   best = -65536

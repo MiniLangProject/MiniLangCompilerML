@@ -141,6 +141,8 @@ function _emit_to_double_xmm(state, xmm, fail_label)
 end function
 
 /// Allow retagging only when the truncated integer fits in signed 61 bits.
+/// @param state Runtime code-generation state with the truncated integer in RAX.
+/// @param fallback Label reached when the integer cannot be retagged.
 function _emit_float_integer_range_guard(state, fallback)
   state.asm = a.mov_r64_r64(state.asm, "r11", "rax")
   state.asm = a.shl_r64_imm8(state.asm, "r11", 3)
