@@ -75,7 +75,7 @@ _cache_journal
 Optional function-cache write journal. It contains data, never builder pointers.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L956)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L891)
 
 <a id="function-function-mlc-data-cache-note-function-cache-note-record-mlc-data-ml-1136317791"></a>
 ### _cache_note
@@ -91,7 +91,7 @@ Record a section-map mutation only while incremental emission is active.
 | `record` | `dynamic` | — | Primitive label, alias or constant-pool mutation. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L975)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L910)
 
 <a id="function-function-mlc-data-data-upsert-label-function-data-upsert-label-db-name-offset-mlc-data-ml-1632477370"></a>
 ### _data_upsert_label
@@ -162,6 +162,7 @@ Returns find range label index.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L137)
 
+- [mlc.data._Float64Constant](Type-mlc-data-float64constant-1745240958.md) — struct
 <a id="function-function-mlc-data-float-to-f64le-function-float-to-f64le-value-mlc-data-ml-83527747"></a>
 ### _float_to_f64le
 
@@ -169,14 +170,14 @@ Returns find range label index.
 function _float_to_f64le(value)
 ```
 
-Build or query float to f64le in native data sections.
+Copy the IEEE-754 payload without arithmetic normalization.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `value` | `dynamic` | — |  |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L788)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L794)
 
 <a id="function-function-mlc-data-rdata-intern-raw-function-rdata-intern-raw-rb-name-raw-mlc-data-ml-860567281"></a>
 ### _rdata_intern_raw
@@ -299,7 +300,7 @@ function cache_begin()
 Begin recording label and constant-pool mutations for one function.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L959)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L894)
 
 <a id="function-function-mlc-data-cache-end-function-cache-end-mlc-data-ml-443545044"></a>
 ### cache_end
@@ -311,7 +312,7 @@ function cache_end()
 Stop recording before replay or serialization.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L965)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L900)
 
 <a id="function-function-mlc-data-data-add-abs64-patch-function-data-add-abs64-patch-db-offset-target-mlc-data-ml-1447675864"></a>
 ### data_add_abs64_patch
@@ -713,7 +714,7 @@ Build or query rdata add obj float in native data sections.
 | `value` | `dynamic` | — | Value to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L931)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L866)
 
 <a id="function-function-mlc-data-rdata-add-obj-string-function-rdata-add-obj-string-rb-name-text-mlc-data-ml-745948924"></a>
 ### rdata_add_obj_string
@@ -731,7 +732,7 @@ Build or query rdata add obj string in native data sections.
 | `text` | `dynamic` | — | Text to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L871)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L806)
 
 <a id="function-function-mlc-data-rdata-add-obj-string-unique-function-rdata-add-obj-string-unique-rb-name-text-mlc-data-ml-550307040"></a>
 ### rdata_add_obj_string_unique
@@ -749,7 +750,7 @@ Build or query rdata add obj string unique in native data sections.
 | `text` | `dynamic` | — | Text to process. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L901)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/data.ml#L836)
 
 <a id="function-function-mlc-data-rdata-add-str-function-rdata-add-str-rb-name-text-mlc-data-ml-46031888"></a>
 ### rdata_add_str

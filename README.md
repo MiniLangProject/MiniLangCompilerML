@@ -9,7 +9,7 @@ itself. The [Python reference compiler](https://github.com/MiniLangProject/MiniL
 provides the bootstrap implementation and a second code-generation path.
 
 See the [1.3.47 release notes](RELEASE_NOTES_1.3.47.md) for method overloading in
-Classic and Modern syntax.
+Classic and Modern syntax. The [documentation site](https://minilangproject.github.io/MiniLangCompilerML/) links the guides and API references.
 
 The built-in packer supports Linux x64 shared objects: `--emit library --target
 linux-x64 --pack` produces a drop-in `.so` that unpacks itself from `DT_INIT`
@@ -257,9 +257,9 @@ keep an existing compiler untouched while inspecting the new build.
 
 ## Language and compiler features
 
-- Classes with single inheritance, virtual dispatch, `override`, `super`,
-  constructors, visibility, abstract/final members and inherited interfaces.
-  See the [OOP guide](docs/OOP.md).
+- Classes with single inheritance, virtual dispatch, overloaded constructors
+  and methods, `override`, `super`, visibility, abstract/final members and
+  inherited interfaces. See the [OOP guide](docs/OOP.md).
 - `binary struct` and `binary class` for fixed-width native layouts with traced `bytes`, `string` and `array` references.
   See [binary layout](docs/LANGUAGE_REFERENCE.md#binary-layout).
 - Functions, closures, optional checked types, structs, enums, arrays, bytes,
@@ -276,8 +276,8 @@ The [language reference](docs/LANGUAGE_REFERENCE.md) covers syntax and runtime
 behavior. Generated [compiler API](docs/api/compiler/markdown/README.md) and
 [`std` API](docs/api/std/markdown/README.md) documentation are checked in.
 
-These references are generated with MiniDoc 0.5.0 for MiniLang 1.3.21,
-including the Classic and Modern frontend modules. With
+The documentation site hosts the searchable [compiler API](https://minilangproject.github.io/MiniLangCompilerML/api/compiler/html/) and [standard-library API](https://minilangproject.github.io/MiniLangCompilerML/api/std/html/).
+The references include the Classic and Modern frontend modules. With
 [MiniDoc 0.5.0](https://github.com/MiniLangProject/MiniDoc/releases/tag/v0.5.0)
 on your executable search path, regenerate both references from the repository
 root:
@@ -289,6 +289,8 @@ minidoc --config minidoc-std.toml
 
 Both profiles generate HTML and Markdown, keep strict documentation validation
 enabled, and omit timestamps for reproducible output.
+The generator writes both references before reporting documentation warnings.
+See the diagnostics for the [compiler API](https://minilangproject.github.io/MiniLangCompilerML/api/compiler/html/diagnostics.html) and the [standard library](https://minilangproject.github.io/MiniLangCompilerML/api/std/html/diagnostics.html).
 
 ## Compile a project
 

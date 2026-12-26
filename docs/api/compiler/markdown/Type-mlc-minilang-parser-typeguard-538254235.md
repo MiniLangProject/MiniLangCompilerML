@@ -47,10 +47,10 @@ Pos associated with `TypeGuard`.
 binding_write = 0
 ```
 
-1 for a fixed declaration, 2 for a checked write, 3 for a typed-array copy.
+1 for a fixed declaration, 2 for a checked write, 3 for a typed-array copy, 4 for a temporary empty reference slot inside a class factory.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L249)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L250)
 
 <a id="field-field-mlc-minilang-parser-typeguard-expr-expr-mlc-minilang-parser-ml-700326782"></a>
 ### expr

@@ -12,7 +12,7 @@ struct Call
 Represents call.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L283)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L284)
 
 ## Members
 
@@ -26,7 +26,7 @@ _filename
 Filename associated with `Call`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L295)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L296)
 
 <a id="field-field-mlc-minilang-parser-call-modern-new-modern-new-false-mlc-minilang-parser-ml-1243866887"></a>
 ### _modern_new
@@ -38,7 +38,7 @@ _modern_new = false
 Modern constructor spelling requires a statically resolved constructor.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L297)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L298)
 
 <a id="field-field-mlc-minilang-parser-call-pos-pos-mlc-minilang-parser-ml-76827401"></a>
 ### _pos
@@ -50,7 +50,7 @@ _pos
 Pos associated with `Call`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L293)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L294)
 
 <a id="field-field-mlc-minilang-parser-call-arg-names-arg-names-mlc-minilang-parser-ml-1844658071"></a>
 ### arg_names
@@ -62,7 +62,7 @@ arg_names
 Arg names associated with `Call`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L291)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L292)
 
 <a id="field-field-mlc-minilang-parser-call-args-args-mlc-minilang-parser-ml-1197103941"></a>
 ### args
@@ -74,7 +74,7 @@ args
 Args associated with `Call`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L289)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L290)
 
 <a id="field-field-mlc-minilang-parser-call-callee-callee-mlc-minilang-parser-ml-447062483"></a>
 ### callee
@@ -86,7 +86,7 @@ callee
 Callee associated with `Call`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L287)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L288)
 
 <a id="field-field-mlc-minilang-parser-call-node-kind-node-kind-mlc-minilang-parser-ml-1416269203"></a>
 ### node_kind
@@ -98,4 +98,4 @@ node_kind
 Node kind associated with `Call`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L285)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L286)

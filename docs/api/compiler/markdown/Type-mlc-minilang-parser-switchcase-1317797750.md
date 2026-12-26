@@ -12,7 +12,7 @@ struct SwitchCase
 Represents switch case.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L764)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L766)
 
 ## Members
 
@@ -26,7 +26,7 @@ _filename
 Filename associated with `SwitchCase`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L780)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L782)
 
 <a id="field-field-mlc-minilang-parser-switchcase-pos-pos-mlc-minilang-parser-ml-1066009937"></a>
 ### _pos
@@ -38,7 +38,7 @@ _pos
 Pos associated with `SwitchCase`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L778)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L780)
 
 <a id="field-field-mlc-minilang-parser-switchcase-body-body-mlc-minilang-parser-ml-580129087"></a>
 ### body
@@ -50,7 +50,7 @@ body
 Body associated with `SwitchCase`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L776)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L778)
 
 <a id="field-field-mlc-minilang-parser-switchcase-kind-kind-mlc-minilang-parser-ml-1208265083"></a>
 ### kind
@@ -62,7 +62,7 @@ kind
 Kind associated with `SwitchCase`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L768)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L770)
 
 <a id="field-field-mlc-minilang-parser-switchcase-node-kind-node-kind-mlc-minilang-parser-ml-1143883067"></a>
 ### node_kind
@@ -74,7 +74,7 @@ node_kind
 Node kind associated with `SwitchCase`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L766)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L768)
 
 <a id="field-field-mlc-minilang-parser-switchcase-range-end-range-end-mlc-minilang-parser-ml-941938411"></a>
 ### range_end
@@ -86,7 +86,7 @@ range_end
 Range end associated with `SwitchCase`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L774)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L776)
 
 <a id="field-field-mlc-minilang-parser-switchcase-range-start-range-start-mlc-minilang-parser-ml-1375097723"></a>
 ### range_start
@@ -98,7 +98,7 @@ range_start
 Range start associated with `SwitchCase`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L772)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L774)
 
 <a id="field-field-mlc-minilang-parser-switchcase-values-values-mlc-minilang-parser-ml-40136923"></a>
 ### values
@@ -110,4 +110,4 @@ values
 Values associated with `SwitchCase`.
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L770)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/minilang_parser.ml#L772)

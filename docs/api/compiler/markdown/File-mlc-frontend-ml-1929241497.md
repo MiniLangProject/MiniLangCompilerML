@@ -52,6 +52,23 @@ Process inline in the shared MiniLang front end.
 
 [View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L47)
 
+<a id="function-function-mlc-frontend-is-exponent-sign-function-is-exponent-sign-raw-pos-mlc-frontend-ml-1752901070"></a>
+### _is_exponent_sign
+
+```ml
+function _is_exponent_sign(raw, pos)
+```
+
+Distinguish a decimal exponent sign from subtraction after an identifier.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `raw` | `dynamic` | — |  |
+| `pos` | `dynamic` | — |  |
+
+
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L100)
+
 <a id="function-function-mlc-frontend-is-space-byte-inline-function-is-space-byte-ch-mlc-frontend-ml-418837300"></a>
 ### _is_space_byte
 
@@ -117,7 +134,7 @@ Report frontend availability; the self-host build links it statically.
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L293)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L307)
 
 <a id="function-function-mlc-frontend-normalize-code-for-tokenizer-function-normalize-code-for-tokenizer-src-mlc-frontend-ml-2075062608"></a>
 ### normalize_code_for_tokenizer
@@ -133,7 +150,7 @@ Normalize comments/newlines while preserving source offsets for diagnostics. Ope
 | `src` | `dynamic` | — | Value supplied for `src`. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L100)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L114)
 
 <a id="function-function-mlc-frontend-parse-program-function-parse-program-path-syntax-auto-mlc-frontend-ml-907481038"></a>
 ### parse_program
@@ -150,7 +167,7 @@ Load and parse one file with either grammar into the shared MiniLang AST.
 | `syntax` | `dynamic` | <code>&#34;auto&#34;</code> | Grammar override for this file only. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L241)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L255)
 
 <a id="function-function-mlc-frontend-parse-program-keepgoing-function-parse-program-keepgoing-path-max-errors-syntax-auto-mlc-frontend-ml-1206274590"></a>
 ### parse_program_keepgoing
@@ -168,7 +185,7 @@ Parse one file while collecting up to max_errors syntax diagnostics.
 | `syntax` | `dynamic` | <code>&#34;auto&#34;</code> | Grammar override for this file only. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L301)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L315)
 
 <a id="function-function-mlc-frontend-read-source-function-read-source-path-syntax-auto-mlc-frontend-ml-1129588270"></a>
 ### read_source
@@ -185,7 +202,7 @@ Read the source used by diagnostics without rewriting Modern offsets.
 | `syntax` | `dynamic` | <code>&#34;auto&#34;</code> | Grammar selection used to decide whether Classic normalization is needed. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L231)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L245)
 
 <a id="function-function-mlc-frontend-source-syntax-function-source-syntax-path-syntax-auto-mlc-frontend-ml-1153491964"></a>
 ### source_syntax
@@ -202,4 +219,4 @@ Select the grammar for one file. An override applies only to this call.
 | `syntax` | `dynamic` | <code>&#34;auto&#34;</code> | Explicit classic/modern grammar or auto; invalid values return empty. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L221)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/frontend.ml#L235)

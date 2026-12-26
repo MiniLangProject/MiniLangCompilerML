@@ -32,7 +32,7 @@ Return bounded AST uses, or void for unsupported syntax. Loops stay atomic.
 | `body` | `dynamic` | — | Ordered top-level statements of one function. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L119)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L123)
 
 <a id="function-function-mlc-codegen-codegen-opt-children-function-children-node-mlc-codegen-codegen-opt-ml-1600104443"></a>
 ### children
@@ -48,7 +48,7 @@ Enumerate supported semantic children. Unknown syntax disables optimization.
 | `node` | `dynamic` | — | AST node or arena handle to inspect. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L94)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L98)
 
 <a id="function-function-mlc-codegen-codegen-opt-intervals-function-intervals-body-mlc-codegen-codegen-opt-ml-1010342363"></a>
 ### intervals
@@ -64,7 +64,7 @@ Whole-top-level-statement lifetimes, conservative across loops and branches.
 | `body` | `dynamic` | — | Ordered function statements used to bound local lifetimes. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L145)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L149)
 
 <a id="function-function-mlc-codegen-codegen-opt-name-byte-function-name-byte-value-mlc-codegen-codegen-opt-ml-1142459016"></a>
 ### name_byte
@@ -99,7 +99,7 @@ Resolve a scalar field only for its original lexical binding, not inline shadows
 | `with_contract` | `dynamic` | <code>false</code> | Whether the slot must retain the field's declared contract. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L206)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L210)
 
 <a id="function-function-mlc-codegen-codegen-opt-scalar-uses-function-scalar-uses-records-declaration-index-fields-mlc-codegen-codegen-opt-ml-1870508664"></a>
 ### scalar_uses
@@ -118,7 +118,7 @@ Reject every use except known field reads/writes after the constructor.
 | `fields` | `dynamic` | — | Known field names in declaration order. |
 
 
-[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L181)
+[View source](https://github.com/MiniLangProject/MiniLangCompilerML/blob/main/mlc/codegen/codegen_opt.ml#L185)
 
 <a id="function-function-mlc-codegen-codegen-opt-unused-functions-function-unused-functions-state-mlc-codegen-codegen-opt-ml-320904552"></a>
 ### unused_functions
