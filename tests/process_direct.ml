@@ -11,9 +11,13 @@ extern function WriteFile(handle as ptr, data as bytes, count as u32, written as
 function writeStderr(data)
   return WriteFile(GetStdHandle(0xFFFFFFF4), data, len(data), bytes(4, 0), 0)
 end function
+#elif TARGET_OS == "minux"
+extern function stderrWrite(descriptor as int, data as bytes, count as u64) from "libc.so.1" symbol "write" returns i64
 #else
 extern function stderrWrite(descriptor as int, data as bytes, count as u64) from "libc.so.6" symbol "write" returns i64
+#endif
 
+#if TARGET_OS != "windows"
 function writeStderr(data)
   return stderrWrite(2, data, len(data)) == len(data)
 end function
@@ -25,7 +29,7 @@ function check(condition, message)
 end function
 
 function main(args)
-  if len(args) > 0 then
+  if len(args) > 0 and (args[0] == "linger" or args[0] == "child") then
     if args[0] == "linger" then time.sleep(15000); return 0 end if
     if args != ["child", "", "two words", "a\"b\\", "$&;", "ä🌍"] then return 101 end if
     if not fs.isFile("cwd-marker") then return 102 end if

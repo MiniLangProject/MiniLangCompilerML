@@ -9146,8 +9146,8 @@ function run_cli(args)
   end if
   packed_windows = _compile_target == "windows-x64" and packing_tool == ""
   library_builtin = (_compile_target == "windows-x64" or _compile_target == "linux-x64") and packing_tool == ""
-  if len(embedded) > 0 and ((pack_options.mode != "" and not packed_windows) or _object_emit_only or _has_flag(args, "--link-obj-dir") or (_compile_target != "windows-x64" and _compile_target != "linux-x64")) then
-    print "CompileOptionError: embedded resources require Windows x64 with built-in packing or an unpacked Windows/Linux x64 image"
+  if len(embedded) > 0 and ((pack_options.mode != "" and not packed_windows) or _object_emit_only or _has_flag(args, "--link-obj-dir") or (_compile_target == "minux-x64" and emit_mode == "library")) then
+    print "CompileOptionError: embedded resources require Windows x64 with built-in packing or an unpacked Windows/Linux x64 image or MinUX x64 executable"
     return 2
   end if
   if _debug_info_enabled and (emit_mode != "program" or pack_options.mode != "") then

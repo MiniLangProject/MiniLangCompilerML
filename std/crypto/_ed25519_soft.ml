@@ -23,8 +23,7 @@ limitations under the License.
 // only consumes public data (public key, message and signature), so a portable
 // implementation has no secret-dependent timing requirement. Signing and key
 // derivation handle secret scalars with the same plain double-and-add ladder
-// and therefore share that limitation; other targets use the native provider
-// instead.
+// on Windows and MinUX. Linux uses the native provider.
 
 //! Provides the internal portable Ed25519 verifier and signer.
 package std.crypto._ed25519_soft

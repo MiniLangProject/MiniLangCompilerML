@@ -6,7 +6,11 @@ import std.bytes as bin
 import std.string as strings
 import std._native_memory as memory
 
+#if TARGET_OS == "windows"
 const AF_INET6 = 23
+#else
+const AF_INET6 = 10
+#endif
 const AF_INET = 2
 
 // addrinfo.ai_next on x64 Windows (ADDRINFOW) and x64 glibc (struct addrinfo).
@@ -47,7 +51,15 @@ const POLL_READ_MASK = 0x0300
 const POLL_WRITE_MASK = 0x0010
 // POLLERR | POLLHUP | POLLNVAL, folded into the single "failed" result flag.
 const POLL_FAILED_MASK = 0x0007
-#elif TARGET_OS == "linux"
+#else
+#if TARGET_OS == "minux"
+/// @internal
+extern function _getAddrInfoC(host as cstr, service as ptr, hints as bytes, output as bytes) from "libc.so.1" symbol "getaddrinfo" returns i32
+/// @internal
+extern function _freeAddrInfoC(result as ptr) from "libc.so.1" symbol "freeaddrinfo" returns void
+/// @internal
+extern function _pollCall(fds as bytes, count as u64, timeout as i32) from "libc.so.1" symbol "poll" returns i32
+#else
 // These declarations must stay ABI-identical to the getaddrinfo and
 // freeaddrinfo declarations in std.net._ipv4.
 /// Resolve a host name through the Linux resolver for IPv6.
@@ -71,14 +83,13 @@ extern function _freeAddrInfoC(result as ptr) from "libc.so.6" symbol "freeaddri
 /// @param timeout Timeout in milliseconds, or -1 to block.
 /// @returns Ready socket count or a negative error.
 extern function _pollCall(fds as bytes, count as u64, timeout as i32) from "libc.so.6" symbol "poll" returns i32
+#endif
 const ADDRINFO_ADDRESS_OFFSET = 24
 // poll(2) event bits: POLLERR | POLLHUP | POLLNVAL fold into "failed".
 const POLL_EVENTS = 0x0001 | 0x0004
 const POLL_READ_MASK = 0x0001
 const POLL_WRITE_MASK = 0x0004
 const POLL_FAILED_MASK = 0x0008 | 0x0010 | 0x0020
-#else
-const ADDRINFO_ADDRESS_OFFSET = 24
 #endif
 
 /// Return the numeric value of one ASCII hex digit, or -1.
@@ -321,12 +332,19 @@ end function
 /// void when the resolver call fails or no address was returned.
 /// @internal
 function resolve(host, mode)
+  if stringIndexOf(host, decode(bytes([0])), 0) >= 0 then return end if
+#if TARGET_OS == "minux"
+  // MinUX getaddrinfo currently resolves IPv4 only. Normalize a numeric
+  // IPv6 literal locally without passing it to the DNS resolver.
+  literal = parse(host)
+  if typeof(literal) == "bytes" then return [format(literal)] end if
+#endif
   rc = -1
   hints = bytes(48, 0)
   output = bytes(8)
 #if TARGET_OS == "windows"
   rc = _getAddrInfoW(host, 0, hints, output)
-#elif TARGET_OS == "linux"
+#else
   rc = _getAddrInfoC(host, 0, hints, output)
 #endif
   if rc != 0 then return end if
@@ -356,7 +374,7 @@ function resolve(host, mode)
 
 #if TARGET_OS == "windows"
   _freeAddrInfoW(first)
-#elif TARGET_OS == "linux"
+#else
   _freeAddrInfoC(first)
 #endif
 
@@ -369,8 +387,7 @@ end function
 
 /// Wait until at least one listed socket is ready or the timeout expires.
 /// Returns one [socket, readable, writable, failed] row per input socket,
-/// or void on a platform error. This target without a poll(2) equivalent
-/// also reports void.
+/// or void on a platform error.
 /// @internal
 function poll(handles, timeout)
   count = len(handles)
@@ -392,7 +409,7 @@ function poll(handles, timeout)
     i = i + 1
   end while
   return result
-#elif TARGET_OS == "linux"
+#else
   data = bytes(8 * count)
   i = 0
   while i < count
@@ -409,7 +426,5 @@ function poll(handles, timeout)
     i = i + 1
   end while
   return result
-#else
-  return
 #endif
 end function

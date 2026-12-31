@@ -21,7 +21,22 @@ function floodChild()
   return 0
 end function
 
+#if TARGET_OS == "minux"
+extern function stderrWrite(fd as i32, data as bytes, count as u64) from "libc.so.1" symbol "write" returns i64
+#endif
+
 function main(args)
+#if TARGET_OS == "minux"
+  // Exercise both descriptors independently of the MinUX shell's redirect syntax.
+  if len(args) > 0 and args[0] == "--streams" then
+    print "OUT123"
+    if stderrWrite(2, bytes("ERR456"), 6) != 6 then return 42 end if
+    return 0
+  end if
+  streams = "\"" + process.executablePath() + "\" --streams"
+#else
+  streams = "echo OUT123 & echo ERR456 1>&2"
+#endif
   if len(args) > 0 and args[0] == "--flood" then
     return floodChild()
   end if
@@ -42,7 +57,7 @@ function main(args)
   if not check(typeof(failing) != "error" and failing.exitCode == 3, "capture exit code 3") then failed = true end if
 
   // captureOut: stdout captured, stderr stays out of the result.
-  separated = process.captureOut("echo OUT123 & echo ERR456 1>&2")
+  separated = process.captureOut(streams)
   if not check(typeof(separated) != "error", "captureOut runs") then
     failed = true
   else
@@ -52,7 +67,7 @@ function main(args)
   end if
 
   // capture merges stderr into the output stream.
-  merged = process.capture("echo OUT123 & echo ERR456 1>&2")
+  merged = process.capture(streams)
   if not check(typeof(merged) != "error" and str.contains(merged.output, "OUT123") and str.contains(merged.output, "ERR456"), "capture merges stderr") then failed = true end if
 
   // Large output (>= 1 MiB) must be drained without deadlocking: re-run this
@@ -79,6 +94,9 @@ function main(args)
   if not check(typeof(found) == "string" and len(found) > 0, "where finds cmd.exe") then failed = true end if
   if not check(typeof(process.where("definitely-not-an-executable-xyz")) == "void", "where misses unknown executable") then failed = true end if
 #else
+#if TARGET_OS == "minux"
+  if not check(typeof(process.where("/bin")) == "void", "where rejects a directory") then failed = true end if
+#endif
   found = process.where("sh")
   if not check(typeof(found) == "string" and len(found) > 0, "where finds sh") then failed = true end if
   if not check(typeof(process.where("definitely-not-an-executable-xyz")) == "void", "where misses unknown executable") then failed = true end if

@@ -389,6 +389,7 @@ validity dates. Applications handle revocation and intended usage separately.
 Use `--target minux-x64` to cross-compile native MinUX programs. The target
 uses MinUX ELF loading, libc, VM services and pthreads; it includes file, time,
 process, synchronization, networking/TLS/crypto, native GUI/media adapters,
-built-in packing and compiler self-rebuild. See [MinUX usage and verification](docs/MINUX.md)
+built-in packing and native compilation inside MinUX. The compiler itself
+needs high-compression packing on a build host to fit the 16 MiB image limit. See [MinUX usage and verification](docs/MINUX.md)
 for prerequisites, supported modules, repeatable guest tests and current limits.
 Available in release 1.3.9; older compiler packages must be rebuilt.

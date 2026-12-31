@@ -40,6 +40,17 @@ function main(args)
   total=read(24)
   gc_collect()
   last=read(26) longest=read(25)
+#if TARGET_OS == "minux"
+  // The monotonic clock advances in scheduler ticks. A short collection
+  // can begin and end in the same tick. Still require a measured interval.
+  attempts=0
+  while last==0 and attempts<1000
+    if read(24)!=total then return 42 end if
+    gc_collect()
+    last=read(26) longest=read(25)
+    attempts=attempts+1
+  end while
+#endif
   check(last>0 and read(24)==total+last and longest>=last,"full collection monotonic duration")
   total=read(24)
   gc_collect()

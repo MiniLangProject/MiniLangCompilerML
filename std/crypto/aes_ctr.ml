@@ -25,8 +25,7 @@ package std.crypto.aes_ctr
 // therefore produced from AES-ECB instead -- the n = ceil(len/16) counter
 // blocks counter, counter+1, ... are encrypted in one ECB call and XORed
 // into the data. Linux uses the very same construction through OpenSSL
-// EVP_aes_128/192/256_ecb with padding disabled. MinUX has no AES backend
-// and reports error(281, "CTR unsupported").
+// EVP_aes_128/192/256_ecb with padding disabled. MinUX uses Mbed TLS AES blocks.
 //
 // The counter block is a big-endian 128-bit integer that wraps modulo
 // 2^128. CTR provides confidentiality only; use std.crypto.aes_gcm or
@@ -56,7 +55,9 @@ extern function _ctrDestroyKey(handle as ptr) from "bcrypt.dll" symbol "BCryptDe
 extern function _ctrEncrypt(key as ptr, input as ptr, inputLength as u32, paddingInfo as ptr, iv as ptr, ivLength as u32, output as ptr, outputLength as u32, resultLength as bytes, flags as u32) from "bcrypt.dll" symbol "BCryptEncrypt" returns i32
 #else
 #if TARGET_OS == "minux"
-// MinUX has no AES backend; _encryptBlocks below always fails.
+/// Encrypt complete counter blocks through the MinUX Mbed TLS provider.
+/// @internal
+extern function _aesBlocks(key as bytes, keyLength as u64, input as bytes, length as u64, output as bytes) from "libminilang_minux.so" symbol "mlc_crypto_aes_blocks" returns bool
 #else
 /// Create an OpenSSL EVP cipher context.
 /// @internal
@@ -120,20 +121,6 @@ function _zero(buffer)
   end if
 end function
 
-/// Report whether the platform provides an AES-CTR backend.
-/// @internal
-function _supported()
-#if TARGET_OS == "windows"
-  return true
-#else
-#if TARGET_OS == "minux"
-  return false
-#else
-  return true
-#endif
-#endif
-end function
-
 #if TARGET_OS == "windows"
 /// Encrypt whole blocks through the CNG AES provider in ECB mode.
 /// CNG applies no padding because paddingInfo is NULL, so the output is
@@ -170,10 +157,10 @@ function _encryptBlocks(key, input, output)
 end function
 #else
 #if TARGET_OS == "minux"
-/// MinUX has no AES backend; every block encryption fails.
+/// Use the same portable counter layout with native MinUX block encryption.
 /// @internal
 function _encryptBlocks(key, input, output)
-  return false
+  return _aesBlocks(key, len(key), input, len(input), output)
 end function
 #else
 /// Encrypt whole blocks through OpenSSL AES-ECB with padding disabled.
@@ -286,7 +273,6 @@ end function
 /// @param counter 16-byte initial counter block.
 /// @param plaintext Data to encrypt; any length.
 function seal(key, counter, plaintext)
-  if not _supported() then return _aesCtrError("CTR unsupported") end if
   if not _validate(key, counter, plaintext) then return _aesCtrError("Invalid AES-CTR arguments") end if
   if len(plaintext) > 0x7FFFFFF0 then return _aesCtrError("AES-CTR input is too large") end if
   output = bytes(len(plaintext), 0)
@@ -303,7 +289,6 @@ end function
 /// @param counter 16-byte initial counter block.
 /// @param ciphertext Data to decrypt; any length.
 function open(key, counter, ciphertext)
-  if not _supported() then return _aesCtrError("CTR unsupported") end if
   if not _validate(key, counter, ciphertext) then return _aesCtrError("Invalid AES-CTR arguments") end if
   if len(ciphertext) > 0x7FFFFFF0 then return _aesCtrError("AES-CTR input is too large") end if
   output = bytes(len(ciphertext), 0)

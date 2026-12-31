@@ -1,12 +1,14 @@
 /* Copyright 2026 Nils Kopal. Apache-2.0. Mbed TLS crypto provider for MinUX. */
 #include <errno.h>
 #include <fcntl.h>
+#include <mbedtls/aes.h>
 #include <mbedtls/ecdh.h>
 #include <mbedtls/ecdsa.h>
 #include <mbedtls/gcm.h>
 #include <mbedtls/hkdf.h>
 #include <mbedtls/md.h>
 #include <mbedtls/pkcs5.h>
+#include <mbedtls/rsa.h>
 #include <stdint.h>
 #include <string.h>
 #include <unistd.h>
@@ -187,5 +189,108 @@ int mlc_crypto_p256_verify(const unsigned char *public_key,
   mbedtls_mpi_free(&r);
   mbedtls_ecp_point_free(&point);
   mbedtls_ecp_group_free(&group);
+  return result == 0;
+}
+
+/* The shared CTR implementation supplies complete counter blocks. */
+int mlc_crypto_aes_blocks(const unsigned char *key, size_t key_length,
+                          const unsigned char *input, size_t length,
+                          unsigned char *output) {
+  mbedtls_aes_context aes;
+  int result = -1;
+  mbedtls_aes_init(&aes);
+  if ((key_length == 16 || key_length == 24 || key_length == 32) &&
+      length % 16 == 0) {
+    result = mbedtls_aes_setkey_enc(&aes, key, (unsigned int)key_length * 8);
+    for (size_t i = 0; !result && i < length; i += 16)
+      result = mbedtls_aes_crypt_ecb(&aes, MBEDTLS_AES_ENCRYPT, input + i,
+                                     output + i);
+  }
+  mbedtls_aes_free(&aes);
+  if (result)
+    mlc_explicit_bzero(output, length);
+  return result == 0;
+}
+
+int mlc_crypto_p256_generate(unsigned char *private_key,
+                             unsigned char *public_key) {
+  mbedtls_ecp_keypair key;
+  unsigned char point[65];
+  size_t length = 0;
+  mbedtls_ecp_keypair_init(&key);
+  int result = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, &key, entropy, 0);
+  if (!result)
+    result = mbedtls_ecp_write_key(&key, private_key, 32);
+  if (!result)
+    result = mbedtls_ecp_point_write_binary(
+        &key.MBEDTLS_PRIVATE(grp), &key.MBEDTLS_PRIVATE(Q),
+        MBEDTLS_ECP_PF_UNCOMPRESSED, &length, point, sizeof(point));
+  mbedtls_ecp_keypair_free(&key);
+  if (result || length != sizeof(point) || point[0] != 4) {
+    mlc_explicit_bzero(private_key, 32);
+    mlc_explicit_bzero(public_key, 64);
+    return 0;
+  }
+  memcpy(public_key, point + 1, 64);
+  return 1;
+}
+
+/* MiniLang exchanges raw X||Y points and fixed-width r||s signatures. */
+int mlc_crypto_p256_sign(const unsigned char *private_key,
+                         const unsigned char *public_key,
+                         const unsigned char *hash, unsigned char *signature) {
+  mbedtls_ecp_keypair key;
+  mbedtls_mpi r, s;
+  mbedtls_ecp_keypair_init(&key);
+  mbedtls_mpi_init(&r);
+  mbedtls_mpi_init(&s);
+  int result = mbedtls_ecp_read_key(MBEDTLS_ECP_DP_SECP256R1, &key,
+                                    private_key, 32);
+  if (!result)
+    result = mbedtls_ecdsa_sign_det_ext(
+        &key.MBEDTLS_PRIVATE(grp), &r, &s, &key.MBEDTLS_PRIVATE(d), hash, 32,
+        MBEDTLS_MD_SHA256, entropy, 0);
+  if (!result)
+    result = mbedtls_mpi_write_binary(&r, signature, 32);
+  if (!result)
+    result = mbedtls_mpi_write_binary(&s, signature + 32, 32);
+  mbedtls_mpi_free(&s);
+  mbedtls_mpi_free(&r);
+  mbedtls_ecp_keypair_free(&key);
+  if (result || !mlc_crypto_p256_verify(public_key, hash, signature)) {
+    mlc_explicit_bzero(signature, 64);
+    return 0;
+  }
+  return 1;
+}
+
+/* A negative salt length selects PKCS#1 v1.5. PSS always uses the specified
+ * exact salt length and the same SHA-2 algorithm for MGF1 and the digest. */
+int mlc_crypto_rsa_verify(const unsigned char *n, size_t nlen,
+                          const unsigned char *e, size_t elen,
+                          const unsigned char *hash, const unsigned char *sig,
+                          int algorithm, int salt_length) {
+  const mbedtls_md_info_t *info = digest(algorithm);
+  if (!info || nlen < 64 || nlen > MBEDTLS_MPI_MAX_SIZE || !elen || elen > 8)
+    return 0;
+  mbedtls_rsa_context key;
+  mbedtls_rsa_init(&key);
+  int result = mbedtls_rsa_import_raw(&key, n, nlen, NULL, 0, NULL, 0, NULL, 0,
+                                      e, elen);
+  if (!result)
+    result = mbedtls_rsa_complete(&key);
+  if (!result)
+    result = mbedtls_rsa_check_pubkey(&key);
+  if (!result && mbedtls_rsa_get_len(&key) == nlen) {
+    mbedtls_md_type_t type = mbedtls_md_get_type(info);
+    unsigned int length = mbedtls_md_get_size(info);
+    if (salt_length < 0)
+      result = mbedtls_rsa_rsassa_pkcs1_v15_verify(&key, type, length, hash, sig);
+    else
+      result = mbedtls_rsa_rsassa_pss_verify_ext(&key, type, length, hash, type,
+                                                salt_length, sig);
+  } else
+    result = -1;
+  mbedtls_rsa_free(&key);
   return result == 0;
 }

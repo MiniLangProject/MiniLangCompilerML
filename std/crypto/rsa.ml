@@ -62,11 +62,7 @@ end function
 
 /// Report whether this target provides native RSA verification.
 function supported()
-#if TARGET_OS == "minux"
-  return false
-#else
   return true
-#endif
 end function
 
 /// Return the digest length for a supported hash name, or zero.
@@ -141,13 +137,9 @@ end function
 /// @param hashName `SHA256`, `SHA384` or `SHA512`.
 /// @param saltLength PSS salt length in bytes.
 function verifyPssDigest(modulus, exponent, digest, signature, hashName = "SHA256", saltLength = 32)
-#if TARGET_OS == "minux"
-  return false
-#else
   if typeof(saltLength) != "int" or saltLength < 0 then return false end if
   if not _validPair(modulus, exponent, digest, signature, hashName) then return false end if
   return backend.rsaVerifyPss(modulus, exponent, digest, signature, hashName, saltLength)
-#endif
 end function
 
 /// Verify a PSS signature over a message.

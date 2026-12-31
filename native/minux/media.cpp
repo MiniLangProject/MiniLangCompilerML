@@ -326,34 +326,42 @@ static void *worker(void *context) {
     }
     if (p->state == MLV_STATE_PLAYING) {
       if (p->audio) {
-        unsigned char samples[512];
-        size_t n = 0;
-        double cursor = p->cursor;
-        size_t chunk = p->sample_rate / 100;
-        if (chunk > sizeof(samples))
-          chunk = sizeof(samples);
-        while (n < chunk && cursor < p->sample_count) {
-          int value = (int)p->samples[(size_t)cursor] - 128;
-          samples[n++] =
-              p->muted ? 128 : (unsigned char)(128 + value * p->volume);
-          cursor += p->rate;
-        }
-        if (n) {
-          ssize_t written = write(p->device, samples, n);
-          if (written <= 0 || (size_t)written > n) {
-            failure(p, "MinUX audio device write failed", EIO);
-            release_device(p);
-          } else {
-            p->cursor += written * p->rate;
-            p->submitted += written;
-            p->position = p->cursor * 1000 / p->sample_rate;
-          }
+        // MinUX SB16 pads each write to an 8192-byte DMA period. Keep at
+        // most one period queued behind the current one. Short writes here
+        // would insert silence between every pair of sample blocks.
+        MinuxAudioInfo info = {};
+        if (ioctl(p->device, MINUX_IOCTL_AUDIO_GET_INFO, &info)) {
+          failure(p, "MinUX audio completion query failed", EIO);
+          release_device(p);
         } else {
-          MinuxAudioInfo info = {};
-          if (ioctl(p->device, MINUX_IOCTL_AUDIO_GET_INFO, &info))
-            failure(p, "MinUX audio completion query failed", EIO);
-          else if (info.bytesCompleted - p->completion_base >= p->submitted)
-            p->drained = 1;
+          uint64_t current = now_ms();
+          double limit = p->cursor * 1000 / p->sample_rate;
+          p->position += (current - p->start_time) * p->rate;
+          if (p->position > limit)
+            p->position = limit;
+          p->start_time = current;
+          if (p->cursor >= p->sample_count) {
+            if (info.bytesCompleted - p->completion_base >= p->submitted)
+              p->drained = 1;
+          } else if (!info.queuedBuffers) {
+            unsigned char samples[8192];
+            size_t n = 0;
+            double cursor = p->cursor;
+            while (n < sizeof(samples) && cursor < p->sample_count) {
+              int value = (int)p->samples[(size_t)cursor] - 128;
+              samples[n++] =
+                  p->muted ? 128 : (unsigned char)(128 + value * p->volume);
+              cursor += p->rate;
+            }
+            ssize_t written = write(p->device, samples, n);
+            if (written <= 0 || (size_t)written > n) {
+              failure(p, "MinUX audio device write failed", EIO);
+              release_device(p);
+            } else {
+              p->cursor += written * p->rate;
+              p->submitted += written;
+            }
+          }
         }
       } else {
         uint64_t current = now_ms();
@@ -476,6 +484,9 @@ MLV_EXPORT int mlv_pause(void *handle) {
   pthread_mutex_lock(&p->lock);
   int ok = p->state != MLV_STATE_FAILED;
   if (ok) {
+    // STOP discards the queued periods. Resume at the playback position.
+    if (p->audio)
+      p->cursor = p->position * p->sample_rate / 1000;
     release_device(p);
     p->state = MLV_STATE_PAUSED;
     event(p, MLV_EVENT_PAUSED);

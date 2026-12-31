@@ -60,18 +60,11 @@ end function
 
 /// Report whether this target provides native P-256 key generation and signing.
 function supportedSigning()
-#if TARGET_OS == "minux"
-  return false
-#else
   return true
-#endif
 end function
 
 /// Generate a P-256 key pair with the platform provider.
 function generateKeyPair()
-#if TARGET_OS == "minux"
-  return _error("ECDSA-P256 key generation is not available on this target")
-#else
   privateKey = bytes(32, 0)
   publicKey = bytes(64, 0)
   if not backend.ecdsaP256GenerateKey(privateKey, publicKey) then
@@ -80,7 +73,6 @@ function generateKeyPair()
     return _error("ECDSA-P256 key generation failed")
   end if
   return KeyPair(privateKey, publicKey)
-#endif
 end function
 
 /// Sign a precomputed 32-byte digest.
@@ -90,9 +82,6 @@ end function
 /// @param publicKey Matching 64-byte X||Y public point.
 /// @param digest 32-byte digest to sign.
 function signDigest(privateKey, publicKey, digest)
-#if TARGET_OS == "minux"
-  return _error("ECDSA-P256 signing is not available on this target")
-#else
   if not _nonZero(privateKey, 32) then return _error("ECDSA-P256 private key must be a nonzero 32-byte scalar") end if
   if not _nonZero(publicKey, 64) then return _error("ECDSA-P256 public key must be a 64-byte X||Y point") end if
   if typeof(digest) != "bytes" or len(digest) != 32 then return _error("ECDSA-P256 digest must be 32 bytes") end if
@@ -102,7 +91,6 @@ function signDigest(privateKey, publicKey, digest)
     return _error("ECDSA-P256 signing failed")
   end if
   return signature
-#endif
 end function
 
 /// Hash a message with SHA-256 and sign it.

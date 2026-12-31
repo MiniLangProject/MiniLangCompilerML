@@ -49,17 +49,13 @@ function checkFilesystemHelpers(directory)
   ok = check(handle.path != second.path, "temporary paths are unique")
   second.close()
   fs.delete(second.path)
-#if TARGET_OS != "minux"
   defaultTemp = temp.createFile()
   ok = check(fs.isFile(defaultTemp.path), "default temporary directory") and ok
   defaultTemp.close()
   fs.delete(defaultTemp.path)
-#endif
   info = fs.metadata(handle.path)
   ok = check(not info.isDirectory and info.size == len(sample) and fs.metadata(nested).isDirectory, "filesystem metadata") and ok
-#if TARGET_OS != "minux"
   ok = check(typeof(info.modifiedUnixMillis) == "int" and info.modifiedUnixMillis > 0, "metadata modification time") and ok
-#endif
   ok = check(typeof(try(file.createDirectories(path.join(handle.path, "bad")))) == "error", "create directories rejects a file component") and ok
   reader = buffered.openRead(handle.path, 2)
   ok = check(typeof(try(reader.readLine(2))) == "error", "line limit across buffers") and ok
@@ -110,13 +106,22 @@ function main(args)
   if not check(hex.encode(derived) == "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b", "PBKDF2-SHA-256 vector") then failed = true end if
   identifier = uuid.v4()
   if not check(typeof(identifier) == "string" and uuid.isValid(identifier), "UUID v4") then failed = true end if
+#if TARGET_OS == "minux"
+  listener = net.tcpListenAddress("0.0.0.0", 0, 4)
+#else
   listener = net.tcpListenAddress("127.0.0.1", 0, 4)
+#endif
   if typeof(listener) == "error" then print "[FAIL] network listener: " + listener.message; return 6 end if
   if not check(net.setReceiveTimeout(listener, 1000) == true, "network receive timeout") then failed = true end if
   if not check(net.setSendTimeout(listener, 1000) == true, "network send timeout") then failed = true end if
   if not check(typeof(try(net.setReceiveTimeout(listener, 2147483648))) == "error", "network oversized timeout rejection") then failed = true end if
+#if TARGET_OS == "minux"
+  if not check(typeof(try(net.setKeepAlive(listener, true))) == "error", "MinUX rejects keepalive") then failed = true end if
+  if not check(typeof(try(net.setNoDelay(listener, true))) == "error", "MinUX rejects no-delay") then failed = true end if
+#else
   if not check(net.setKeepAlive(listener, true) == true, "network keepalive") then failed = true end if
   if not check(net.setNoDelay(listener, true) == true, "network no-delay") then failed = true end if
+#endif
   if not check(net.close(listener), "network close") then failed = true end if
   provider = tls.provider("test", fakeTlsOpenClient, fakeTlsOpenServer, fakeTlsSend, fakeTlsReceive, fakeTlsShutdown, fakeTlsClose)
   stream = tls.connectClient(provider, 7, tls.clientOptions("localhost"))

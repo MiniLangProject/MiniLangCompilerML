@@ -56,6 +56,8 @@ end struct
 
 #if TARGET_OS == "windows"
 extern function _testGetFileAttributesW(value as wstr) from "kernel32.dll" symbol "GetFileAttributesW" returns u32
+#elif TARGET_OS == "minux"
+extern function _testLstat(value as cstr, info as bytes) from "libc.so.1" symbol "lstat" returns i32
 #else
 extern function _testLstat(value as cstr, info as bytes) from "libc.so.6" symbol "lstat" returns i32
 #endif
@@ -72,9 +74,15 @@ function _isDirectoryLink(value)
   if attributes == 0xFFFFFFFF then return false end if
   return (attributes & 0x10) != 0 and (attributes & 0x400) != 0
 #else
+#if TARGET_OS == "minux"
+  info = bytes(96, 0)
+  modeOffset = 8
+#else
   info = bytes(144, 0)
+  modeOffset = 24
+#endif
   if _testLstat(value, info) != 0 then return false end if
-  mode = _u32le(info, 24)
+  mode = _u32le(info, modeOffset)
   return (mode & 61440) == 40960 and fs.isDir(value)
 #endif
 end function

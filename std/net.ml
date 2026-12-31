@@ -439,6 +439,7 @@ extern function _getSocketName(s as i32, address as bytes, addressSize as bytes)
 extern function _socketFlags(s as i32, command as i32, value as i32) from "libc.so.6" symbol "fcntl" returns i32
 #endif
 #if TARGET_OS == "minux"
+extern function _socketFlags(s as i32, command as i32, value as i32) from "libc.so.1" symbol "fcntl" returns i32
 extern function _getSocketName(s as i32, address as bytes, addressSize as bytes) from "libc.so.1" symbol "getsockname" returns i32
 #endif
 
@@ -473,7 +474,7 @@ function formatIPv4(address)
 end function
 
 /// Return the first IPv4 address for a host as four bytes.
-/// Name resolution uses the Windows or Linux system resolver, and may block.
+/// Name resolution uses the system resolver, and may block.
 /// @param host Host name or dotted IPv4 address.
 function resolveIPv4(host)
   if typeof(host) != "string" or host == "" or octets.indexOf(bytes(host), bytes(1), 0) >= 0 then
@@ -485,6 +486,9 @@ function resolveIPv4(host)
   if not init() then return _netErr("resolveIPv4: net.init failed") end if
   result = lookup.resolve(host)
   if typeof(result) == "bytes" then return result end if
+#else
+  addresses = resolve(host)
+  if typeof(addresses) == "array" and len(addresses) > 0 then return parseIPv4(addresses[0]) end if
 #endif
   return _netErr("resolveIPv4: could not resolve IPv4 host " + host)
 end function
@@ -550,11 +554,8 @@ end function
 /// @param host Host name or literal address.
 function resolve(host)
   if typeof(host) != "string" or host == "" then return end if
-#if TARGET_OS != "minux"
   if not init() then return end if
   return lookup6.resolve(host, 0)
-#endif
-  return
 end function
 
 /// Resolve a host name or address literal to IPv6 texts only.
@@ -565,16 +566,13 @@ end function
 /// @param host Host name or literal address.
 function resolveIPv6(host)
   if typeof(host) != "string" or host == "" then return end if
-#if TARGET_OS != "minux"
   if not init() then return end if
   return lookup6.resolve(host, 1)
-#endif
-  return
 end function
 
 /// Wait until at least one listed socket is ready or the timeout expires.
 ///
-/// Uses WSAPoll on Windows and poll(2) on Linux; MinUX reports void.
+/// Uses WSAPoll on Windows and poll on Linux and MinUX.
 /// The result mirrors one entry per input socket as
 /// [socket, readable, writable, failed]: readable reports POLLIN,
 /// writable reports POLLOUT and failed folds POLLERR, POLLHUP and
@@ -856,7 +854,33 @@ function tcpConnect(host, port)
   return s
 end function
 
-#if TARGET_OS != "minux"
+#if TARGET_OS == "minux"
+/// MinUX connect uses SO_SNDTIMEO for its deadline. Restore the native
+/// default after connecting so the connect timeout does not affect writes.
+/// @internal
+function _connectCandidate(text, port, milliseconds)
+  address = _parseIPv4(text)
+  if typeof(address) == "void" then return _netErr("MinUX requires an IPv4 address") end if
+  handle = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
+  if handle == INVALID_SOCKET then return _netErr("cannot create TCP socket") end if
+  configured = try(setSendTimeout(handle, milliseconds))
+  if configured != true then
+    closesocket(handle)
+    return configured
+  end if
+  raw = _sockaddrIn(address, port)
+  if connect(handle, raw, len(raw)) != 0 then
+    code = lastError()
+    closesocket(handle)
+    return _netErr("TCP connect failed (" + code + ")")
+  end if
+  if setsockopt(handle, SOL_SOCKET, SO_SNDTIMEO, bytes(16, 0), 16) != 0 then
+    closesocket(handle)
+    return _netErr("cannot reset MinUX send timeout")
+  end if
+  return handle
+end function
+#else
 /// Connect one address using a nonblocking socket and an explicit deadline.
 /// @internal
 function _connectCandidate(text, port, milliseconds)
@@ -928,9 +952,6 @@ function tcpConnectHost(host, port, milliseconds)
   if typeof(host) != "string" or host == "" or stringIndexOf(host, decode(bytes([0])), 0) >= 0 or not _isValidPort(port) or typeof(milliseconds) != "int" or milliseconds < 1 or milliseconds > MAX_PORTABLE_SOCKET_TIMEOUT_MS then
     return _netErr("invalid TCP connection arguments")
   end if
-#if TARGET_OS == "minux"
-  return _netErr("timed TCP connection unavailable on this target")
-#else
   if not init() then return _netErr("net.init failed") end if
   addresses = [host]
   if typeof(_parseIPv4(host)) == "void" and typeof(lookup6.parse(host)) != "bytes" then addresses = resolve(host) end if
@@ -946,7 +967,6 @@ function tcpConnectHost(host, port, milliseconds)
   end for
   if typeof(last) == "error" then return last end if
   return _netErr("TCP connection timed out")
-#endif
 end function
 
 /// Creates a TCP listening socket on 0.0.0.0:port.
@@ -1294,7 +1314,7 @@ function setIPv4Ttl(sock, ttl)
 #endif
 end function
 
-/// Enable or disable nonblocking socket I/O on Windows or Linux.
+/// Enable or disable nonblocking socket I/O.
 /// @param sock Bound UDP socket handle.
 /// @param enabled True for nonblocking mode.
 function setNonBlocking(sock, enabled)
@@ -1305,16 +1325,12 @@ function setNonBlocking(sock, enabled)
   if _socketMode(sock, 0x8004667E, raw) != 0 then return _netErr("setNonBlocking: ioctlsocket failed (" + lastError() + ")") end if
   return true
 #else
-#if TARGET_OS == "linux"
   flags = _socketFlags(sock, 3, 0) // F_GETFL
   if flags < 0 then return _netErr("setNonBlocking: fcntl failed (" + lastError() + ")") end if
   flags = flags & ~0x800 // O_NONBLOCK
   if enabled then flags = flags | 0x800 end if
   if _socketFlags(sock, 4, flags) < 0 then return _netErr("setNonBlocking: fcntl failed (" + lastError() + ")") end if
   return true
-#else
-  return _netErr("setNonBlocking: unavailable on this target")
-#endif
 #endif
 end function
 

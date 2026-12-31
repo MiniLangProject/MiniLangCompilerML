@@ -436,17 +436,70 @@ function _terminate(pid) return kill(pid, 9) == 0 end function
 function _closePipe(descriptor) closeFd(descriptor) end function
 /// @internal
 function _closeProcess(pid) return end function
-#else
+#elif TARGET_OS == "minux"
 /// @internal
-function start(executable, args, directory) return error(CHILD_ERR, "direct subprocesses are unavailable on this target") end function
+extern function _spawn(argv as bytes, directory as cstr, mode as i32, pipes as bytes) from "libminilang_minux.so" symbol "mlc_spawn" returns i32
 /// @internal
-function _status(handle) return error(CHILD_ERR, "direct subprocesses are unavailable on this target") end function
+extern function _readPipe(fd as i32, output as bytes, count as u64, wait as i32) from "libminilang_minux.so" symbol "mlc_child_read" returns i32
 /// @internal
-function _readChunk(handle, maximumBytes) return error(CHILD_ERR, "direct subprocesses are unavailable on this target") end function
+extern function _childStatus(pid as i32) from "libminilang_minux.so" symbol "mlc_child_status" returns i32
 /// @internal
-function _terminate(handle) return false end function
+extern function strdup(text as cstr) from "libc.so.1" returns ptr
 /// @internal
-function _closePipe(handle) return end function
+extern function free(block as ptr) from "libc.so.1" returns void
 /// @internal
-function _closeProcess(handle) return end function
+extern function kill(pid as i32, signal as int) from "libc.so.1" returns i32
+/// @internal
+extern function closeFd(fd as i32) from "libc.so.1" symbol "close" returns i32
+
+/// @internal
+function _freeArgs(argv, count)
+  for index = 0 to count - 1
+    free(by.readU64LE(argv, index * 8))
+  end for
+end function
+
+/// @internal
+function start(executable, args, directory, mode = 0)
+  items = [executable] + args
+  argv = bytes((len(items) + 1) * 8, 0)
+  defer _freeArgs(argv, len(items))
+  for index = 0 to len(items) - 1
+    item = strdup(items[index])
+    if item == 0 then return error(CHILD_ERR, "cannot allocate process argument") end if
+    by.writeU64LE(argv, index * 8, item)
+  end for
+  if typeof(directory) == "void" then directory = "" end if
+  pipes = bytes(8, 0)
+  pid = _spawn(argv, directory, mode, pipes)
+  if pid <= 0 then return error(CHILD_ERR, "cannot start process") end if
+  stderr = -1
+  if mode == 0 then stderr = by.readU32LE(pipes, 4) end if
+  return ChildProcess(pid, by.readU32LE(pipes, 0), stderr, void, false)
+end function
+
+/// @internal
+function _status(pid)
+  result = _childStatus(pid)
+  if result == -2 then return end if
+  if result < 0 then return error(CHILD_ERR, "cannot query process status") end if
+  return result
+end function
+
+/// @internal
+function _readChunk(fd, count, wait = 0)
+  buffer = bytes(count, 0)
+  result = _readPipe(fd, buffer, count, wait)
+  if result == -2 then return end if
+  if result < 0 then return error(CHILD_ERR, "cannot read process pipe") end if
+  if result == count then return buffer end if
+  return slice(buffer, 0, result)
+end function
+
+/// @internal
+function _terminate(pid) return kill(pid, 9) == 0 end function
+/// @internal
+function _closePipe(fd) if fd >= 0 then closeFd(fd) end if end function
+/// @internal
+function _closeProcess(pid) return end function
 #endif

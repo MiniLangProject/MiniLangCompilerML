@@ -90,6 +90,6 @@ and a snapshot is limited to one million names and one million graph objects.
 Malformed and truncated snapshots return an error and release partially loaded
 blocks.
 
-On Windows and Linux, `seal()` uses OS read-only page protection. MinUX currently
-supports the logical seal but not physical page protection. `loadBytes` and
+On Windows, Linux and MinUX, `seal()` uses OS read-only page protection.
+MinUX allocates page-aligned mappings with `mmap` and seals them with `mprotect`. `loadBytes` and
 `loadBlob` use native reads on all three targets.

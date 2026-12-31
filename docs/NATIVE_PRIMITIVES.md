@@ -70,8 +70,8 @@ with a 32-byte key, 12-byte nonce and additional authenticated data.
 `keyPair()`, `publicKeyFromSeed(seed)` and `sign(privateKey, message)` over RFC
 8032 (32-byte seeds and public keys, 64-byte `R || S` signatures).
 
-Cryptographic operations are delegated to Windows CNG (`bcrypt.dll`) or Linux
-OpenSSL 3 (`libcrypto.so.3`) rather than application-level MiniLang loops, with
+Cryptographic operations are delegated to Windows CNG (`bcrypt.dll`), Linux
+OpenSSL 3 (`libcrypto.so.3`) or MinUX Mbed TLS rather than application-level MiniLang loops, with
 a few documented exceptions. AES-CTR is built as an AES-ECB keystream XORed in
 MiniLang, because CNG has no CTR chaining mode; the keystream blocks are
 encrypted by the platform cipher in one call, so only the XOR runs in MiniLang.
@@ -103,7 +103,7 @@ ECDSA signing requires both the private scalar and the matching public point
 because CNG imports a private key only as a complete `X || Y || d` blob, so
 `sign`/`signDigest` reject a zero, malformed, or wrong-length public key instead
 of signing with an incomplete key. Verification hashes the message with SHA-256
-in the public wrapper and delegates curve operations to CNG or OpenSSL. The
+in the public wrapper and delegates curve operations to the platform provider. The
 wrappers return `false` for malformed arguments, invalid points, backend
 failures, and signature mismatch, and a typed `error(...)` for arguments that
 violate the documented key, digest, or signature layout.
@@ -138,14 +138,13 @@ and output counts, then call CNG `BCryptDeriveKeyPBKDF2` or OpenSSL
 responsible for choosing a protocol-specific iteration count and wiping
 caller-owned secret buffers.
 
-MinUX uses its mbedTLS shim for hashes, HMAC, HKDF, PBKDF2, AES-GCM, X25519 and
-P-256 verification. SHA-512/HMAC-SHA-512 require the rebuilt
-`native/minux/crypto.c` shim. P-256 key generation and signing, RSA
-verification, AES-CTR and Ed25519 have no MinUX provider yet: the corresponding
-`supported()`/`supportedSigning()` predicates return `false` and the typed
-wrappers report an unsupported-target error instead of silently degrading. RSA
-signing, RSA key generation and ChaCha20-Poly1305 are portable MiniLang code and
-do work on MinUX.
+MinUX uses the Mbed TLS 3.6.5 adapter in `libminilang_minux.so` for SHA-2,
+HMAC, HKDF, PBKDF2, AES-GCM, AES block encryption for CTR, X25519, P-256
+key generation/signing/verification and RSA PKCS#1 v1.5/PSS verification.
+Install the rebuilt adapter with the matching standard library. MinUX uses
+the same portable Ed25519 implementation as Windows. Its signing and private
+key derivation are not constant-time. RSA key generation and signing and
+ChaCha20-Poly1305 use the existing portable implementations.
 
 Security boundaries:
 

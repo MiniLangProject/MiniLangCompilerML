@@ -1,8 +1,8 @@
-#if TARGET_OS != "linux"
-#error "linux_float_format.ml requires the linux-x64 target"
+#if TARGET_OS != "linux" and TARGET_OS != "minux"
+#error "linux_float_format.ml requires the linux-x64 or minux-x64 target"
 #endif
 
-// The Linux runtime must format doubles exactly like the Windows CRT's _gcvt:
+// The ELF runtime must format doubles exactly like the Windows CRT's _gcvt:
 // 15 significant digits, fixed notation while the decimal point stays inside
 // them, a trailing dot on integral values and a three-digit exponent.
 function main(args)
@@ -18,6 +18,13 @@ function main(args)
   if "" + 0.00001 != "1.e-005" then return 10 end if
   if "" + 2.5 != "2.5" then return 11 end if
   if "" + (-0.25) != "-0.25" then return 12 end if
+  if "" + 0.0 != "0." then return 13 end if
+  if "" + 1.0e-200 != "1.e-200" then return 14 end if
+  if "" + 1.0e200 != "1.e+200" then return 15 end if
+#if TARGET_OS == "minux"
+  print "[OK] MinUX float formatting matches Windows"
+#else
   print "[OK] Linux float formatting matches Windows"
+#endif
   return 0
 end function

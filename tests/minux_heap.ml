@@ -21,6 +21,12 @@ function main(args)
   payload[len(payload) - 1] = 231
   gc_collect()
   if payload[0] != 123 or payload[len(payload) - 1] != 231 then return 5 end if
+  total = gc_stat(24)
+  longest = gc_stat(25)
+  last = gc_stat(26)
+  // The MinUX clock is tick-based. Short collections can take zero ticks.
+  if typeof(total) != "int" or typeof(longest) != "int" or typeof(last) != "int" then return 6 end if
+  if last < 0 or longest < last or total < longest then return 7 end if
   print "heap-reserve-grow-decommit-recommit=ok"
   return 37
 end function

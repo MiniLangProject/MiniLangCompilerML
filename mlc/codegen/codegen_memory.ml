@@ -211,7 +211,21 @@ end function
 function emit_gc_pause_clock(state, prefix)
   failed = prefix + "_failed"
   done = prefix + "_done"
-  if state.is_elf_target then
+  if state.target == "minux-x64" then
+    // INT 80h frequency and tick count, with a wide conversion to nanoseconds.
+    state.asm = a.mov_rax_imm64(state.asm, 449)
+    state.asm = a.emit8(state.asm, 205)
+    state.asm = a.emit8(state.asm, 128)
+    state.asm = a.test_r64_r64(state.asm, "rax", "rax")
+    state.asm = a.jcc(state.asm, "e", failed)
+    state.asm = a.mov_r64_r64(state.asm, "r10", "rax")
+    state.asm = a.mov_rax_imm64(state.asm, 440)
+    state.asm = a.emit8(state.asm, 205)
+    state.asm = a.emit8(state.asm, 128)
+    state.asm = a.mov_rcx_imm32(state.asm, 1000000000)
+    state.asm = a.mul_r64(state.asm, "rcx")
+    state.asm = a.div_r64(state.asm, "r10")
+  else if state.is_elf_target then
     state.asm = a.mov_r32_imm32(state.asm, "edi", 1)
     state.asm = a.lea_r64_membase_disp(state.asm, "rsi", "rsp", 8)
     state.asm = a.mov_rax_imm64(state.asm, 228)
@@ -1677,7 +1691,7 @@ function emit_gc_collect_function(state)
   end if
   threaded_gc = state.native_threads_possible
   concurrent_gc = _heap_cfg_get_bool(state, "gc_concurrent", false)
-  measure_pause = _uses_gc_stats(state) and not concurrent_gc and (state.target == "linux-x64" or state.target == "windows-x64")
+  measure_pause = _uses_gc_stats(state) and not concurrent_gc
   if measure_pause and not state.is_elf_target then
     for each item in state.imports
       if item.key == "kernel32.dll" then
@@ -3168,7 +3182,7 @@ function emit_gc_stat_function(state)
   for index = 0 to len(labels) - 1
     enabled = true
     if index >= 16 and index <= 21 and not _heap_cfg_get_bool(state, "gc_concurrent", false) then enabled = false end if
-    if index >= 24 and (_heap_cfg_get_bool(state, "gc_concurrent", false) or (state.target != "linux-x64" and state.target != "windows-x64")) then enabled = false end if
+    if index >= 24 and _heap_cfg_get_bool(state, "gc_concurrent", false) then enabled = false end if
     if enabled then
     next_label = "gc_stat_next_" + lid + "_" + index
     state.asm = a.cmp_r64_imm(state.asm, "rcx", index)

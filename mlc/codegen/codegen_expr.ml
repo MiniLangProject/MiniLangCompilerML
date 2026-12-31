@@ -877,8 +877,8 @@ end function
 function _emit_native_call(state, args, pos)
   sig = void
   if len(args) >= 2 then sig = _native_signature(args[1], false) end if
-  if typeof(sig) != "array" or (state.target != "windows-x64" and state.target != "linux-x64") then
-    state.diagnostics = state.diagnostics + ["nativeCall requires a literal C signature on Windows or Linux x64"]
+  if typeof(sig) != "array" or (state.target != "windows-x64" and not state.is_elf_target) then
+    state.diagnostics = state.diagnostics + ["nativeCall requires a literal C signature on Windows, Linux or MinUX x64"]
     return state
   end if
   result = sig[0]
@@ -1049,7 +1049,7 @@ function _emit_typed_native_callback(state, fn_qn, sig)
   result = sig[0]
   params = sig[1]
   fn = _user_function_get(state, fn_qn)
-  if (state.target != "windows-x64" and state.target != "linux-x64") or len(params) != len(fn.params) or len(params) > 6 or fn.variadic_index >= 0 or _is_instance_method_qname(state, fn_qn) then
+  if (state.target != "windows-x64" and not state.is_elf_target) or len(params) != len(fn.params) or len(params) > 6 or fn.variadic_index >= 0 or _is_instance_method_qname(state, fn_qn) then
     state.diagnostics = state.diagnostics + ["nativeCallback requires a fixed-arity function matching the signature (maximum 6)"]
     return state
   end if
@@ -1446,6 +1446,11 @@ function _pool_collect_suffix(pool, prefix, suffix, matches)
     key = ""
     if typeof(it) == "array" and len(it) >= 1 then
       key = _coerce_name(it[0])
+    else if typeof(it) == "struct" then
+      // Extern signatures are records, unlike the [name, value] tables.
+      // Include them in both suffix lookup and outgoing call-frame sizing.
+      key = _coerce_name(try(it.qname))
+      if key == "" then key = _coerce_name(try(it.name)) end if
     end if
     if key == "" then continue end if
     if s.startsWith(key, prefix) and s.endsWith(key, suffix) then
@@ -8719,8 +8724,8 @@ function _emit_expr_call_early_builtins(state, callee, raw_name, call_args, narg
   end if
 
   if callee == "__ml_native_call0" or raw_name == "__ml_native_call0" then
-    if nargs != 1 or (state.target != "windows-x64" and state.target != "linux-x64") then
-      state.diagnostics = state.diagnostics + ["__ml_native_call0 requires one address on Windows or Linux x64"]
+    if nargs != 1 or (state.target != "windows-x64" and not state.is_elf_target) then
+      state.diagnostics = state.diagnostics + ["__ml_native_call0 requires one address on Windows, Linux or MinUX x64"]
       state.asm = a.mov_rax_imm64(state.asm, t.enc_void())
       return [state, true]
     end if

@@ -91,26 +91,31 @@ end function
 function ecdsaP256Verify(publicKey, digest, signature)
   return _verify(nativeBytesPtr(publicKey), nativeBytesPtr(digest), nativeBytesPtr(signature))
 end function
-/// Report that native P-256 key generation is not available on this target.
+/// @internal
+extern function _generate(privateKey as bytes, publicKey as bytes) from "libminilang_minux.so" symbol "mlc_crypto_p256_generate" returns bool
+/// @internal
+extern function _sign(privateKey as bytes, publicKey as bytes, digest as bytes, signature as bytes) from "libminilang_minux.so" symbol "mlc_crypto_p256_sign" returns bool
+/// @internal
+extern function _rsa(modulus as bytes, modulusLength as u64, exponent as bytes, exponentLength as u64, digest as bytes, signature as bytes, algorithm as i32, saltLength as i32) from "libminilang_minux.so" symbol "mlc_crypto_rsa_verify" returns bool
+
+/// Generate a raw P-256 private scalar and public point.
 /// @internal
 function ecdsaP256GenerateKey(privateKey, publicKey)
-  fillBytes(privateKey, 0, len(privateKey), 0)
-  fillBytes(publicKey, 0, len(publicKey), 0)
-  return false
+  return _generate(privateKey, publicKey)
 end function
-/// Report that native P-256 signing is not available on this target.
+/// Sign a SHA-256 digest and check the signature against the supplied public key.
 /// @internal
 function ecdsaP256Sign(privateKey, publicKey, digest, signature)
-  fillBytes(signature, 0, len(signature), 0)
-  return false
+  return _sign(privateKey, publicKey, digest, signature)
 end function
-/// Report that native RSA verification is not available on this target.
+/// Verify a PKCS#1 v1.5 signature with the selected digest.
 /// @internal
 function rsaVerifyPkcs1(modulus, exponent, digest, signature, hashName)
-  return false
+  return _rsa(modulus, len(modulus), exponent, len(exponent), digest, signature, _algorithm(hashName), -1)
 end function
-/// Report that native RSA-PSS verification is not available on this target.
+/// Verify an RSA-PSS signature with an explicit salt length.
 /// @internal
 function rsaVerifyPss(modulus, exponent, digest, signature, hashName, saltLength)
-  return false
+  if saltLength < 0 or saltLength > len(modulus) then return false end if
+  return _rsa(modulus, len(modulus), exponent, len(exponent), digest, signature, _algorithm(hashName), saltLength)
 end function

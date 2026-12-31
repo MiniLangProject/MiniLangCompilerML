@@ -274,8 +274,10 @@ function _metadata(path)
     if buffer[STAT_FILE_SIZE_OFFSET + 7] >= 16 then return _err("metadata: size exceeds the MiniLang integer range") end if
     size = _i64le(buffer, STAT_FILE_SIZE_OFFSET)
   end if
-  modified = void
-#if TARGET_OS == "linux"
+#if TARGET_OS == "minux"
+  // MinUX struct stat stores st_mtime as a whole-second time_t at byte 48.
+  modified = _i64le(buffer, 48) * 1000
+#else
   // st_mtim.tv_sec and tv_nsec in the Linux x86-64 glibc ABI.
   nanoseconds = _i64le(buffer, 96)
   modified = _i64le(buffer, 88) * 1000 + (nanoseconds - nanoseconds % 1000000) / 1000000

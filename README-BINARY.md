@@ -43,9 +43,20 @@ On Linux:
 ./hello
 ```
 
-To run the compiler on MinUX, build its native image and runtime from
-source. See the [MinUX build guide](docs/MINUX.md) for the kernel, drivers,
-runtime libraries and installation instructions.
+For a local MinUX build, install the matching three `.so` files from
+`runtimes/minux-x64/` in `/lib`. Preserve the `std/` source tree. From the
+extracted directory use the following commands.
+
+```sh
+./mlc --version
+./mlc examples/hello.ml hello --target minux-x64 -I . --pack
+./hello
+```
+
+See the [MinUX build guide](docs/MINUX.md) for kernel, runtime, CA bundle
+and packing requirements. Archives marked `-local` contain working tree
+changes beyond the release tag. Their own `BUILD_INFO.json` and adjacent
+checksum identify the build.
 
 The Linux tar archive preserves the executable bits. See the
 [release assets](https://github.com/MiniLangProject/MiniLangCompilerML/releases/tag/v1.3.49)
@@ -92,9 +103,8 @@ grammar are included as [ML2.md](docs/ML2.md) and
 ```
 
 On Windows use `mlc.exe` / `mlfmt.exe` and `--target windows-x64`. The bundled
-`mltest` accepts both source extensions for `list` and `generate`. The MinUX
-package includes the compiler and both examples; the formatter/test tools
-currently require Windows or Linux host filesystem metadata APIs.
+`mltest` accepts both source extensions for `list` and `generate`. MinUX builds can
+include both tools using the native MinUX file metadata ABI.
 
 ## Incremental builds
 
@@ -160,7 +170,9 @@ python scripts/package_binary.py --binary build/mlc_linux_x64 --platform linux-x
 
 Archives and checksum sidecars are written to `build/releases`. Python is used
 only for this packaging helper; the distributed compiler needs no Python.
-The compiler-source version tag must be available locally for the manifest.
+Release packaging requires the matching compiler-source version tag.
+For working-tree builds pass `--local` to write a separate archive under
+`build/local`. Its manifest records the base commit and local build status.
 
 For the larger MinUX compiler, build an unpacked `minux-x64` image first,
 using both compiler checkouts at the matching release tag:
@@ -182,7 +194,7 @@ python3 scripts/repack_minux_hc.py --input build/mlc_minux_unpacked \
   --output build/mlc_minux --python-compiler-root ../MiniLangCompilerPy
 ```
 
-This build step requires liblz4 **1.10.0** and uses HC level 12. Use
+This release step defaults to liblz4 **1.10.0** and uses HC level 12. Use
 `--lz4-library PATH` when the shared library is outside the host's normal lookup
 path. It reuses the existing image layout, checksum, decoder and size checks,
 verifies an exact unpacking roundtrip, and writes a `.packing.json` provenance

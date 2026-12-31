@@ -21,8 +21,7 @@ limitations under the License.
 // rejected. Windows therefore uses the portable RFC 8032 implementation, which
 // covers verification (public data only) plus key derivation and signing.
 // Linux uses OpenSSL 3's raw Ed25519 EVP keys for all three operations. MinUX
-// has no native Ed25519 support yet: verification reports `false` and the
-// key-generation and signing entry points report an error.
+// shares the portable Windows implementation and its timing limitations.
 
 //! Provides Ed25519 key generation, signing and verification.
 
@@ -30,11 +29,8 @@ package std.crypto.ed25519
 
 import std.crypto as crypto
 
-#if TARGET_OS == "windows"
+#if TARGET_OS == "windows" or TARGET_OS == "minux"
 import std.crypto._ed25519_soft as edbackend
-#else
-#if TARGET_OS == "minux"
-// No native provider on MinUX yet; see docs/NATIVE_PRIMITIVES.md.
 #else
 import std.crypto._openssl as edbackend
 
@@ -68,7 +64,6 @@ extern function _osslDigestSignInit(context as ptr, pctx as ptr, digest as ptr, 
 /// Sign a message in one shot.
 /// @internal
 extern function _osslDigestSign(context as ptr, signature as ptr, signatureLength as ptr, data as ptr, dataLength as u64) from "libcrypto.so.3" symbol "EVP_DigestSign" returns i32
-#endif
 #endif
 
 /// Error code returned for invalid Ed25519 arguments.
@@ -112,11 +107,7 @@ end function
 
 /// Report whether this target provides Ed25519 verification.
 function supported()
-#if TARGET_OS == "minux"
-  return false
-#else
   return true
-#endif
 end function
 
 /// Verify an Ed25519 signature over a raw message.
@@ -129,20 +120,13 @@ function verify(publicKey, message, signature)
   if typeof(publicKey) != "bytes" or len(publicKey) != 32 then return false end if
   if typeof(message) != "bytes" then return false end if
   if typeof(signature) != "bytes" or len(signature) != 64 then return false end if
-#if TARGET_OS == "minux"
-  return false
-#else
   return edbackend.ed25519Verify(publicKey, message, signature)
-#endif
 end function
 
 /// Generate a fresh Ed25519 key pair from the platform CSPRNG.
 /// The private key is the 32-byte seed, the public key the compressed point
 /// `[seed]B` of RFC 8032.
 function keyPair()
-#if TARGET_OS == "minux"
-  return _error("Ed25519 is not available on this target")
-#else
   seed = crypto.secureRandom(32)
   if typeof(seed) == "error" then return seed end if
   publicKey = publicKeyFromSeed(seed)
@@ -151,20 +135,16 @@ function keyPair()
     return publicKey
   end if
   return KeyPair(publicKey, seed)
-#endif
 end function
 
 /// Derive the Ed25519 public key for a 32-byte private seed.
 /// @param seed 32-byte RFC 8032 private seed.
 function publicKeyFromSeed(seed)
-#if TARGET_OS == "windows"
+#if TARGET_OS == "windows" or TARGET_OS == "minux"
   if typeof(seed) != "bytes" or len(seed) != 32 then return _error("Ed25519 private key must be a 32-byte seed") end if
   publicKey = edbackend.ed25519PublicKeyFromSeed(seed)
   if typeof(publicKey) != "bytes" then return _error("Ed25519 public-key derivation failed") end if
   return publicKey
-#else
-#if TARGET_OS == "minux"
-  return _error("Ed25519 is not available on this target")
 #else
   if typeof(seed) != "bytes" or len(seed) != 32 then return _error("Ed25519 private key must be a 32-byte seed") end if
   key = _osslNewRawPrivateKey(EVP_PKEY_ED25519, 0, nativeBytesPtr(seed), 32)
@@ -182,7 +162,6 @@ function publicKeyFromSeed(seed)
   end if
   return publicKey
 #endif
-#endif
 end function
 
 /// Sign a message with a 32-byte private seed (RFC 8032, section 5.1.6).
@@ -190,7 +169,7 @@ end function
 /// @param privateKey 32-byte Ed25519 private seed.
 /// @param message Message that is signed.
 function sign(privateKey, message)
-#if TARGET_OS == "windows"
+#if TARGET_OS == "windows" or TARGET_OS == "minux"
   if typeof(privateKey) != "bytes" or len(privateKey) != 32 then return _error("Ed25519 private key must be a 32-byte seed") end if
   if typeof(message) != "bytes" then return _error("Ed25519 message must be bytes") end if
   signature = edbackend.ed25519Sign(privateKey, message)
@@ -200,9 +179,6 @@ function sign(privateKey, message)
     return _error("Ed25519 signing failed")
   end if
   return signature
-#else
-#if TARGET_OS == "minux"
-  return _error("Ed25519 is not available on this target")
 #else
   if typeof(privateKey) != "bytes" or len(privateKey) != 32 then return _error("Ed25519 private key must be a 32-byte seed") end if
   if typeof(message) != "bytes" then return _error("Ed25519 message must be bytes") end if
@@ -227,6 +203,5 @@ function sign(privateKey, message)
     return _error("Ed25519 signing failed")
   end if
   return signature
-#endif
 #endif
 end function

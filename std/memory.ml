@@ -69,13 +69,27 @@ extern function _readFile(handle as ptr, output as ptr, count as u32, actual as 
 #elif TARGET_OS == "minux"
 /// Reserves native backing storage through the current platform allocator.
 /// @internal
+/// @param address Native region address, or zero when requesting an allocator-selected address.
 /// @param size Region or allocation size in bytes.
+/// @param protection Requested native page protection flags.
+/// @param flags Native mapping flags.
+/// @param file Native file descriptor, or -1 for the anonymous mapping used here.
+/// @param offset Byte offset at which the mapping or read begins.
 /// @returns Native allocation address or the platform failure sentinel.
-extern function _reserve(size as u64) from "libc.so.1" symbol "malloc" returns ptr
+extern function _reserve(address as ptr, size as u64, protection as i32, flags as i32, file as i32, offset as i64) from "libc.so.1" symbol "mmap" returns ptr
 /// Releases native backing storage through the current platform allocator.
 /// @internal
 /// @param address Native region address, or zero when requesting an allocator-selected address.
-extern function _release(address as ptr) from "libc.so.1" symbol "free" returns void
+/// @param size Region or allocation size in bytes.
+/// @returns Native release status; the platform wrapper interprets success.
+extern function _release(address as ptr, size as u64) from "libc.so.1" symbol "munmap" returns i32
+/// Changes the access protection of a native memory region.
+/// @internal
+/// @param address Native region address, or zero when requesting an allocator-selected address.
+/// @param size Region or allocation size in bytes.
+/// @param protection Requested native page protection flags.
+/// @returns Native protection status; the platform wrapper interprets success.
+extern function _protect(address as ptr, size as u64, protection as i32) from "libc.so.1" symbol "mprotect" returns i32
 /// Copies managed byte contents into a native destination region.
 /// @internal
 /// @param destination Native address receiving the copied bytes.
@@ -293,7 +307,7 @@ struct Space
   end function
 
   /// Reject further writes and protect completed OS memory mappings.
-  /// Returns: True when sealed, or an error; MinUX uses a logical seal without page protection.
+  /// Returns: True when sealed, or an error.
   function seal()
     return std.memory.seal(this)
   end function
@@ -401,31 +415,26 @@ end function
 function _allocate(size)
 #if TARGET_OS == "windows"
   return _reserve(0, size, 0x3000, 0x04)
-#elif TARGET_OS == "minux"
-  return _reserve(size)
 #else
   return _reserve(0, size, 3, 0x22, -1, 0)
 #endif
 end function
 
 /// Releases a native backing block using the target allocator.
-/// Returns: Whether release succeeded; the MinUX free wrapper reports true.
+/// Returns: Whether release succeeded.
 /// @internal
 /// @param address Native address returned by the allocation wrapper.
 /// @param size Size of the original allocation in bytes.
 function _free(address, size)
 #if TARGET_OS == "windows"
   return _release(address, 0, 0x8000)
-#elif TARGET_OS == "minux"
-  _release(address)
-  return true
 #else
   return _release(address, size) == 0
 #endif
 end function
 
 /// Applies read-only protection where the target allocator supports it.
-/// Returns: Whether protection succeeded; MinUX returns true for its logical seal.
+/// Returns: Whether protection succeeded.
 /// @internal
 /// @param address Start of an allocated native block.
 /// @param size Mapped block size in bytes.
@@ -433,9 +442,6 @@ function _readOnly(address, size)
 #if TARGET_OS == "windows"
   previous = bytes(4, 0)
   return _protect(address, size, 0x02, previous)
-#elif TARGET_OS == "minux"
-  // MinUX currently provides a logical seal; its libc snapshot allocator is malloc.
-  return true
 #else
   return _protect(address, size, 1) == 0
 #endif
@@ -848,7 +854,7 @@ function synchronized loadBytes(space, name, path)
 end function
 
 /// Prevents new assets and protects existing native blocks against writes where supported.
-/// Returns: True when sealed, or an invalid-space or protection error. MinUX uses a logical seal.
+/// Returns: True when sealed, or an invalid-space or protection error.
 /// @param space Open Space to seal; an already sealed space succeeds immediately.
 function synchronized seal(space)
   if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if

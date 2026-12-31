@@ -23,6 +23,8 @@ def main() -> int:
     parser.add_argument('--mltest', type=Path, help='verified test-tool executable for the selected platform')
     parser.add_argument('--third-party', action='append', default=[], type=Path)
     parser.add_argument('--runtime-dir', type=Path, help='verified MinUX runtime output, including its manifest and licenses')
+    parser.add_argument('--local', action='store_true',
+                        help='label a working-tree build and keep it separate from tagged release archives')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     compiler_name = 'MiniLangCompilerPy' if (root / 'mlc_win64.py').is_file() else 'MiniLangCompilerML'
@@ -40,10 +42,13 @@ def main() -> int:
             if stream.read(len(expected)) != expected:
                 raise ValueError(f'{tool_name} binary does not match the selected platform')
         tool_sources[tool_name] = tool_path
+    revision_ref = 'HEAD' if args.local else f'v{args.version}^{{commit}}'
     revision = subprocess.check_output(
-        ['git', '-C', str(root), 'rev-parse', f'v{args.version}^{{commit}}'], text=True).strip()
+        ['git', '-C', str(root), 'rev-parse', revision_ref], text=True).strip()
     name = f'{compiler_name}-{args.version}-{args.platform}'
-    output = root / 'build' / 'releases'
+    if args.local:
+        name += '-local'
+    output = root / 'build' / ('local' if args.local else 'releases')
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='package-', dir=output) as temporary:
         package = Path(temporary) / name
@@ -161,6 +166,15 @@ def main() -> int:
                         'path': str(bridge.relative_to(package)).replace('\\', '/'),
                         'sha256': hashlib.sha256(bridge.read_bytes()).hexdigest(),
                     }}
+        if args.local:
+            manifest['localBuild'] = True
+            manifest['sourceBaseRevision'] = manifest.pop('compilerSourceRevision')
+            packing = Path(str(binary) + '.packing.json')
+            if args.platform == 'minux-x64' and packing.is_file():
+                record = json.loads(packing.read_text(encoding='utf-8'))
+                if record['packedSha256'] != manifest['executableSha256']:
+                    raise ValueError('MinUX compiler does not match the packing sidecar')
+                manifest['packing'] = record
         if bundled_tools:
             manifest['tools'] = bundled_tools
         if minux_runtime is not None:

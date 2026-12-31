@@ -2,8 +2,19 @@ extern function seven(a as i64, b as i64, c as i64, d as i64, e as i64, f as i64
 extern function mixed(a as i64, b as double, c as i64, d as double, e as i64, f as double, g as i64, h as double) from "libmlc_abi.so" symbol "mlc_mixed" returns double
 extern function ten(a as double, b as double, c as double, d as double, e as double, f as double, g as double, h as double, i as double, j as double) from "libmlc_abi.so" symbol "mlc_ten_floats" returns double
 extern function nativeOut(value as double, out result as double) from "libmlc_abi.so" symbol "mlc_out" returns double
+extern function invokeAddress() from "libmlc_abi.so" symbol "mlc_invoke_address" returns ptr
+extern function sevenAddress() from "libmlc_abi.so" symbol "mlc_seven_address" returns ptr
+
+function callback(a, b, c, d, e, f)
+  gc_collect()
+  if a != -11 or b != 4000000000 or c != 33 or d != 44 or e != 55 or f != 66 then return 0 end if
+  return -7000000000
+end function
 
 function calls(value)
+  if nativeCall(sevenAddress(), "i64(i64,i64,i64,i64,i64,i64,i64)", 1, 2, 3, 4, 5, 6, 7) != 140 then return false end if
+  handler = nativeCallback(callback, "i64(i64,u32,i64,i64,i64,i64)")
+  if nativeCall(invokeAddress(), "i64(ptr)", handler) != -7000000000 then return false end if
   for i = 0 to 31
     if seven(1, 2, 3, 4, 5, 6, 7) != 140 then return false end if
     if seven(-1, -2, -3, -4, -5, -6, -7) != -140 then return false end if

@@ -202,11 +202,8 @@ end function
 //
 // Commands are always executed through the platform shell: on Windows the
 // C runtime runs them via `cmd.exe /C`, on Linux/MinUX via `/bin/sh -c`.
-// The spawn path deliberately uses the simple portable popen/pclose family
-// instead of CreateProcess/fork+exec: it covers the common use cases
-// (run a shell command, capture its output, inspect the exit code) with a
-// small, well-understood surface. stdin of the child is inherited (popen
-// read mode), so interactive children still work.
+// Shell capture inherits stdin. MinUX uses the child bridge because its
+// libc has no popen/pclose. Direct spawn above always bypasses the shell.
 // ---------------------------------------------------------------------------
 
 /// Result of a spawned shell command with captured output.
@@ -230,21 +227,13 @@ extern function _freadData(buffer as bytes, size as u64, count as u64, stream as
 /// Returns system.
 /// @internal
 extern function _system(command as cstr) from "ucrtbase.dll" symbol "system" returns i32
-#else
-/// Returns popen.
-/// @internal
-#if TARGET_OS == "minux"
-extern function _popen(command as cstr, mode as cstr) from "libc.so.1" symbol "popen" returns ptr
-/// Returns pclose.
-/// @internal
-extern function _pclose(stream as ptr) from "libc.so.1" symbol "pclose" returns i32
-/// Returns fread.
-/// @internal
-extern function _freadData(buffer as bytes, size as u64, count as u64, stream as ptr) from "libc.so.1" symbol "fread" returns u64
-/// Returns system.
+#elif TARGET_OS == "minux"
 /// @internal
 extern function _system(command as cstr) from "libc.so.1" symbol "system" returns i32
+/// @internal
+extern function _isExecutable(path as cstr) from "libminilang_minux.so" symbol "mlc_is_executable" returns i32
 #else
+/// @internal
 extern function _popen(command as cstr, mode as cstr) from "libc.so.6" symbol "popen" returns ptr
 /// Returns pclose.
 /// @internal
@@ -256,8 +245,8 @@ extern function _freadData(buffer as bytes, size as u64, count as u64, stream as
 /// @internal
 extern function _system(command as cstr) from "libc.so.6" symbol "system" returns i32
 #endif
-#endif
 
+#if TARGET_OS != "minux"
 /// Read a popen stream to EOF, draining it while the child writes so large
 /// outputs cannot deadlock on a full pipe buffer.
 /// @internal
@@ -278,11 +267,13 @@ function _drain(stream)
   end while
 end function
 
+#endif
+
 /// Normalize a platform wait status to a plain exit code.
 /// @internal
 function _exitCode(status)
-#if TARGET_OS == "windows"
-  // The Windows CRT already reports the child exit code directly.
+#if TARGET_OS == "windows" or TARGET_OS == "minux"
+  // The Windows CRT and MinUX libc report the exit code directly.
   return status
 #else
   // POSIX wait status: exit code lives in the high byte.
@@ -290,12 +281,34 @@ function _exitCode(status)
 #endif
 end function
 
-/// Run a shell command through popen, drain its stdout pipe, and build the
-/// CaptureResult.  mergeStderr appends " 2>&1" so the shell folds stderr
-/// into the captured stdout stream.
+/// Drain the child pipe before waiting, optionally merging stderr into stdout.
 /// @internal
 function _spawnCapture(command, mergeStderr)
   if typeof(command) != "string" or len(command) == 0 then return _error("command must be non-empty") end if
+#if TARGET_OS == "minux"
+  mode = 2
+  if mergeStderr then mode = 1 end if
+  proc = try(child.start("/bin/sh", ["-c", command], void, mode))
+  if typeof(proc) == "error" then return _error("cannot start command") end if
+  defer proc.close()
+  data = bytes(65536, 0)
+  size = 0
+  while true
+    chunk = try(child._readChunk(proc.stdoutPipe, 65536, 1))
+    if typeof(chunk) == "error" then return _error("cannot read command output") end if
+    if len(chunk) == 0 then break end if
+    if size + len(chunk) > len(data) then
+      grown = bytes(len(data) * 2, 0)
+      copyBytes(grown, 0, data, 0, size)
+      data = grown
+    end if
+    copyBytes(data, size, chunk, 0, len(chunk))
+    size = size + len(chunk)
+  end while
+  status = try(proc.wait(-1))
+  if typeof(status) != "int" then return _error("cannot wait for command") end if
+  return std.process.CaptureResult(status, decode(slice(data, 0, size)))
+#else
   full = command
   // Group the command so the merge redirect applies to the whole command
   // line; appending " 2>&1" alone would be mis-evaluated when the command
@@ -307,6 +320,7 @@ function _spawnCapture(command, mergeStderr)
   status = _pclose(stream)
   if status < 0 then return _error("cannot wait for command") end if
   return std.process.CaptureResult(_exitCode(status), output)
+#endif
 end function
 
 /// Run a shell command with inherited stdio and return its exit code.
@@ -340,6 +354,26 @@ end function
 /// @param executable Name or path of the executable to resolve.
 function where(executable)
   if typeof(executable) != "string" or len(executable) == 0 then return end if
+#if TARGET_OS == "minux"
+  if stringIndexOf(executable, decode(bytes([0])), 0) >= 0 then return end if
+  if stringIndexOf(executable, "/", 0) >= 0 then
+    if _isExecutable(executable) != 0 then return executable end if
+    return
+  end if
+  search = environment("PATH")
+  if typeof(search) != "string" or search == "" then search = "/bin:/usr/bin" end if
+  first = 0
+  for index = 0 to len(search)
+    if index == len(search) or search[index] == ":" then
+      directory = stringSlice(search, first, index - first)
+      if directory == "" then directory = "." end if
+      candidate = directory + "/" + executable
+      if _isExecutable(candidate) != 0 then return candidate end if
+      first = index + 1
+    end if
+  end for
+  return
+#else
 #if TARGET_OS == "windows"
   result = _spawnCapture("where " + executable, false)
 #else
@@ -358,4 +392,5 @@ function where(executable)
   end while
   if len(line) == 0 then return end if
   return line
+#endif
 end function

@@ -36,7 +36,7 @@ source module imports it.
   returning. Call `wipe` on caller-owned secret byte arrays after use.
 
 `std.process.spawn(executable, args, workingDirectory)` starts an executable
-directly on Windows and Linux. It preserves empty arguments, spaces and
+directly on Windows, Linux and MinUX. It preserves empty arguments, spaces and
 literal shell metacharacters. The child inherits the environment and receives
 EOF on stdin. The returned child exposes nonblocking `readStdout(limit)` and
 `readStderr(limit)` as separate byte streams. Each returns `void` while no
@@ -104,8 +104,8 @@ before truncating, including hard links and symlinks.
 
 Use `std.io.file.createDirectories(path)` to create missing parents. It
 succeeds when the directory already exists. `std.fs.metadata(path)` returns
-`isDirectory`, `size` and `modifiedUnixMillis`. The current MinUX backend
-returns `void` for the modification timestamp. `std.io.temp.createFile()`
+`isDirectory`, `size` and `modifiedUnixMillis`. MinUX provides whole-second
+modification times converted to milliseconds. `std.io.temp.createFile()`
 creates an exclusive temporary file and returns its open `FileHandle`. Close
 it and delete `handle.path` when done.
 
@@ -138,11 +138,16 @@ IPv6 is available next to the IPv4 helpers: `parseIPv6(text)` and
 output (lowercase, no leading zeros, longest zero run compressed, IPv4-mapped
 forms preserved). `resolve(host)` returns a deduplicated list of address
 strings, with IPv6 before IPv4. `poll(sockets, timeoutMilliseconds)` waits for
-readiness through `WSAPoll` on Windows and `poll(2)` on Linux and returns
+readiness through `WSAPoll` on Windows and `poll` on Linux and MinUX and returns
 `[socket, readable, writable, failed]` for each input socket.
 `tcpConnectHost(host, port, milliseconds)` accepts a host name or either
 numeric address family and applies a shared connection timeout after
 the system resolver returns.
+
+MinUX supports IPv4 sockets, IPv4 host resolution and local IPv6 text
+conversion. It has no loopback interface. Use a host peer for local tests.
+MinUX requires positive socket timeouts and reports unsupported options
+for address reuse, keepalive and TCP no-delay.
 
 `tcpSendAll` sends directly from the source byte buffer even after a partial
 send. For allocation-free receives into an existing buffer, use
@@ -168,7 +173,8 @@ coordinate shared access with `synchronized` or a lock.
 
 `std.tls` includes a native provider selected at compile time: Windows uses
 Schannel and the system certificate stores; Linux uses OpenSSL 3
-(`libssl.so.3` and `libcrypto.so.3`). `nativeProviderName()` reports the active
+(`libssl.so.3` and `libcrypto.so.3`). MinUX uses Mbed TLS 3.6.5 with
+PEM trust anchors and server credentials. `nativeProviderName()` reports the active
 backend. The callback-based `provider(...)`, `connectClient(...)` and
 `acceptServer(...)` contract remains available for application-specific
 transports, while normal applications use `connect(socket, options)` and
@@ -240,18 +246,17 @@ managed bytes through `RtlMoveMemory`/`memmove`; both reject invalid ranges with
 
 `std.uuid` creates RFC 4122 version-4 UUIDs with `std.crypto.secureRandom` and
 provides byte/string format, parse and validation helpers. `std.crypto` adds
-PBKDF2-HMAC-SHA-256 and PBKDF2-HMAC-SHA-384 backed by Windows CNG or OpenSSL 3.
+PBKDF2-HMAC-SHA-256 and PBKDF2-HMAC-SHA-384 backed by Windows CNG, OpenSSL 3 or MinUX Mbed TLS.
 The signature modules stay provider-backed as well: `std.crypto.ecdsa_p256`
 generates P-256 keys and signs/verifies SHA-256 digests, `std.crypto.rsa`
 verifies PKCS#1 v1.5 and PSS signatures over raw modulus/exponent keys, and
-`std.crypto.ed25519` verifies RFC 8032 signatures. Only Ed25519 verification on
-Windows uses a portable MiniLang path, because CNG exposes no Ed25519 provider;
-see [native primitives](NATIVE_PRIMITIVES.md#cryptography).
+`std.crypto.ed25519` verifies RFC 8032 signatures. Windows and MinUX share a portable
+Ed25519 implementation with timing limitations. See [native primitives](NATIVE_PRIMITIVES.md#cryptography).
 
 `std.crypto.ed25519` completes the key pair story: `keyPair()` draws a 32-byte
 seed from the platform CSPRNG and derives the RFC 8032 public key,
 `publicKeyFromSeed(seed)` reproduces that derivation deterministically, and
-`sign(privateKey, message)` signs on Windows through the portable RFC 8032
+`sign(privateKey, message)` signs on Windows and MinUX through the portable RFC 8032
 implementation and on Linux through OpenSSL raw Ed25519 keys. `std.crypto.rsa`
 adds `generateKeyPair(bits)`, which exports raw big-endian modulus, exponent,
 `d`, `p` and `q` (prime candidates from the platform CSPRNG, confirmed by
