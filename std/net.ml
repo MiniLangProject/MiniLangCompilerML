@@ -797,8 +797,9 @@ function _setTimeout(sock, option, milliseconds, operation)
   _putU32(raw, 0, milliseconds)
 #else
   raw = bytes(16, 0)
-  _putI64(raw, 0, milliseconds / 1000)
-  _putI64(raw, 8, (milliseconds % 1000) * 1000)
+  remainder = milliseconds % 1000
+  _putI64(raw, 0, (milliseconds - remainder) / 1000)
+  _putI64(raw, 8, remainder * 1000)
 #endif
   if setsockopt(sock, SOL_SOCKET, option, raw, len(raw)) != 0 then return _netErr(operation + ": setsockopt failed (" + lastError() + ")") end if
   return true
